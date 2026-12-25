@@ -50,7 +50,7 @@ The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business
 **Who buys:** factories and industrial units in the Palsana/Surat belt, electrical contractors, panel builders and electrical shops.
 
 **Brand look:**
-- Colours: red (main), black/charcoal and white. Take the exact colour values from the logo file.
+- Colours: red (main), black/charcoal and white. Measured from the logo on Instagram: red #BE1622, grey #707070, dark #161616. The full theme for the store and the CRM is in [docs/color-theme.md](docs/color-theme.md). Confirm the values against the original logo file (Q11).
 - Logo: a script "Siddhi Vinayak" wordmark with a lightning/fist emblem and "Power Solutions" underneath. The original logo file (SVG or high-resolution PNG) is needed from the client.
 - Tone: practical and technical, with spec tables, IP ratings and wattages. The site should feel like a dependable industrial supplier, not a gadget store.
 
