@@ -1,0 +1,25 @@
+# packages
+node_modules/
+/backend/vendor/
+
+# built files
+.next/
+/frontend/out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+.phpunit.cache/
+
+# settings with passwords, uploaded files and logs (backend.md §3)
+/backend/config.php
+/backend/storage/*
+!/backend/storage/.gitkeep
+/backend/public/media/*
+!/backend/public/media/.htaccess
+.env*
+
+# this PC's Apache, database and tools for development (start.bat makes it)
+/.local/
+
+.DS_Store
+*.log

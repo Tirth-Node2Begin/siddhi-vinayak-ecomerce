@@ -11,17 +11,26 @@ Last updated: 26 Dec 2026.
 
 ## 1. Overview
 
-```
- Browser (store / CRM)            Razorpay              SMS / Email
-    │ HTTPS, same origin             │ webhooks              ▲
-    ▼                                ▼                       │
- ┌─────────────── Bluehost: Apache + PHP 8.2+ ───────────────┼──┐
- │ public_html/   static Next.js files (no Node.js)          │  │
- │ page.php       public product / category / brand pages    │  │
- │ api/index.php  router ──► services ──► PDO ───────────────┼──┼──► MySQL
- │ cPanel cron, every 15 min ──► cron/run.php ──► services ──┘  │
- └──────────────────────────────────────────────────────────────┘
-   Files: private → /home/<user>/sv-app/storage · public → public_html/media
+```mermaid
+flowchart TB
+  browser["Browser (store / CRM)"] -->|HTTPS, same origin| apache
+  razorpay["Razorpay<br/>Payment webhooks"] --> api
+
+  subgraph host["Bluehost"]
+    apache["Apache + PHP 8.2+"] --> site["public_html/<br/>Static Next.js export (no Node.js)"]
+    apache --> pages["page.php<br/>Product, category and brand pages"]
+    apache --> api["api/index.php<br/>API router"]
+    cron["cPanel cron<br/>Every 15 minutes"] --> jobs["cron/run.php"]
+    pages --> services["PHP services"]
+    api --> services
+    jobs --> services
+    services --> pdo["PDO"]
+    services --> privateFiles["Private storage<br/>/home/&lt;user&gt;/public_html-app/storage"]
+    services --> publicFiles["Public files<br/>public_html/media/"]
+  end
+
+  pdo --> db[("MySQL")]
+  services --> messages["SMS and email"]
 ```
 
 - **One repository, two parts.** `frontend/` is the static Next.js site; `backend/` is the core PHP API under `/api/v1` (no framework).
@@ -65,17 +74,19 @@ backend/
     api/index.php  api/.htaccess
     media/.htaccess          # switches PHP off in the uploads folder
   src/
+    api.php  bootstrap.php   # answers one request; loads classes and settings
+    App.php  Config.php      # makes the shared objects; reads and checks config.php
     routes.php               # every endpoint: access, validator, handler
     Http/                    # Router, Request, Response, AppError, Origin, RateLimit, Idempotency
-    Auth/                    # Sessions, Passwords, Otp, Viewer, Cookies
-    Rbac/                    # Permissions (the list), Can
+    Auth/                    # StaffSessions, StaffActor, StoreSessions, Viewer, Cookies, Passwords, Otp
+    Rbac/Permissions.php     # the list, and the starting roles
     Services/                # Catalog, Search, Pricing, Tax, Cart, Checkout, Order, Payment, Invoice,
                              # Stock, Purchase, Vendor, Retailer, Customer, Account, Staff, Role,
-                             # Settings, Upload, Notification, Audit, Dashboard (…Service.php)
-    Validators/
+                             # Settings, Upload, Notification, Audit, Dashboard, PublicPage (…Service.php)
+    Validators/              # Input (the field rules) and one class per body or query
     Dto/                     # DB rows → API shapes (toViewerProduct, toCrmOrder…)
     Integrations/            # Razorpay, Sms, Mailer, Storage, Pdf/
-    Support/                 # Db, Money, Gst, Gstin, Uuid, Clock
+    Support/                 # Db, Money, Gst, Gstin, Uuid, Clock, Log
   cron/run.php               # started by cPanel cron (section 10)
   database/
     migrations/              # 001_tables.sql, 002_rules.sql, …
@@ -86,7 +97,7 @@ backend/
 shared-tests/                # example values run by both PHPUnit and Vitest
 ```
 
-- **Nothing outside `backend/public/` ever goes into `public_html`.** On the server the rest lives in `/home/<user>/sv-app/`.
+- **Nothing outside `backend/public/` ever goes into `public_html`.** On the server the rest lives next to the website's folder and has its name plus `-app`: `public_html/` → `public_html-app/`. The two PHP files in `backend/public/` look for it there and nowhere else, so a staging site can never run on the live shop's code and database (§16).
 - Every PHP file starts with `declare(strict_types=1);`.
 
 ---
@@ -99,9 +110,9 @@ shared-tests/                # example values run by both PHPUnit and Vitest
 |---|---|
 | Production | `https://siddhivinayak.cloud/api/v1` |
 | Staging | `https://staging.siddhivinayak.cloud/api/v1` |
-| Local | `http://localhost:3000/api/v1` |
+| Local | `http://localhost:3030/api/v1` |
 
-In development, `next dev` forwards `/api` to Apache in XAMPP. The router accepts paths with or without a final `/`, because the static site adds one to its own addresses.
+In development, `next dev` forwards `/api` to our local Apache (section 16). The router accepts paths with or without a final `/`, because the static site adds one to its own addresses.
 
 Every endpoint in section 8 is relative to this base. For example, `POST /store/orders` means `POST https://siddhivinayak.cloud/api/v1/store/orders`.
 
@@ -166,7 +177,7 @@ Every error has the same shape:
 | `ACCOUNT_DISABLED` | 403 | Disabled user or deactivated staff |
 | `ACCOUNT_LOCKED` | 403 | Too many failed logins; `retryAfterSeconds` included |
 | `NOT_FOUND` | 404 | Missing, or not visible to this caller (the API never reveals that something exists) |
-| `CONFLICT` | 409 | Duplicate (mobile, email, GSTIN, SKU, slug, vendor invoice number) |
+| `CONFLICT` | 409 | Duplicate (mobile, email, GSTIN, SKU, slug, vendor invoice number). A service that knows the field names it in `fields`; any other duplicate gets a general sentence from the router. |
 | `VERSION_CONFLICT` | 409 | Edited a stale `version`. `updatedAt` is included, and `updatedBy` for products, so the UI can say who changed it. |
 | `INVALID_STATUS_TRANSITION` | 409 | Order, purchase or retailer is no longer in the expected status |
 | `OUT_OF_STOCK` | 409 | Not enough stock; `items: [{ variantId, available }]` included |
@@ -212,9 +223,9 @@ How it works:
 
 ### 4.8 Same-origin only (CSRF protection)
 - Cookies are `SameSite=Lax`, `HttpOnly`, `Secure`, `Path=/`, with the `__Host-` prefix.
-- **In development only** (`APP_ENV = local`), cookies have a plain name without `Secure`, and the origin is compared with the `X-Forwarded-Host` that `next dev` sends. That lets a phone on the same Wi-Fi log in. Production never does this.
+- **In development only** (`APP_ENV = local`), cookies have a plain name (`sv_staff`, `sv_session`) without `Secure`, and the origin is compared with the `X-Forwarded-Host` that `next dev` sends. That lets a phone on the same Wi-Fi log in. Production never does this.
 - **Every non-GET request** must carry an `Origin` header equal to `APP_ORIGIN` (or `Sec-Fetch-Site: same-origin`); otherwise `403`.
-- Non-GET requests must use `Content-Type: application/json`, except upload routes (`multipart/form-data`).
+- Non-GET requests must use `Content-Type: application/json`, except upload routes (`multipart/form-data`). A request with nothing to say (log out, delete) may leave the body away; that counts as `{}`.
 - GET requests never carry out a user's action. They may only do housekeeping: extend a session, note the last seen cart price, expire an overdue unpaid order, and save an invoice PDF on its first download.
 - **No CORS:** the API sends no `Access-Control-*` headers.
 - `/webhooks/*` skips the origin check and is verified by signature instead.
@@ -255,9 +266,9 @@ How it works:
 `routes.php` lists every endpoint with its access level, validators and handler. For each request the router does, in order:
 1. Request ID.
 2. Origin check.
-3. Rate limit.
-4. Load the session and check the access level.
-5. Check the permission.
+3. Load the session.
+4. Rate limit, counted per login. It comes after the session on purpose: a made-up cookie must not get a counter of its own.
+5. Check the access level and the permission.
 6. Parse and validate params, query and body with the endpoint's validator.
 7. Idempotency (4.5).
 8. Call the handler.
@@ -275,7 +286,9 @@ How it works:
 ],
 ```
 
-Services check permissions again with `assertCan($actor, 'orders.update_status')`. That way a cron script or a future endpoint calling the service can't skip the check.
+A validator reads each value with a rule of `Input` (`$in->mobile('phone')`), which collects all mistakes and answers them together.
+
+Services check permissions again with `$actor->assertCan('orders.update_status')`. That way a cron script or a future endpoint calling the service can't skip the check.
 
 ### 4.12 PHP and database settings
 - **Database connection:** as described in [database.md §8](database.md): UTC, strict mode, `READ COMMITTED`, real prepared statements, no persistent connections. Deadlocks run the whole transaction again, up to 3 times. A duplicate-key error (1062) becomes `409 CONFLICT`.
@@ -295,7 +308,7 @@ Services check permissions again with `assertCan($actor, 'orders.update_status')
 |---|---|---|
 | Table | `user_sessions` | `staff_sessions` |
 | Token | 32 bytes from `random_bytes()` (base64url) in the cookie; only its SHA-256 is stored | same |
-| `FULL` lifetime | 30 days, extended on use (at most once a day); hard limit 90 days | 2 h idle, 12 h hard limit |
+| `FULL` lifetime | 30 days, extended on use (at most once a day); hard limit 90 days. The cookie itself gets 90 days (`StoreSessions::COOKIE_SECONDS`), because it is sent only once; the table decides. | 2 h idle, 12 h hard limit |
 | `RETAILER_APPLICATION` lifetime | 30 minutes | — |
 | Rotation | A new token on every login and on scope change | New token on every login |
 | Extra | PHP's own `$_SESSION` is not used | same |
@@ -381,9 +394,10 @@ Defined once in `backend/src/Rbac/Permissions.php`, seeded into `permissions` ([
 > **Point to confirm with the client:** the info.md matrix lets Store/Inventory staff create purchases but not "see cost prices". Purchase entries necessarily show what was paid. As written, `cost_price.view` hides the **current cost on products and inventory**, while anyone with `purchases.view` sees the amounts on purchase entries. If purchase amounts must be hidden from Store staff too, they would need to receive stock without entering costs, and Accounts would fill the costs in later.
 
 ### 6.2 Rules
-- **Every check happens on the server:** in the router and again in the service (`assertCan`). The static CRM pages are public files, so nothing in the browser counts as a check.
+- **Every check happens on the server:** in the router and again in the service (`$actor->assertCan()`). The static CRM pages are public files, so nothing in the browser counts as a check.
 - **Permission caching:** a staff member's permissions are loaded with the session on each request (one indexed query). Role edits take effect on the next request, and a role change on a staff member revokes their sessions.
-- **Owner safety:** the Owner role (`isSystem`) can't be edited or deleted. The last active Owner can't be deactivated, demoted or have their role changed.
+- **Owner safety:** the Owner role (`isSystem`) can't be edited or deleted. The last active Owner can't be deactivated, demoted or have their role changed. Only an Owner may give the Owner role to somebody, or edit, deactivate or reset the password of an Owner.
+- **Nobody hands out more than they have:** staff can only put permissions they hold themselves into a role, and only give a role whose permissions they all hold. The same goes for resetting a password, because the new one is shown to them. Without this, `staff.manage` would quietly mean Owner.
 - **Self-protection:** staff can't change their own role or deactivate themselves.
 - **Buyer ownership:** buyer endpoints only ever touch the caller's own records. Order lookups use `orderNumber` **and** `userId`; a mismatch gives `404`, not `403`.
 
@@ -397,10 +411,7 @@ Defined once in `backend/src/Rbac/Permissions.php`, seeded into `permissions` ([
 - **Price including GST:** `ex + divRoundHalfUp(ex × gstRateBp, 10000)` (7.2).
 - **Display:** `settings.pricing.customerDisplay` / `retailerDisplay` (`INCL_GST` or `PLUS_GST`) gives the `ViewerPrice` shape in frontend.md §6.4. `retailComparePaise` is filled only for approved retailers. `mrpPaise` is sent only if it is above the customer price, converted the same way as the display price.
 - **Viewer DTO rule:** `toViewerProduct()` is the only function that turns a variant into an API/page shape for the store. It outputs exactly one price and never `costPricePaise` or the other buyer type's price. Unit tests check this with snapshots.
-- **CRM "enter incl. GST" helper:**
-  1. Compute `ex₀ = divRoundHalfUp(incl × 10000, 10000 + rate)`.
-  2. Pick whichever of `ex₀ − 1`, `ex₀`, `ex₀ + 1` gives back exactly the typed incl. figure.
-  3. If none does, use `ex₀` and warn ("Customer will pay ₹999.01").
+- **CRM "enter incl. GST" helper:** `ex = divRoundHalfUp(incl × 10000, 10000 + rate)` (`Gst::priceExGst`). A few figures can't be reached: at 18% nothing gives exactly ₹999.03. So work the price out with GST again, and when it differs from what was typed, say so: "Customer will pay ₹999.04".
 
 ### 7.2 GST (`TaxService.php`)
 - **Tax type:**
@@ -641,11 +652,11 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
 
 **Processing:**
 1. PHP receives the file. Check the upload error and size, then the real type with `finfo`, never the type the browser claims. A file whose content doesn't match is refused (`415`). If the request is larger than `post_max_size`, PHP silently drops everything; detect that from `Content-Length` and answer `413`.
-2. **Images** are re-encoded with GD, which removes EXIF and GPS data. Apply the EXIF rotation first, or phone photos end up sideways. Refuse images over 25 megapixels with a clear message, because decoding them needs too much memory.
+2. **Images** are re-encoded with GD, which removes EXIF and GPS data. Apply the EXIF rotation first, or phone photos end up sideways. Refuse images over 25 megapixels, or over 16,383 pixels on one side (the most WebP can hold), with a clear message. Refuse a picture whose size can't be read. While it decodes a picture, PHP may use 384 MB.
    - **Product images** are saved as WebP in four files, 320, 640, 960 and 1600 px wide (`{uuid}-640.webp`), for the frontend's image loader. A smaller photo is never enlarged, but all four files still exist.
 3. **PDFs** must start with `%PDF-`.
 4. Compute the SHA-256.
-5. Store as `{purpose}/{yyyy}/{mm}/{uuid}.{ext}`: private files under `sv-app/storage/private/`, public ones under `public_html/media/`, where PHP is switched off. The original file name is kept only as metadata.
+5. Store as `{purpose}/{yyyy}/{mm}/{uuid}.{ext}`, for example `retailer-document/2026/12/0193f….jpg`: private files under `public_html-app/storage/private/`, public ones under `public_html/media/`, where PHP is switched off. This path is `uploads.storageKey`. For a product photo it ends in `{uuid}.webp`, which stands for the four files with a width in their names. The original file name is kept only as metadata.
 6. Create an `uploads` row with `status = TEMP` and `expiresAt = now + 24 h`.
 7. When a record links the file (product images, a retailer submission, a purchase), the row turns `ATTACHED` in that same transaction.
 
@@ -729,11 +740,12 @@ Written in the same transaction as the change, with `before` and `after` showing
 | Staff and roles | `staff.created`, `staff.role_changed`, `staff.deactivated`, `staff.password_reset`, `role.created`, `role.updated`, `role.deleted` |
 | Settings and logins | `settings.updated`, `staff.login`, `staff.login_failed` |
 
-Order status steps are already recorded in `order_events`, so they are not repeated here.
+Order status steps are already recorded in `order_events`, with who and when, and shown on the order itself, so they are not repeated here (info.md §5.9).
 
 ### 7.14 Settings (`SettingsService.php`)
 - Each key has its own validator (database.md §6), and every save writes the audit log.
 - Settings are read from the database on each request, so there is no cache to clear (frontend.md §4.2).
+- **When reading, the saved value is laid over the defaults of its key**, field by field. `seed.php` adds only whole missing keys, so a field that a later version adds to a key isn't in the shop's saved value yet.
 
 ### 7.15 Listing, filters and search (`CatalogService.php`, `SearchService.php`)
 - **Base set:** published, not archived, in the category (including its subcategories) or brand, with at least one active, priced variant.
@@ -751,8 +763,11 @@ Order status steps are already recorded in `order_events`, so they are not repea
 
 The static site can't know every product when it is built, so `.htaccess` sends `/product/<slug>/`, `/category/<slug>/` and `/brand/<slug>/` to `page.php`:
 1. **Find the slug** through the catalogue service, always as a **visitor**. The login cookie is ignored, so a trade price can never end up in the page.
-2. **Not found or not published:** the built 404 page with a real `404`. **Old slug:** `308` to the new address.
+2. **Not found or not published:** the built 404 page with a real `404`. **Old slug:** `308` to the new address, with the same `?v=…` behind it.
 3. **Found:** take the built page and fill in the title, description, canonical, Open Graph tags and JSON-LD. Everything is escaped, and JSON-LD is written with `JSON_HEX_TAG` so a product name can't close the script tag.
+4. **The database can't be reached:** the built page as it is, with a `500`. It opens and shows its own "Couldn't load" message.
+
+Built so far: title, description and canonical. Open Graph tags, JSON-LD and the sitemap come with the store's pages.
 
 `/sitemap.xml` goes to `sitemap.php`, which lists published products, categories, brands and the fixed pages.
 
@@ -766,7 +781,7 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 
 | Method | Path | Access | What it does |
 |---|---|---|---|
-| GET | `/health` | public | `{ status: "ok", db: "ok", version }`. Used by uptime checks and after each upload. |
+| GET | `/health` | public | `{ app: "siddhi-vinayak", status: "ok", db: "ok", version }`. Used by uptime checks, after each upload, and by `start.bat` to recognise its own website. |
 | GET | `/store/settings/public` | public | Company contact, WhatsApp number, price display modes, payment methods, delivery rules, buyer cancel reasons |
 
 ### 8.2 Store accounts (`/auth`)
@@ -842,7 +857,20 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 | POST | `/crm/auth/logout` | staff session | — | Ends the session |
 | GET | `/crm/auth/me` | staff session | — | `{ id, name, role, permissions: [...], mustChangePassword }` |
 | POST | `/crm/auth/password/change` | staff session (allowed even when a change is required) | `{ currentPassword, newPassword }` | Changes the password |
-| GET | `/crm/dashboard` | `staff:dashboard.view` | — | Tiles and "needs attention" lists the caller is allowed to see |
+| GET | `/crm/dashboard` | `staff:dashboard.view` | `period` (`week` \| `month` \| `year`) | Everything on the dashboard (below), without the parts the caller may not see |
+
+The dashboard answer. `period` changes only `sales`; all other parts are "now":
+
+| Part | Needs | Content |
+|---|---|---|
+| `newOrders` | `orders.view` | `{ today, toConfirm }`: orders made today whatever became of them, so the number equals the list the card opens |
+| `toDispatch` | `orders.view` | `{ count, oldestPackedAt }`: orders in `PACKED` |
+| `retailersWaiting` | `customers.view` | `{ count, oldestSubmittedAt }` |
+| `lowStock` | `catalog.view` | `{ low, out }`: active variants at or below their level but not at zero, and those at zero. No variant is in both. |
+| `openOrders` | `orders.view` | Counts for To confirm (`PLACED`), To pack (`CONFIRMED`), To dispatch (`PACKED`), On the way (`DISPATCHED`, `OUT_FOR_DELIVERY`) |
+| `attention` | each row by its own permission | The 5 oldest items to act on: `{ kind, id, title, since }`. Kinds: `CONFIRM_ORDER`, `PACK_ORDER`, `DISPATCH_ORDER`, `REFUND_ORDER` (title = order number) and `REVIEW_RETAILER` (title = business name). `since` = when it reached that step. |
+| `sales` | `orders.view` | `{ from, to, totalPaise, previousTotalPaise, points: [{ from, amountPaise, customerOrders, retailerOrders, unfinished }] }`: one point per day for the last 7 (`week`) or 30 days (`month`), or per month for the last 12 (`year`), always up to today, in IST. `previousTotalPaise` is the same length of time just before. Cancelled and unpaid orders don't count. |
+| `recentOrders` | `orders.view` | The 8 latest orders, in the shape of the order list |
 
 ### 8.8 CRM: catalogue
 
@@ -893,7 +921,7 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/orders` | `staff:orders.view` | `status`, `from`, `to`, `buyerType`, `paymentStatus`, `paymentMethod`, `q` (order number / name / mobile), `page`, `sort` | Order list |
+| GET | `/crm/orders` | `staff:orders.view` | `status` (one, or several with commas), `from`, `to` (days in India, both included), `buyerType`, `paymentStatus`, `paymentMethod`, `q` (order number / name / mobile), `page`, `sort` | Order list |
 | GET | `/crm/orders/{id}` | `staff:orders.view` | — | Full order, timeline (all events), payments, refunds, invoice |
 | POST | `/crm/orders/{id}/status` | `staff:orders.update_status` | `{ from, to, note?, delivery?, receiverName?, proofUploadId? }` | Next step (7.6) |
 | PATCH | `/crm/orders/{id}/delivery` | `staff:orders.update_status` | delivery fields | Corrects delivery details after dispatch |
@@ -904,6 +932,8 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 | POST | `/crm/orders/{id}/returns` 🔁 | `staff:orders.update_status` | `{ items: [{ orderItemId, quantity }], note? }` | Records a return (stock back in) |
 | GET | `/crm/orders/{id}/invoice` | `staff:orders.view` | — | Sends the invoice PDF (made on the first download, 7.8) |
 | GET | `/crm/orders/{id}/packing-slip` | `staff:orders.view` | — | Packing slip PDF (rendered on request, no prices) |
+
+The exact shapes of a list row and of a full order are the types `OrderListItem` and `OrderDetail` in `frontend/src/lib/crm-api.ts`. The CRM screens already use them with sample data, so the endpoints must answer in these shapes. A list row has the buyer's name (the business name for a retailer), city, number of items and total; it never has the mobile number.
 
 ### 8.11 CRM: customers and retailers
 
@@ -1076,7 +1106,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 | **Razorpay** | Test keys on local and staging, live keys on production. Turn on automatic capture. Webhook URL `https://siddhivinayak.cloud/api/v1/webhooks/razorpay` with events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed` and its own secret. The policy pages (frontend.md §5.1) must be live before activation. |
 | **SMS (MSG91 or similar)** | DLT entity + sender ID + templates for every SMS template in 7.12. OTP route set to transactional. |
 | **Email** | Sender `no-reply@siddhivinayak.cloud` with SPF, DKIM and DMARC records on the domain. SPF must include the server that sends. The domain is registered at Hostinger: when its DNS is pointed to Bluehost, keep the existing MX, SPF and DKIM records or email stops. Replies go to `info@siddhivinayak.cloud`. |
-| **Storage** | Private files in `/home/<user>/sv-app/storage/`, public photos and datasheets in `public_html/media/`. No outside service and no CDN. |
+| **Storage** | Private files in `/home/<user>/public_html-app/storage/`, public photos and datasheets in `public_html/media/`. No outside service and no CDN. |
 
 ---
 
@@ -1126,7 +1156,7 @@ The last run time and failure count of each job are kept in a small file in `sto
   - `'unsafe-inline'` is needed because a static Next.js build puts small scripts in the page and can't give them one-time codes. Escaping matters more because of it: never use `dangerouslySetInnerHTML` with data.
   - API answers get their own policy from PHP, not from `.htaccess`: two policies would both apply. File previews use `frame-ancestors 'self'` so the CRM can show a document in its own page.
   - Check the Razorpay addresses in test mode.
-- [ ] **Logs** never contain passwords, OTPs, tokens, full PAN or full GSTIN of individuals, or card/UPI details. PAN is masked (`ABCDE****F`).
+- [ ] **Logs** never contain passwords, OTPs, tokens, full PAN or full GSTIN of individuals, or card/UPI details. PAN is masked (`ABCDE****F`). MySQL repeats values in some messages ("Duplicate entry '…'"), so of those only the error number and the key's name are logged.
 - [ ] **Secrets:**
   - [ ] they live only in `config.php`, outside `public_html` and not in the repo;
   - [ ] each environment has its own;
@@ -1138,7 +1168,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 
 ## 13. Logs and monitoring
 
-- **JSON lines** in `sv-app/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error logs its code and stack.
+- **JSON lines** in `public_html-app/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error logs its code and stack.
 - An uptime check on `/api/v1/health` every minute, with alerts to the owner's email and phone.
 - The staff alert email (`settings.notifications.staffAlertEmails`) receives job failures, payments needing a refund, and reconcile mismatches.
 
@@ -1146,13 +1176,13 @@ The last run time and failure count of each job are kept in a small file in `sto
 
 ## 14. Configuration (`config.php`)
 
-`/home/<user>/sv-app/config.php` returns a PHP array. It is outside `public_html`, never in git, and different on each environment. `config.example.php` in the repo lists every key without values.
+`/home/<user>/public_html-app/config.php` returns a PHP array. It is outside `public_html`, never in git, and different on each environment. `config.example.php` in the repo lists every key the code uses so far, without values; the Razorpay, SMS and mail keys join it with the steps that need them.
 
 | Key | Example / note |
 |---|---|
 | `APP_ENV` | `local`, `staging` or `production` |
 | `APP_ORIGIN` | `https://siddhivinayak.cloud` (origin check, links in emails) |
-| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The `sv_app` user. cPanel adds the account name in front of database and user names. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The `sv_app` user. The port is 3306 if left out. cPanel adds the account name in front of database and user names. |
 | `OTP_SECRET` | 32+ random bytes (OTP HMAC) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Test or live keys per environment. Only the key ID reaches the browser, in the order answer (7.4). |
 | `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_IDS` | DLT sender and template IDs |
@@ -1162,7 +1192,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 | `LOG_LEVEL` | `info` in production |
 
 - The file is checked when it loads. If a value is missing or wrong, the API answers `500` and the log names the key.
-- The `sv_owner` password is not stored on the server. `migrate.php` and `seed.php` ask for it.
+- The `sv_owner` password is not stored on the server. `migrate.php` and `seed.php` ask for it, or read it from the environment variable `DB_OWNER_PASSWORD`.
 - The frontend has no secrets and no configuration of its own: it calls `/api/v1` on the same domain.
 
 ---
@@ -1172,7 +1202,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 | Level | What | How |
 |---|---|---|
 | **Unit** | GST maths and rounding; GSTIN check digit; PAN↔GSTIN; incl/excl conversion; `toViewerProduct` (snapshot: one price, no cost); order and retailer status transitions; settings validators; the shared examples in `shared-tests/` | PHPUnit, no database |
-| **Integration** | Every service against a **real MySQL**: place order (incl. two buyers racing for the last unit), cancel, expire, `markPaid` in every state, receive purchase, adjust stock, dispatch (invoice numbers gapless under parallel dispatches), retailer approve/suspend (sessions revoked), idempotency replay | PHPUnit with a separate test database in XAMPP, rebuilt per run. "At the same moment" tests send parallel HTTP requests to Apache with `curl_multi`, because PHPUnit runs one thing at a time. |
+| **Integration** | Every service against a **real MySQL**: place order (incl. two buyers racing for the last unit), cancel, expire, `markPaid` in every state, receive purchase, adjust stock, dispatch (invoice numbers gapless under parallel dispatches), retailer approve/suspend (sessions revoked), idempotency replay | PHPUnit with a separate test database (`sv_test`), rebuilt per run. "At the same moment" tests send parallel HTTP requests to Apache with `curl_multi`, because PHPUnit runs one thing at a time. |
 | **Permission matrix** | A table-driven test built from section 8: every CRM endpoint called by each default role. It must return 2xx for roles that have the permission and `403` for the rest. Store endpoints are called with no session, the wrong user and an application session. | PHPUnit + HTTP calls to the local API |
 | **Webhooks** | Valid signature, bad signature, duplicate event ID, an event that failed once and is sent again, wrong amount, out-of-order events | Fixture payloads |
 | **E2E** | The 10 flows in info.md §12 (frontend.md §17) | Playwright on the exported site under Apache + PHP with demo data, Razorpay test mode |
@@ -1193,19 +1223,24 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 |---|---|
 | `public_html/` | The built site (`frontend/out/`) and `backend/public/` |
 | `public_html/media/` | Uploaded product photos and datasheets |
-| `/home/<user>/sv-app/` | The rest of `backend/`, `config.php`, private files, logs |
+| `/home/<user>/public_html-app/` | The rest of `backend/`, `config.php`, private files, logs |
+| `/home/<user>/staging/` and `/home/<user>/staging-app/` | The same two folders for the staging site |
+
+- **The `-app` folder must never be inside a website's folder**, or its private files could be opened by address. So when you make the staging subdomain in cPanel, set its Document Root to `staging`, next to `public_html` and not in it. Check that field before the first upload: cPanel may suggest a folder inside `public_html`.
+- `backend/.htaccess` refuses every visit, in case the folder ends up in the wrong place after all.
+- **Without its own `-app` folder a site answers `500`.** It never falls back to another site's.
 
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.
 
 **Environments:**
-- **Local:** XAMPP + `next dev`.
-- **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own folder, database and `config.php`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
+- **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8080 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used.
+- **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own two folders, database and `config.php`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
 - **Production.**
 
 **Release steps:**
 1. On our computer: run all tests, `npm run build`, `composer install --no-dev`.
 2. Back up the database.
-3. Run the new `.sql` files (`migrate.php`, or phpMyAdmin), then `seed.php` for new permissions.
+3. Write the version or commit into `backend/version.txt`; `/health` shows it. Run the new `.sql` files (`migrate.php`, or phpMyAdmin), then `seed.php` for new permissions.
 4. Upload the backend as a new folder next to the old one, then swap the names. `config.php` and `storage/` stay in place.
 5. Upload the new `_next/` files first, then the HTML. Keep the previous `_next/` files for open tabs.
 6. Check `/api/v1/health` and one product page.

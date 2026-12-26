@@ -10,13 +10,13 @@ Last updated: 26 Dec 2026.
 
 | Topic | Decision |
 |---|---|
-| Database | **MySQL 8.0+ or MariaDB 10.6+**, InnoDB, `utf8mb4`, managed in phpMyAdmin. Bluehost's exact version is not confirmed: run `SELECT VERSION()` there first. MySQL 5.7 won't do, because it ignores CHECK rules. The SQL must run on both, since XAMPP ships MariaDB. |
+| Database | **MySQL 8.0+ or MariaDB 10.6+**, InnoDB, `utf8mb4`, managed in phpMyAdmin. Bluehost's exact version is not confirmed: run `SELECT VERSION()` there first. MySQL 5.7 won't do, because it ignores CHECK rules. The SQL must run on both, since XAMPP ships MariaDB: the migrations, the demo data and the tests pass on MariaDB 10.11 and on MySQL 8.0.46. |
 | Access from PHP | PDO with prepared statements; no ORM |
 | Migrations | Numbered `.sql` files in `backend/database/migrations`, tracked in `schema_migrations` (§13) |
 | IDs | UUID v7 in `CHAR(36)`, made in PHP before the insert: sortable by time and not guessable. Human-facing numbers are separate (§2.3). |
 | Table names | `snake_case`, plural (`product_variants`), always typed in lower case: table names are case-sensitive on Bluehost (Linux) but not in XAMPP on Windows |
 | Column names | camelCase (`stockOnHand`). Reserved words such as `key` and `to` go in backticks. |
-| Money | **Whole paise in a signed `INT`** (₹1,180.00 = `118000`). Never `float`, never `decimal` in app code. A 32-bit integer holds up to ₹2.14 crore per value, which is above any single price or order here; the API rejects anything larger. |
+| Money | **Whole paise in a signed `INT`** (₹1,180.00 = `118000`). Never `float`, never `decimal` in app code. A 32-bit integer holds up to ₹2.14 crore per value, which is above any single price or order here; the API rejects anything larger. Prices of variants (customer, retailer, cost, MRP) are kept **without GST**. |
 | GST rates | Basis points in `INT` (18% = `1800`) |
 | Quantities | Whole numbers (`INT`) in the product's unit (piece, metre, coil, set) |
 | Time | `DATETIME(6)`, always UTC, shown in IST by the frontend. PHP sets every connection to UTC, because the server's own time zone may differ. Calendar-only values (invoice date, expected delivery) use `DATE`. |
@@ -156,7 +156,7 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 **brands:** `name` and `slug` are unique.
 
 **products:** the item a buyer sees.
-- `isPublished` is the "Show on website" switch; it can be true only if the product has at least one active variant with both prices and at least one image (checked by the API before publishing).
+- `isPublished` is the "Show on website" switch; it can be true only if the product has at least one image, at least one active variant, and both prices on every active variant (checked by the API before publishing).
 - `archivedAt` hides the product everywhere without deleting it.
 - `searchText` is rebuilt by the API on every save: name, brand, model, category, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
 - `version` increases on every save; edits must send the version they loaded (optimistic locking, frontend.md §7.4).
@@ -601,6 +601,7 @@ CREATE TABLE `orders` (
     UNIQUE INDEX `orders_orderNumber_key`(`orderNumber`),
     UNIQUE INDEX `orders_deliveryProofUploadId_key`(`deliveryProofUploadId`),
     INDEX `orders_userId_createdAt_idx`(`userId`, `createdAt`),
+    INDEX `orders_createdAt_idx`(`createdAt`),
     INDEX `orders_status_createdAt_idx`(`status`, `createdAt`),
     INDEX `orders_paymentStatus_createdAt_idx`(`paymentStatus`, `createdAt`),
     INDEX `orders_status_paymentDueBy_idx`(`status`, `paymentDueBy`),
@@ -665,7 +666,7 @@ CREATE TABLE `payments` (
     `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-    UNIQUE INDEX `payments_providerOrderId_key`(`providerOrderId`),
+    INDEX `payments_providerOrderId_idx`(`providerOrderId`),
     UNIQUE INDEX `payments_providerPaymentId_key`(`providerPaymentId`),
     INDEX `payments_orderId_idx`(`orderId`),
     INDEX `payments_status_createdAt_idx`(`status`, `createdAt`),
@@ -1112,7 +1113,9 @@ CREATE TRIGGER tr_stock_movements_no_delete BEFORE DELETE ON stock_movements
 ```
 
 **Check the triggers on Bluehost first** (crm-plan.md §5):
-- Some shared hosts refuse `CREATE TRIGGER` (error 1419). Then ask Bluehost support; if they can't allow it, only the PHP code protects these two tables.
+- Some shared hosts refuse `CREATE TRIGGER` (error 1419). A standard MySQL 8 does too, for every user without administrator rights. `migrate.php` then stops at this file, and nothing in it was saved.
+  - Ask Bluehost support to set `log_bin_trust_function_creators = 1`, then run `migrate.php` again.
+  - If they can't, only the PHP code protects these two tables. Mark the file as done in phpMyAdmin, or no later migration will run: `INSERT INTO schema_migrations (name) VALUES ('003_append_only.sql');`
 - Create them with the migration script, not inside phpMyAdmin. cPanel may open phpMyAdmin as a temporary user, and triggers owned by a user that no longer exists stop working (error 1449). Check the owner with `SHOW TRIGGERS`.
 
 ### 7.1 Database users
@@ -1170,6 +1173,7 @@ Cron scripts also take `GET_LOCK('<script name>', 0)` and stop if another run ho
 | Search box and suggestions | FULLTEXT on `products.searchText` for whole words, plus `LIKE '%q%'` for part numbers and short words such as "70" (FULLTEXT skips words under 3 letters). PHP removes search operators and escapes `%`, `_` and `\` in what the buyer types. |
 | Home featured products | `products(isFeatured, isPublished)` |
 | My orders | `orders(userId, createdAt)` |
+| CRM orders by date, dashboard | `orders(createdAt)` |
 | CRM orders by status / date | `orders(status, createdAt)` |
 | Unpaid orders to expire | `orders(status, paymentDueBy)` |
 | Retailer queue (Pending first) | `retailer_profiles(status, submittedAt)` |
@@ -1230,7 +1234,20 @@ It must be safe to run again: permission labels are updated and Owner gets new p
    - Panels & Distribution
 7. **Starter brands:** Finolex, Polycab, Crompton, Philips, Schneider Electric, Almonard, Bharat Bijlee, Yaskawa, 3M, Secure and Siddhi Vinayak (the client confirms the list, info.md Q11).
 
-`backend/database/seed-demo.php` (this PC, staging and E2E tests only; it refuses to run in production) adds sample products with variants, orders in every status, one customer, one approved retailer, one pending retailer and one staff member per role.
+**Demo data:** `backend/database/seed-demo.php` is for this PC, staging and the E2E tests. It refuses to run in production, and in any shop that already has products, orders, purchases, vendors, customers or a second staff member. Running it again changes nothing. It adds a year of a made-up shop:
+
+| What | How much |
+|---|---|
+| Products | 30 with 71 variants and photos: 26 on the website, 3 not yet, 1 archived. Some are low or out of stock. |
+| Purchases | 15 from 6 vendors: received, one draft, one cancelled |
+| Buyers | 17, 9 of them retailers: approved, waiting, rejected and suspended |
+| Orders | 312 in every status, with payments, refunds, returns and invoices; the newest are from today |
+| Staff | One per role |
+
+- The script prints the logins and their shared password. One of them is an Owner, so a staging site with demo data must stay password-protected.
+- The company GSTIN, PAN and bank details are made up and only fill empty settings. The HSN codes and GST rates are examples; the accountant decides the real ones.
+- SMS is switched off in the demo settings, because somebody may own the made-up mobile numbers.
+- The dates count back from the day it runs. For fresh dates on a PC: `migrate.php --fresh`, `seed.php`, `seed-demo.php`. The first one deletes everything in the database.
 
 ---
 
@@ -1259,7 +1276,7 @@ It must be safe to run again: permission labels are updated and Owner gets new p
 Bluehost makes customers responsible for their own backups, so we make our own.
 
 - **Database:** a nightly `mysqldump` by cron (`--single-transaction --triggers --no-tablespaces`), compressed and encrypted, stored outside `public_html` and copied **off the server**. The password sits in an options file only our account can read, not on the command line.
-- **Files:** `sv-app/storage/` (documents, invoices) and `public_html/media/` (photos) are backed up the same night. There is no versioning, so a deleted file can only come back from a backup.
+- **Files:** `public_html-app/storage/` (documents, invoices) and `public_html/media/` (photos) are backed up the same night. There is no versioning, so a deleted file can only come back from a backup.
 - **Keep:** 7 daily, 4 weekly and 12 monthly copies, off the server so they don't fill the hosting plan.
 - **Restore test** once a month, and **before launch**, into a second database. Check that the row counts and the latest order match and that the triggers exist, then delete the copy, because it holds personal data.
 - Shared hosting has no point-in-time recovery: anything after the last dump can be lost. Once the store takes regular orders, dump the database every few hours.
@@ -1269,7 +1286,10 @@ Bluehost makes customers responsible for their own backups, so we make our own.
 ## 13. Rules for changing the schema
 
 1. Add the next numbered `.sql` file and update §5 or §7 here. Test it in XAMPP and on staging, take a backup, then run `php backend/database/migrate.php` as `sv_owner`. The script records each file in `schema_migrations`. Without SSH, import the file in phpMyAdmin and add that row by hand.
-2. Never edit a migration that has run in production; add a new one. MySQL saves each `CREATE` or `ALTER` at once, so a migration that fails halfway stays half done. Keep files small, and fix a failure from the backup or with a new file.
+2. Never edit a migration that has run in production; add a new one. MySQL saves each `CREATE` or `ALTER` at once, so a migration that fails halfway stays half done. Keep files small.
+   - **The first statement failed:** nothing was saved. Fix the file and run it again.
+   - **A later one failed:** `schema_migrations` keeps the name with `(half done)` behind it, and nothing else runs until that is solved. Best is to restore the backup and fix the file. The other way is to mark the file as done and finish the change in a new one; the script prints the exact command.
+   - **`001` or `002` failed halfway on a new database:** the script refuses the next run, because it finds tables that no file is noted for. There is no data yet, so delete all tables and start again (on a PC: `migrate.php --fresh`).
 3. **Destructive changes** (drop or rename a column) take two releases: first stop using the column, then drop it.
 4. **New `NOT NULL` columns** need a default or a backfill step in the same migration.
 5. Update the seed when new permissions are added. Existing roles don't get new permissions automatically; the Owner decides.

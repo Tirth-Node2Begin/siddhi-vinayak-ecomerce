@@ -1,6 +1,6 @@
 # Colour theme: online store + CRM
 
-Decided 25 Dec 2026. Applies to the store, to `/crm`, and to the invoices, packing slips and emails made by PHP. Light theme only at launch.
+Decided 25 Dec 2026. Applies to the store, to `/crm`, and to the invoices, packing slips and emails made by PHP. The store has a light theme only. How the CRM uses these colours, its grey ground and its dark theme are in [crm-style.md](crm-style.md).
 
 **In one line:** white ground, the logo's red for the one main action on the store, charcoal for text and structure, and greys for everything else.
 
@@ -30,7 +30,7 @@ Each step keeps the logo's hue (OKLCH h ≈ 25.5) and changes only lightness and
 
 | Step | Hex | White text on it | Use |
 |---|---|---|---|
-| 50 | #FFF2F1 | — | Error message and danger badge background; active CRM menu item |
+| 50 | #FFF2F1 | — | Error message and danger badge background |
 | 100 | #FFE2DF | — | Hover on red outline buttons |
 | 200 | #FFCBC5 | — | Border around an error message box |
 | 300 | #FEA69E | — | Rare |
@@ -47,12 +47,12 @@ Each step keeps the logo's hue (OKLCH h ≈ 25.5) and changes only lightness and
 | Step | Hex | Contrast on white | Use |
 |---|---|---|---|
 | 0 | #FFFFFF | — | Page background |
-| 25 | #FAFAF9 | — | Alternate sections, CRM sidebar, row hover |
+| 25 | #FAFAF9 | — | Alternate sections, row hover |
 | 50 | #F5F5F4 | — | Product photo backgrounds, table headers, disabled inputs |
-| 100 | #EDEDEB | — | Selected table row, neutral badge |
+| 100 | #EDEDEB | — | Selected table row, neutral badge, the ground behind the CRM's cards |
 | 200 | #E1E1DE | — | Dividers, card edges |
 | 300 | #C9C9C6 | — | Footer text on charcoal; disabled borders |
-| 400 | #8A8A87 | 3.46 | Input, checkbox and select borders (needs 3:1) |
+| 400 | #8A8A87 | 3.46 | Input, checkbox and select borders on white (needs 3:1). The CRM's grey ground needs a darker one: [crm-style.md §3.1](crm-style.md). |
 | 500 | #707070 | 4.95 | Muted text: hints, MRP, dates. Only on grey 0, 25 or 50 |
 | 600 | #595958 | 7.01 | Secondary text, including on grey 100 |
 | 700 | #434342 | 9.90 | Icons, neutral badge text |
@@ -94,13 +94,13 @@ WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails 
 |---|---|
 | Main button | **Charcoal (grey 900)**: Approve, Mark as dispatched, Receive purchase, Save. Hover 800. |
 | Red means | Danger or a problem only. Buttons: Reject, Cancel order, Delete, Deactivate, always followed by a confirmation step. Statuses: Rejected, "Out of stock", failed states. |
-| Brand | Logo, and the active menu item (red 50 background, red 700 text). |
+| Brand | Logo only. The active menu item is a charcoal pill ([crm-style.md §1](crm-style.md)). |
 | Selected row | Grey 100, never red (a red-tinted row reads as an error). |
 | Why charcoal | If the main button were red, "Approve" and "Reject" would look the same. Staff shouldn't have to read twice to tell them apart. |
 
 ### Everywhere
 
-- Focus ring: 2px grey 900 outline with a 2px offset, so it shows against white and around red buttons. On charcoal (top strip and footer) the ring is white.
+- Focus ring: 2px grey 900 outline with a 2px offset, so it shows against white and around red buttons. On charcoal (top strip, footer, and the CRM's dark theme) the ring is white.
 - Never put small text on red 500, or red 600 text on charcoal (2.87:1).
 - Colour is never the only signal: errors and statuses always have words (and an icon for errors).
 
@@ -143,7 +143,7 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 
 In the frontend this block is split in two, because Tailwind v4 only makes classes such as `bg-action` from names declared in `@theme`:
 - the `--sv-*` scales go in `:root` in `frontend/src/styles/color-theme.css`;
-- the `--color-*` names go in `@theme inline` in `frontend/src/styles/globals.css`.
+- the `--color-*` names go in `@theme static` in `frontend/src/styles/globals.css`. `static` keeps each name as a real CSS variable, so the CRM can change its value in `frontend/src/styles/crm-theme.css` ([crm-style.md §14](crm-style.md)). With `inline` the dark theme would have no effect.
 
 `next build` turns all of it into plain CSS files for the static site.
 
@@ -178,6 +178,7 @@ In the frontend this block is split in two, because Tailwind v4 only makes class
   --sv-grey-950: #161616;
 
   /* Surfaces and text */
+  --color-canvas: var(--sv-grey-0); /* behind the cards; grey 100 in the CRM */
   --color-bg: var(--sv-grey-0);
   --color-bg-subtle: var(--sv-grey-25);
   --color-bg-muted: var(--sv-grey-50);
@@ -204,6 +205,7 @@ In the frontend this block is split in two, because Tailwind v4 only makes class
 
   /* Status: text on tint */
   --color-danger: var(--sv-red-700);
+  --color-danger-hover: var(--sv-red-800);
   --color-danger-bg: var(--sv-red-50);
   --color-success: #17683A;
   --color-success-bg: #EAF5EE;
@@ -215,6 +217,12 @@ In the frontend this block is split in two, because Tailwind v4 only makes class
   --color-neutral-bg: var(--sv-grey-100);
 
   --color-whatsapp: #0E7A3E;
+
+  /* Charts, darkest first (crm-style.md §3.6) */
+  --color-chart-1: var(--sv-grey-900);
+  --color-chart-2: var(--sv-grey-700);
+  --color-chart-3: var(--sv-grey-500);
+  --color-chart-4: var(--sv-grey-400);
 }
 ```
 

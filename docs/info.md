@@ -174,7 +174,7 @@ Other rules:
 The CRM lives at `/crm` and has its own staff login. Staff accounts are kept apart from customer accounts, so a customer or retailer login can never see or change CRM data. The CRM's page files are public, like the rest of the static site, but they contain no data: the server checks the staff login before sending any.
 
 ### 5.1 Dashboard
-Tiles for new orders today, orders waiting to be dispatched, retailer applications waiting and low-stock items. Each tile opens the matching list. Staff see only the tiles their role allows.
+Tiles for new orders today, orders waiting to be dispatched, retailer applications waiting and low-stock items. Each tile opens the matching list. Below them: sales and orders over time (the last 7 days, 30 days or 12 months, today included), open orders by step, the oldest items that need attention, and the latest orders. Staff see only the parts their role allows.
 
 ### 5.2 Products
 - **Categories** (two levels, e.g. Lighting → Street lights) and **brands**.
@@ -211,10 +211,22 @@ Tiles for new orders today, orders waiting to be dispatched, retailer applicatio
 
 **How an order moves through its stages:**
 
-```
-Awaiting payment ─(payment confirmed)─▶ Placed ─▶ Confirmed ─▶ Packed ─▶ Dispatched ─▶ Out for delivery ─▶ Delivered
-        │                                    │        │           │                       (optional)
-        └─(not paid in 30 min)─▶ Cancelled ◀─┴────────┴───────────┘
+```mermaid
+flowchart TD
+  online["Online payment"] --> waiting["Awaiting payment"]
+  waiting -->|Payment confirmed| placed["Placed"]
+  cod["Cash on delivery, if offered"] --> placed
+  placed --> confirmed["Confirmed"] --> packed["Packed"] --> dispatched["Dispatched"]
+  dispatched --> out["Out for delivery (optional)"] --> delivered["Delivered"]
+  dispatched --> delivered
+
+  waiting -->|Unpaid after 30 minutes| cancelled["Cancelled"]
+  waiting -->|Staff cancel| cancelled
+  placed -->|Buyer or staff cancel| cancelled
+  confirmed -->|Buyer or staff cancel| cancelled
+  packed -->|Staff cancel| cancelled
+  dispatched -->|Came back undelivered| cancelled
+  out -->|Came back undelivered| cancelled
 ```
 
 **Payment and stock:**
@@ -261,7 +273,7 @@ Add staff, give them a role, deactivate them, and create or edit roles. See sect
 - Notification message text.
 
 ### 5.9 Activity log
-A read-only record of who changed what and when: price changes, stock adjustments, purchases received, order status changes, retailer approvals and rejections, staff and role changes.
+A read-only record of who changed what and when: price changes, stock adjustments, purchases received, orders cancelled, payments and refunds recorded, retailer approvals and rejections, staff and role changes. Ordinary order status changes are kept on the order itself, with who and when.
 
 ---
 

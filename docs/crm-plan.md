@@ -1,10 +1,10 @@
 # CRM build plan
 
-How the CRM at `/crm` gets built, in what order, and what has to be settled first. The rules, screens, endpoints and tables are already defined in [info.md](info.md), [frontend.md](frontend.md), [backend.md](backend.md), [database.md](database.md) and [color-theme.md](color-theme.md). This plan points to them and doesn't repeat them.
+How the CRM at `/crm` gets built, in what order, and what has to be settled first. The rules, screens, endpoints and tables are already defined in [info.md](info.md), [frontend.md](frontend.md), [backend.md](backend.md), [database.md](database.md), [color-theme.md](color-theme.md) and [crm-style.md](crm-style.md). This plan points to them and doesn't repeat them.
 
 For CRM work, this order replaces backend.md §17 and frontend.md §18. Those build the store first.
 
-Status: revised 26 Dec 2026 for the new stack (static Next.js pages, core PHP, MySQL, Bluehost). Step 1 was started on the old stack; only its frontend parts carry over. Work happens on the `Keshav` branch.
+Status, 26 Dec 2026: step 1 is built on the new stack (static Next.js pages, core PHP, MySQL) and runs on this PC. The Bluehost half of step 1 waits for the cPanel login (section 6). Work happens on the `Keshav` branch.
 
 ---
 
@@ -21,7 +21,7 @@ Status: revised 26 Dec 2026 for the new stack (static Next.js pages, core PHP, M
 
 | # | Step | What gets built | Done when |
 |---|---|---|---|
-| 1 | **Foundation** (shared with the store) | Static Next.js app in `frontend/`, PHP API in `backend/`, the full MySQL schema as numbered `.sql` files, starting data and demo data, request handling (login check, permission, validation, errors), file uploads, activity-log writer, colour tokens and basic UI components, `start.bat` for XAMPP, a staging site on Bluehost | The app starts on desktop and phone; `/api/v1/health` answers on this PC and on Bluehost; the starting data can run twice safely; every check in section 5 has an answer |
+| 1 | **Foundation** (shared with the store) | Static Next.js app in `frontend/`, PHP API in `backend/`, the full MySQL schema as numbered `.sql` files, starting data and demo data, request handling (login check, permission, validation, errors), file uploads, activity-log writer, colour tokens, the CRM components and the CRM layout with sample data, `start.bat`, a staging site on Bluehost | The app starts on desktop and phone; `/api/v1/health` answers on this PC and on Bluehost; the starting data can run twice safely; every check in section 5 has an answer |
 | 2 | **Login and shell** | Staff login, lockout, forced password change, sidebar filtered by permission, "not allowed" page | Each default role logs in and sees only its own menu; a CRM address opened without a login shows no data and goes to the login page |
 | 3 | **Admin** | Staff, roles, settings, activity log | The last Owner can't be removed; deactivating someone signs them out at once |
 | 4 | **Catalogue** | Categories, brands, products, photos, specs, variants, prices, "Show on website" | A product can't be published until it has a photo, a variant and prices; a retailer price above the customer price is refused |
@@ -74,18 +74,18 @@ After step 1, a change to the database (always a new numbered `.sql` file), the 
 
 Each of these could change the design. Bluehost's help pages don't answer the ones marked **Bluehost**, so they are tried on the real account in step 1.
 
-| # | Check | Where | If it fails |
-|---|---|---|---|
-| 1 | Exact MySQL or MariaDB version, and the tables load without errors. They were tested on MariaDB 10.11 (XAMPP) only. | Bluehost | Adjust the SQL before any data exists |
-| 2 | `CREATE TRIGGER` is allowed. Some hosts refuse it, and the append-only tables depend on it. | Bluehost | Only the PHP code protects those tables; database.md must say so |
-| 3 | PUT, PATCH and DELETE requests get through | Bluehost | Send them as POST with an `X-HTTP-Method-Override` header |
-| 4 | A clean product URL: `.htaccess` → PHP → exported page, with the right title, a real 404 and a 308 redirect. Proved with one dummy product. | This PC, then Bluehost | Use `/product/?slug=…` addresses, which rank less well in search |
-| 5 | `config.php` and private files can't be opened by URL, and PHP doesn't run inside `media/` | Bluehost | Must be fixed before any real document is uploaded |
-| 6 | PHP can reach Razorpay and the SMS provider, and can send email over SMTP | Bluehost | Ask Bluehost support, or use an email service with an HTTPS API |
-| 7 | Cron runs a PHP script every 15 minutes, and `mysqldump` works from cron | Bluehost | Back up with a PHP script instead |
-| 8 | `next dev` forwards `/api` for GET and POST with `trailingSlash` on | This PC | Set `skipTrailingSlashRedirect` |
-| 9 | XAMPP has the `gd`, `intl` and `zip` extensions on (they are off on this PC), and Composer is installed (it isn't) | This PC | `start.bat` says what is missing |
-| 10 | Dompdf prints ₹, and a long invoice fits the memory and time limits | Step 6 | Use a font that has ₹; split the invoice into pages |
+| # | Check | Where | If it fails | Result |
+|---|---|---|---|---|
+| 1 | Exact MySQL or MariaDB version, and the tables load without errors. | Bluehost | Adjust the SQL before any data exists | Everything runs on MariaDB 10.11 and on MySQL 8.0.46, with PHP 8.2 and 8.5 (this PC). Bluehost's version is still unknown. |
+| 2 | `CREATE TRIGGER` is allowed. Some hosts refuse it, and the append-only tables depend on it. | Bluehost | Only the PHP code protects those tables | Expect a refusal: a standard MySQL 8 doesn't allow it either. What to do then: database.md §7 |
+| 3 | PUT, PATCH and DELETE requests get through | Bluehost | Send them as POST with an `X-HTTP-Method-Override` header | Works on this PC |
+| 4 | A clean product URL: `.htaccess` → PHP → exported page, with the right title, a real 404 and a 308 redirect. Proved with one dummy product. | This PC, then Bluehost | Use `/product/?slug=…` addresses, which rank less well in search | Works on this PC with a demo product, also when the slug has other capitals or no slash at the end (tested with a stand-in for the exported page, which comes with the store) |
+| 5 | `config.php` and private files can't be opened by URL, and PHP doesn't run inside `media/` | Bluehost | Must be fixed before any real document is uploaded | |
+| 6 | PHP can reach Razorpay and the SMS provider, and can send email over SMTP | Bluehost | Ask Bluehost support, or use an email service with an HTTPS API | |
+| 7 | Cron runs a PHP script every 15 minutes, and `mysqldump` works from cron | Bluehost | Back up with a PHP script instead | |
+| 8 | `next dev` forwards `/api` for GET and POST with `trailingSlash` on | This PC | Set `skipTrailingSlashRedirect` | It answered every call with a redirect. With `skipTrailingSlashRedirect` in development, all methods get through. |
+| 9 | XAMPP has the `gd`, `intl` and `zip` extensions on (they are off on this PC), and Composer is installed (it isn't) | This PC | `start.bat` says what is missing | Solved: `scripts/local.mjs` runs XAMPP's programs with our own settings and downloads Composer (backend.md §16) |
+| 10 | Dompdf prints ₹, and a long invoice fits the memory and time limits | Step 6 | Use a font that has ₹; split the invoice into pages | |
 
 ---
 
@@ -93,8 +93,7 @@ Each of these could change the design. Bluehost's help pages don't answer the on
 
 | What | From | Needed by | Until then |
 |---|---|---|---|
-| Bluehost cPanel login (files, databases, phpMyAdmin, cron, PHP version, SSL) | Client | Step 1 | Work goes on in XAMPP, but step 1 can't be closed |
-| A MySQL user and an empty database in XAMPP. This PC's XAMPP already holds other projects, so this project never touches `root` or their databases. | Whoever set up the PC | Step 1 | Step 1 can't finish |
+| Bluehost cPanel login (files, databases, phpMyAdmin, cron, PHP version, SSL) | Client | Step 1 | Work goes on on this PC, but step 1 can't be closed |
 | Hostinger login to change the domain's DNS, and a list of the current email records | Client | Step 1 for the staging subdomain, launch for the main domain | A temporary Bluehost address, if the plan gives one |
 | Confirm how undelivered orders end (§4, row 1) | Client | Step 6 | Built as described |
 | May Store staff see what was paid on purchases? (backend.md §6.1) | Client | Step 5 | Yes, as the docs are written |

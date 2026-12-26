@@ -1,6 +1,6 @@
 # Frontend — Siddhi Vinayak Power Solutions Store + CRM
 
-How the website and the CRM screens are built. Read [info.md](info.md) first; it defines the business rules, roles and flows. [database.md](database.md) and [backend.md](backend.md) cover the data and the API.
+How the website and the CRM screens are built. Read [info.md](info.md) first; it defines the business rules, roles and flows. [database.md](database.md) and [backend.md](backend.md) cover the data and the API. The look of the CRM is in [crm-style.md](crm-style.md).
 
 Last updated: 26 Dec 2026.
 
@@ -31,10 +31,11 @@ Last updated: 26 Dec 2026.
 | Forms | **React Hook Form** + **Zod** (`@hookform/resolvers`) | Zod checks in the browser; PHP checks again with its own rules. Both are tested with the same example file (section 10). |
 | URL state | **nuqs** | Filters, sort and page live in the URL, so lists can be shared and survive a refresh. Keep its default `shallow: true`; there is no server render to trigger. |
 | Toasts | **Sonner** | Success and failure messages after actions |
+| Charts | **Recharts** | CRM only, loaded with the pages that have a chart (crm-style.md §7.8) |
 | Icons | **lucide-react** | One icon set, 1.75 px stroke, 20 px default size |
 | Carousel | **Embla Carousel** | Product gallery swipe on mobile only |
 | File upload | **react-dropzone** | Retailer documents, product photos, vendor invoices |
-| Dates | **date-fns** (+ `date-fns-tz`) | Shown in IST (Asia/Kolkata) |
+| Dates and money | The browser's own `Intl`, in `lib/format.ts` | Shown in IST (Asia/Kolkata) and with Indian digit grouping; no date library needed |
 | Payments | **Razorpay Checkout.js** | Loaded only on the checkout page. The key ID comes from the API. |
 | Class helpers | `clsx` + `tailwind-merge` | Via a `cn()` helper |
 | Unit tests | **Vitest** + Testing Library | Components and hooks |
@@ -43,7 +44,7 @@ Last updated: 26 Dec 2026.
 | Package manager | **npm** | Used only to develop and build; nothing from npm runs on the server |
 
 Rules:
-- Don't add a UI kit (MUI, Chakra, Ant). Radix primitives plus our own styles are enough.
+- Don't add a UI kit (MUI, Chakra, Ant). Radix primitives plus our own styles are enough. Some CRM parts started as open-source Kokonut UI and Watermelon UI components; they are rebuilt with our tokens, and their licences are in `frontend/THIRD-PARTY.md`.
 - Check bundle size before adding a client dependency (`npx next analyze`). Nothing above about 15 KB gzipped goes into the store's first load without a reason written in the PR.
 
 ---
@@ -54,7 +55,7 @@ Rules:
 frontend/src/
   app/
     (store)/                      # public website — has Lenis, store header/footer
-      layout.tsx
+      layout.tsx                  # root layout of the store: its own <html>
       page.tsx                    # home
       products/page.tsx           # all products + filters
       category/page.tsx           # shell for /category/<slug>/
@@ -83,6 +84,8 @@ frontend/src/
       policies/[slug]/page.tsx    # terms, privacy, shipping, returns, cancellation;
                                   # fixed list: generateStaticParams, dynamicParams = false
     crm/
+      layout.tsx                  # root layout of the CRM: <html class="crm">, theme before the first paint
+      gallery/page.dev.tsx        # every component in every state; exists in `next dev` only
       login/page.tsx
       (app)/                      # requires a staff session — sidebar shell
         layout.tsx
@@ -91,20 +94,21 @@ frontend/src/
         purchases/…  vendors/…  customers/…  retailers/…
         staff/…  roles/…  settings/…  activity/…  account/…
                                   # detail pages: orders/view/page.tsx (?id=…), and so on
-    robots.ts  not-found.tsx  error.tsx  global-error.tsx   # the sitemap is made by PHP
+    robots.ts  global-not-found.tsx  global-error.tsx   # the sitemap is made by PHP
   components/
-    ui/          # primitives: Button, Input, Select, Checkbox, Switch, Dialog, Sheet,
-                 # Popover, Tabs, Table, Badge, Skeleton, Field, FileDrop, MoneyInput…
+    ui/          # primitives for both sites: Button, Field, Select, Dialog, Sheet, Menu, Badge…
+                 # (the full list: section 8.4)
     store/       # Header, SearchBox, CategoryMenu, ProductCard, ProductRow, PriceBlock,
                  # VariantPicker, SpecTable, FilterRail, CartDrawer, QuantityStepper,
                  # OrderTimeline, AddressForm, WhatsAppButton…
-    crm/         # Shell, SideNav, PageHeader, FilterBar, DataTable, StatusBadge,
-                 # KeyValueList, DocumentViewer, ConfirmDialog, StickySaveBar,
-                 # PermissionGate, EmptyState, StatTile…
+    crm/         # Shell, Sidebar, TopBar, PageHeader, FilterBar, DataTable, Pagination, StatusBadge,
+                 # KeyValueList, DocumentViewer, StickySaveBar, StatTile, OrderTimeline, CommandSearch…
+    charts/      # ChartCard, BarChart, LineChart, RingChart
     motion/      # MotionProvider, presets (fade, slide, pop), Reveal
   hooks/         # useCart, useViewer, useDebounce, usePermissions…
   lib/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
+    crm-api.ts         # the CRM's API calls and their types; sample data until the endpoints exist
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # money (₹, en-IN), dates (IST), phone, units
     cn.ts
@@ -112,19 +116,30 @@ frontend/src/
     schemas/           # Zod schemas for forms
     permissions.ts     # permission keys (copy of the list in PHP)
     constants.ts       # Indian states + GST codes, order statuses, units…
-  styles/              # color-theme.css, globals.css (Tailwind + @theme tokens)
+  styles/              # color-theme.css (scales), globals.css (Tailwind + @theme tokens), crm-theme.css
 ```
 
 The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
 
 Rules:
 - **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
-- Data comes only from `/api/v1`, through `api-client.ts`.
+- Data comes only from `/api/v1`, through `api-client.ts`. Until a CRM endpoint exists, `crm-api.ts` answers from `sample-data.json`, a copy of the demo database, and the page shows a "Sample data" tag.
+- The store and the CRM have separate root layouts, so going from one to the other is a full page load. That is wanted: they have separate logins. The 404 page is `global-not-found.tsx`, a complete document of its own.
 - Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
 
 ### 3.1 Running it on a PC
 
-XAMPP runs Apache, PHP and MySQL; `next dev` serves the pages. In development only, `next.config.ts` forwards `/api`, `/media` and the `/product/…`, `/category/…` and `/brand/…` addresses, so everything still looks like one site. The production build sets `output: "export"` and has no forwarding.
+`start.bat` starts everything and prints the addresses for this PC and for a phone. It uses XAMPP's programs with settings and data of its own in `.local/` ([backend.md §16](backend.md)), so XAMPP itself stays as it is.
+
+| Address | What |
+|---|---|
+| `http://localhost:3030` | `next dev`: the pages, with changes shown at once |
+| `http://localhost:8080` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only) |
+| `http://localhost:8081` | The built site, put together as on the server: `npm run build`, then `node scripts/local.mjs site` |
+
+In development only, `next.config.ts` forwards `/api` and `/media` to Apache and shows the one built page for `/product/…`, `/category/…` and `/brand/…`, so everything still looks like one site. It also sets `skipTrailingSlashRedirect`; without it every API call is answered with a redirect first. The production build sets `output: "export"` and has no forwarding.
+
+After each build, `npm run build` also runs `postbuild.mjs`. On Windows, Next.js 16.5.3 writes the prefetch files of the pages into folders, and the browser then gets a 404 for each of them. The script gives them the names the browser asks for. Delete it when Next.js does this right.
 
 ---
 
@@ -246,20 +261,17 @@ The permission keys are defined in the PHP API and listed in [backend.md §6](ba
 
 ### 6.3 Product page
 
-```
-┌──────────────────────────────┬─────────────────────────────┐
-│ Gallery (thumbnails + main)  │ Brand · Model no.           │
-│                              │ Product name (H1)           │
-│                              │ PriceBlock (full)           │
-│                              │ VariantPicker               │
-│                              │ Stock line                  │
-│                              │ Qty stepper  [Add to cart]  │
-│                              │ Ask on WhatsApp · Call      │
-├──────────────────────────────┴─────────────────────────────┤
-│ Specifications (table)   │ Description   │ Downloads       │
-├────────────────────────────────────────────────────────────┤
-│ More from this category                                    │
-└────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  gallery["Gallery<br/>Thumbnails and main image"]
+  details["Brand and model number<br/>Product name (H1)<br/>PriceBlock (full)<br/>VariantPicker<br/>Stock line<br/>Quantity stepper and Add to cart<br/>Ask on WhatsApp and Call"]
+  gallery ~~~ specs["Specifications table"]
+  gallery ~~~ description["Description"]
+  details ~~~ description
+  details ~~~ downloads["Downloads"]
+  specs ~~~ related["More from this category"]
+  description ~~~ related
+  downloads ~~~ related
 ```
 - **While loading:** the gallery, price and buy box show skeletons of the final size, so nothing jumps.
 - **Desktop:** the buy box on the right is sticky while the gallery scrolls.
@@ -341,39 +353,45 @@ type ViewerPrice = {
 ## 7. CRM screens
 
 ### 7.1 Shell
-- **Left sidebar:** logo, then nav groups:
+The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and §7.9.
+
+- **Left sidebar:** logo, Dashboard, then nav groups:
   - **Sell:** Orders, Customers, Retailers.
   - **Catalogue:** Products, Categories, Brands.
   - **Stock:** Inventory, Purchases, Vendors.
   - **Admin:** Staff, Roles, Settings, Activity.
 - Badge counts on Orders (waiting to confirm) and Retailers (pending).
-- **Active menu item:** red 50 background with red 700 text, the only brand red in the CRM shell.
+- **Active menu item:** a charcoal pill. The logo is the only brand red in the CRM shell.
 - **Selected table rows:** grey 100, never red.
-- **Top bar:** page title area and the staff menu (name, role, Change password, Sign out).
-- On tablet the sidebar collapses to icons with labels on hover. On phone it becomes a drawer. The CRM must work on a phone for order status updates, but the main target is desktop.
+- **Top bar:** page title area, search (Ctrl K), theme switch, the bell with what needs attention, and the staff menu (name, role, Change password, Log out).
+- On tablet the sidebar shows icons with labels on hover. On phone it becomes a drawer. The CRM must work on a phone for order status updates, but the main target is desktop.
 - **No Lenis in the CRM** (native scrolling), and only minimal motion (section 9).
 
 ### 7.2 List page pattern (every index screen)
-```
-PageHeader:  Title (+ count)                          [Primary action]
-FilterBar:   [Search……]  [Status ▾] [Date ▾]  More filters · Clear
-DataTable:   sortable columns · row click opens detail · 25 rows/page
-Footer:      "1–25 of 312"  ‹ 1 2 3 … ›
+```mermaid
+flowchart TB
+  header["PageHeader<br/>Title, count and primary action"]
+  filters["FilterBar<br/>Search · Status · Date · More filters · Clear"]
+  table["DataTable<br/>Sortable columns · Open detail on row click · 25 rows per page"]
+  footer["Footer<br/>1–25 of 312 · Previous · 1 2 3 … · Next"]
+  header ~~~ filters ~~~ table ~~~ footer
 ```
 - At most **3 visible filters**; the rest go under "More filters". Filters live in the URL (nuqs).
 - **Status** is always a `StatusBadge` with text, never colour alone.
 - **Empty state:** one sentence and one action ("No purchases yet. **Add purchase**").
 - **Loading:** skeleton rows the same height as real rows (no layout jump).
-- **Shortcut:** `/` focuses the search box.
+- **Shortcut:** `/` or Ctrl K opens the search panel of the top bar ([crm-style.md §10](crm-style.md)); the list's own search box is reached with Tab.
 
 ### 7.3 Detail page pattern
-```
-← Back to orders
-Title  [StatusBadge]                     [Secondary]  [Primary: next step]
-┌──────────────────────────────┬────────────────────────┐
-│ Main: items / timeline        │ Side: customer, payment│
-│                               │ delivery, notes        │
-└──────────────────────────────┴────────────────────────┘
+```mermaid
+flowchart TB
+  back["Back to orders"]
+  header["Title and StatusBadge<br/>Secondary action · Primary action (next step)"]
+  main["Main column<br/>Items and timeline"]
+  side["Sidebar<br/>Customer, payment, delivery and notes"]
+  back ~~~ header
+  header ~~~ main
+  header ~~~ side
 ```
 - **One primary button** (charcoal `crm-action`), which is always the next sensible step (e.g. "Mark as packed").
 - Destructive actions (Cancel order, Reject, Deactivate) use the red `danger` style. They always open a `ConfirmDialog` that says what will happen ("Stock for 3 items will be put back"). Because the main button is charcoal and danger is red, Approve and Reject never look alike.
@@ -383,13 +401,13 @@ Title  [StatusBadge]                     [Secondary]  [Primary: next step]
 - **Long forms** (product, purchase) are split into titled sections. A `StickySaveBar` appears when there are unsaved changes: "Unsaved changes · **Discard** · **Save**". Leaving the page with unsaved changes asks for confirmation.
 - **Saving:** the Save button shows progress and fields are locked while saving.
   - On success: a toast and fresh data.
-  - On a `VERSION_CONFLICT` (someone else saved first): "This product was changed by Priya at 3:42 PM. **Reload** to see the latest." Never overwrite silently.
+  - On a `VERSION_CONFLICT` (someone else saved first): "This product was changed by Priya at 3:42 pm. **Reload** to see the latest." Never overwrite silently.
 
 ### 7.5 Key CRM screens
 
 | Screen | What makes it simple |
 |---|---|
-| **Dashboard** | Four `StatTile`s (New orders today, To dispatch, Retailers waiting, Low stock), each linking to the filtered list. Under them, a "Needs attention" list of the 5 oldest items to act on. No charts in v1. |
+| **Dashboard** | Four `StatTile`s (New orders today, To dispatch, Retailers waiting, Low stock), each with an indicator lamp and a link to the filtered list. Then "Needs attention" (the 5 oldest items to act on), open orders by step, sales and orders for a week, month or year, and the latest orders. Layout: [crm-style.md §8.1](crm-style.md). |
 | **Order detail** | The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. If the company GSTIN is still blank in Settings, dispatch is refused with a message saying so. Dispatched and Out for delivery orders also have **Came back undelivered** (`orders.cancel`), with a reason: stock goes back and a paid order is marked for refund. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
 | **Product editor** | Sections in this order:<br>• Basic info<br>• Photos (drag to reorder; the first is the main photo)<br>• Specifications (add/remove rows)<br>• Variants (inline table)<br>• Tax (HSN, GST rate)<br>• Visibility<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
@@ -437,68 +455,27 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 
 **Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `frontend/src/styles/globals.css`. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
 
+The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §14. `globals.css` declares them in `@theme static`, which gives the classes `bg-action`, `text-text-muted`, `border-border-input`, `bg-bg-muted` and so on. The rest of the store's tokens:
+
 ```css
-/* frontend/src/styles/color-theme.css — the --sv-red-* and --sv-grey-* scales from docs/color-theme.md §5, unchanged */
-:root {
-  --sv-red-50: #FFF2F1;  /* … red 100–950 … */  --sv-red-600: #BE1622;  --sv-red-700: #A0171E;  --sv-red-800: #7E1417;
-  --sv-grey-0: #FFFFFF;  /* … grey 25–950 … */  --sv-grey-500: #707070; --sv-grey-900: #1C1C1C; --sv-grey-950: #161616;
-}
-
 /* frontend/src/styles/globals.css */
-@import "tailwindcss";
-@import "./color-theme.css";
+@theme static {
+  /* Shape — small, industrial. The CRM is rounder: crm-style.md §6 */
+  --radius-control: 6px;  /* buttons */
+  --radius-field: 4px;
+  --radius-badge: 4px;
+  --radius-card: 6px;
+  --radius-dialog: 10px;  /* sheets, dialogs */
 
-/* Semantic names from docs/color-theme.md §5 → Tailwind utilities (bg-action, text-text-muted, border-border-input, bg-bg-muted…).
-   Map to the --sv-* scale, never to a variable of the same name. */
-@theme inline {
-  --color-bg: var(--sv-grey-0);
-  --color-bg-subtle: var(--sv-grey-25);
-  --color-bg-muted: var(--sv-grey-50);
-  --color-bg-selected: var(--sv-grey-100);
-  --color-bg-inverse: var(--sv-grey-950);
-  --color-border: var(--sv-grey-200);
-  --color-border-input: var(--sv-grey-400);
-  --color-text: var(--sv-grey-900);
-  --color-text-secondary: var(--sv-grey-600);
-  --color-text-muted: var(--sv-grey-500);
-  --color-text-on-inverse: var(--sv-grey-300);
-  --color-brand: var(--sv-red-600);
-  --color-focus: var(--sv-grey-900);
-  --color-focus-inverse: var(--sv-grey-0);    /* on charcoal */
-  --color-action: var(--sv-red-600);          /* store main button */
-  --color-action-hover: var(--sv-red-700);
-  --color-action-pressed: var(--sv-red-800);
-  --color-crm-action: var(--sv-grey-900);     /* CRM main button (charcoal) */
-  --color-crm-action-hover: var(--sv-grey-800);
-  --color-danger: var(--sv-red-700);
-  --color-danger-bg: var(--sv-red-50);
-  --color-success: #17683A;
-  --color-success-bg: #EAF5EE;
-  --color-warning: #8A4B00;
-  --color-warning-bg: #FFF3DC;
-  --color-info: #1D4F91;
-  --color-info-bg: #EAF1FA;
-  --color-neutral: var(--sv-grey-700);
-  --color-neutral-bg: var(--sv-grey-100);
-  --color-whatsapp: #0E7A3E;
+  /* Motion: hover and press 120 ms, popovers and toggles 200 ms, sheets and drawers 320 ms */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 120ms;
 }
 
-@theme {
-  /* Type */
-  --font-display: "Barlow Condensed", system-ui, sans-serif;  /* store headings only */
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;        /* everything else */
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;      /* SKUs, order numbers, GSTIN */
-
-  /* Radius — small, industrial */
-  --radius-sm: 4px;   /* badges, inputs */
-  --radius-md: 6px;   /* buttons, cards */
-  --radius-lg: 10px;  /* sheets, dialogs */
-
-  /* Motion */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --duration-fast: 120ms;   /* hover, press */
-  --duration-base: 200ms;   /* popovers, toggles, price change */
-  --duration-slow: 320ms;   /* sheets, drawers */
+@theme inline {
+  /* Type. The store adds --font-display, "Barlow Condensed", for its headings */
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;  /* SKUs, order numbers, GSTIN */
 }
 ```
 
@@ -508,7 +485,6 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 |---|---|---|---|
 | Store page title (H1) | Barlow Condensed | 2.5 / 1.05 (mobile 2.0) | 700 |
 | Store section title | Barlow Condensed | 1.75 / 1.1 | 600 |
-| CRM page title | IBM Plex Sans | 1.5 / 1.25 | 600 |
 | Card / panel title | IBM Plex Sans | 1.125 / 1.35 | 600 |
 | Body | IBM Plex Sans | 1.0 / 1.55 | 400 |
 | Small / helper | IBM Plex Sans | 0.875 / 1.45 | 400 |
@@ -517,9 +493,9 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 
 - Fonts are loaded with `next/font/google` (self-hosted, `display: swap`), with Latin subsets only in v1.
 - Gujarati/Hindi (info.md Q9) would add Noto Sans Gujarati / Noto Sans Devanagari later.
-- The CRM doesn't use Barlow Condensed at all; it stays calm with Plex Sans only.
+- The CRM doesn't use Barlow Condensed at all; it stays calm with Plex Sans only. Its sizes are in [crm-style.md §4](crm-style.md).
 
-**Spacing:** 4 px base (Tailwind default). Sections on store pages use 64–96 px vertical space on desktop and 40–56 px on mobile. CRM content padding is 24 px, and the gap between form fields is 20 px.
+**Spacing:** 4 px base (Tailwind default). Sections on store pages use 64–96 px vertical space on desktop and 40–56 px on mobile. The gap between form fields is 20 px.
 
 **Layout:** store max width 1280 px with 24 px gutters (16 px on mobile); 12-column grid on desktop, 4 on mobile. The CRM content area is fluid with forms capped at 720 px wide.
 
@@ -534,11 +510,14 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 
 ### 8.4 Component inventory (build these first, in `components/ui`)
 
-Button (action, crm-action, secondary, ghost, danger, whatsapp; sizes sm/md/lg; loading state) · Input · Textarea · Select · Combobox (searchable) · Checkbox · Radio cards · Switch · Field (label + helper + error wrapper) · MoneyInput · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · FileDrop · Badge / StatusBadge · Tabs · Dialog · ConfirmDialog · Sheet (side + bottom) · Popover · Tooltip · Table primitives · Pagination · Skeleton · EmptyState · Toast (Sonner theme) · Breadcrumbs.
+- **Ready:** Button (action, crm-action, secondary, ghost, danger; sizes md, sm and icon; loading state) · SuccessButton · Field (label + hint + error) with Input · Select · Checkbox · Segmented (period pills) · QuantityStepper · AmountPad · Badge · Lamp · Card · Dialog, ConfirmDialog · Sheet (side + bottom) · Popover · Menu · Tooltip · Skeleton · Loader · EmptyState, StackedEmptyState, LoadError · Toaster (Sonner).
+- **Made with the first screen that needs it:** Button `whatsapp` · Textarea · Combobox (searchable) · Radio cards · Switch · MoneyInput · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · FileDrop · Tabs · Breadcrumbs.
+
+`npm run dev` shows every finished one in all its states on `/crm/gallery/`. That page is not part of the build. Which ones started as open-source parts: `frontend/THIRD-PARTY.md`.
 
 Button variants follow the colour rules:
 - **`action`** (store main button): red 600, one per view.
-- **`crm-action`** (CRM main button): charcoal grey 900.
+- **`crm-action`** (CRM main button): charcoal grey 900. Shapes, sizes and states in the CRM: [crm-style.md §7.1](crm-style.md).
 - **`secondary`**: white with a grey 400 border.
 - **`ghost`**.
 - **`danger`** (CRM only): red 700, always followed by a confirmation step.
@@ -561,7 +540,7 @@ Button variants follow the colour rules:
 ### 9.1 Motion setup
 
 ```tsx
-// components/motion/MotionProvider.tsx
+// components/motion/motion-provider.tsx
 "use client";
 import { LazyMotion, domAnimation, MotionConfig } from "motion/react";
 
@@ -591,7 +570,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 | Spec table "Show all" / accordions | height expand | `base` |
 | Toasts | slide in from bottom | `base` |
 | Home page sections | fade-up **once** as they enter view (`whileInView`, `viewport={{ once: true }}`) | `slow` |
-| CRM | **only** dialogs, sheets, toasts and popovers | `fast`–`base` |
+| CRM | Dialogs, sheets, toasts, popovers, charts growing once, the theme change, and one short burst after a rare success. Times: [crm-style.md §9](crm-style.md) | `fast`–`slow` |
 
 Not allowed:
 - parallax;
@@ -638,7 +617,7 @@ Field rules (in `frontend/src/shared/schemas/common.ts`):
 | Email | Valid email, stored lower-case | `type="email"` |
 | Password | At least 8 characters, at most 72 bytes; the server also refuses common passwords | Show/hide toggle; strength hint |
 | OTP | 6 digits | One-time-code autofill (`autoComplete="one-time-code"`) |
-| GSTIN | `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$` + check digit + valid state code | Auto upper-case; 15-character counter |
+| GSTIN | `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$` + check digit + valid state code | Auto upper-case; the hint says "15 letters and digits" |
 | PAN | `^[A-Z]{5}[0-9]{4}[A-Z]$`; must equal GSTIN characters 3–12 | Pre-filled from GSTIN |
 | Pincode | 6 digits, first digit 1–9 | Numeric keypad |
 | State | One of the Indian states/UTs in `constants.ts` | Select |
@@ -704,7 +683,7 @@ export const qk = {
   - staff with `mustChangePassword` go to `/crm/account/`;
   - `/retailer/application` is guarded by `GET /retailer-application`.
 - **Guards are only convenience.** Anyone can download the CRM's HTML and JavaScript, but they contain no data. The PHP API checks the login and permission on every request.
-- The CRM layout takes `permissions: string[]` from `/crm/auth/me` and passes them to a `PermissionsProvider`.
+- `usePermissions()` reads `permissions: string[]` from `/crm/auth/me` through TanStack Query. Its cache is shared by all components, so no provider of our own is needed.
   - `usePermissions().can("prices.edit")` decides what to show or disable, and `<PermissionGate permission="…">` hides blocks.
   - Disabled controls carry a tooltip: "Needs permission: Change prices".
 - Store and CRM sessions use different cookies. Being logged in to one never logs you in to the other.
@@ -716,7 +695,7 @@ export const qk = {
 - **Money:** `new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" })` gives `₹1,23,456.00`.
   - Store pages hide `.00` on whole-rupee prices.
   - CRM tables and invoices always show 2 decimals.
-- **Dates:** shown in IST. Store: "24 Dec 2026, 3:42 PM". CRM tables: "24-12-2026 15:42". Relative time ("5 min ago") is used only in the activity feed and the dashboard.
+- **Dates:** shown in IST. Store: "24 Dec 2026, 3:42 pm". CRM tables: "24-12-2026 15:42". Relative time ("5 min ago") is used only in the activity feed and the dashboard.
 - **Units:** always next to the quantity and price ("12 coils", "per metre").
 - **IDs:** order numbers, SKUs, GSTIN and PAN in `font-mono`, with a copy button where useful.
 - **Words:** use the glossary in [info.md §2.1](info.md) (Customer, Retailer, Vendor, Staff). Buttons are verbs: "Add to cart", "Place order", "Mark as packed", "Approve retailer".
