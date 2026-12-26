@@ -141,12 +141,12 @@ Put the class `inverse` on a card to make it charcoal. Everything inside it swit
 
 Steps of 4 px. Card padding 20 px (16 on phones); 16 px between cards; 24 px around the content (16 on phones); 32 px between groups of cards; 20 px between form fields.
 
-**From 1280 px, with the menu pinned**
+**From 1024 px, with the menu open**
 
 ```mermaid
 block-beta
   columns 5
-  side["Sidebar, 256 px<br/>charcoal, full height, at the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
+  side["Sidebar, 256 px<br/>charcoal, full height, 12 px from the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
   block:page:4
     columns 1
     top["Top bar: page title or greeting — search, theme, bell, profile"]
@@ -156,12 +156,11 @@ block-beta
 
 | Window | Menu |
 |---|---|
-| From 1280 px | The same rail, plus **Keep menu open**: it stays at 256 px and the page makes room. **Unpin menu** lets it go. This device remembers it. |
-| 1024 to 1279 px | Rail, 84 px: icons only, names for screen readers. It opens to 256 px over the page while the mouse or the keyboard is in it. |
+| From 1024 px | Rail, 84 px: icons only, names for screen readers. It opens to 256 px while the mouse or the keyboard is in it. **Keep menu open** holds it open, **Unpin menu** lets it go, and this device remembers it. |
 | Below 1024 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
 
-- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, and round right corners. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white pill with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
-- **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. While it is open without the pin it lies over the page, which doesn't move.
+- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four round corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white pill with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
+- **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. The page always makes room for it; it never covers the page (client request, 26-12-2026).
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
 - Menu order and permissions: [frontend.md §7.1](frontend.md).
@@ -175,14 +174,14 @@ block-beta
 | Buttons, pills, badges, round icon buttons | Fully round |
 | Fields, menus, tooltips, icon tiles, checkbox rows | 10 px |
 | Menu entries, logo tile of the sidebar | 12 px |
-| Sidebar (right corners) | 32 px |
+| Sidebar | 32 px |
 | Small logo tile (top bar, drawer) | 6 px |
 | Cards | 16 px |
 | Dialogs, drawers (inner corners) | 20 px |
 
-- Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar, the sidebar while it lies over the page.
+- Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
 - A card inside a card is never white on white: use `bg-muted`, or just a divider.
-- Layer order: page 0, phone top bar and save bar 10, sidebar 20, drawer and dialog shade 40, dialog and menu 50, toast 60.
+- Layer order: page 0, phone top bar and save bar 10, drawer and dialog shade 40, dialog and menu 50, toast 60.
 
 ---
 
@@ -407,7 +406,6 @@ Design at 390 px, then give it more room.
 | 640 px | Dialog buttons side by side |
 | 768 px | Real tables. In the orders table the date stands under the order number. |
 | 1024 px | Sidebar rail instead of the drawer menu. Four number cards in a row (2 × 2 below that). Dashboard and detail pages in two columns |
-| 1280 px | The sidebar can be pinned open |
 
 - Everything that can be tapped is at least 44 × 44 px, with 8 px between neighbours.
 - Fields use 16 px text; anything smaller makes an iPhone zoom in.

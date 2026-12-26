@@ -109,16 +109,16 @@ export function LogOutLink() {
 }
 
 /**
- * The charcoal rail from 1024 px, in both themes. It opens over the page while the mouse or the keyboard is in it.
- * From 1280 px it can be pinned, and then the page makes room. The width comes from the styles alone, so it is right before React starts.
+ * The charcoal rail from 1024 px, in both themes. It opens while the mouse or the keyboard is in it, or for good when it is pinned,
+ * and the page makes room. The width comes from the styles alone, so it is right before React starts.
  */
 export function Sidebar() {
   const pinned = useSyncExternalStore(subscribe, isPinned, () => false);
   const Icon = pinned ? PinOff : Pin;
   return (
-    <div className="group sticky top-0 z-20 hidden h-dvh w-21 shrink-0 transition-[width] duration-240 lg:block xl:in-[.menu-pinned]:w-64">
-      {/* the delays keep it from opening when the mouse only crosses it, and from closing when it slips out */}
-      <div className="inverse absolute inset-y-0 left-0 flex w-21 flex-col overflow-hidden bg-bg-inverse rounded-r-[2rem] transition-[width,box-shadow] delay-160 duration-240 group-hover:w-64 group-hover:shadow-float group-hover:delay-90 group-has-focus-visible:w-64 group-has-focus-visible:shadow-float group-has-focus-visible:delay-0 xl:in-[.menu-pinned]:w-64 xl:in-[.menu-pinned]:shadow-none xl:in-[.menu-pinned]:delay-0">
+    // the delays keep it from opening when the mouse only crosses it, and from closing when it slips out
+    <div className="sticky top-0 hidden h-dvh w-24 shrink-0 py-3 pl-3 transition-[width] delay-160 duration-240 hover:w-67 hover:delay-90 has-focus-visible:w-67 has-focus-visible:delay-0 lg:block in-[.menu-pinned]:w-67">
+      <div className="inverse flex h-full flex-col overflow-hidden rounded-[2rem] bg-bg-inverse">
         <Link
           href="/crm/"
           aria-label="Siddhi Vinayak Power Solutions, dashboard"
@@ -132,7 +132,7 @@ export function Sidebar() {
         </div>
         <div className="@container mx-4 border-t border-border py-3">
           <LogOutLink />
-          <button type="button" onClick={pinMenu} className={cn(ENTRY, "hidden xl:flex")}>
+          <button type="button" onClick={pinMenu} className={ENTRY}>
             <Icon aria-hidden className="size-5 shrink-0" />
             <span className={WORDS}>{pinned ? "Unpin menu" : "Keep menu open"}</span>
           </button>

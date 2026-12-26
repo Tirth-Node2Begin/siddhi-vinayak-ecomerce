@@ -386,7 +386,7 @@ The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and 
 - **Active menu item:** a white pill with red text and icon on the charcoal sidebar. Apart from that and the counts, the logo is the only red in the CRM shell.
 - **Selected table rows:** grey 100, never red.
 - **Top bar:** page title area, search (Ctrl K), theme switch, the bell with what needs attention, and the staff menu (name, role, Change password, Log out).
-- From 1024 px the sidebar is a rail of icons that opens over the page on hover or keyboard focus. From 1280 px it can be pinned open. On tablets and phones it is a drawer. The CRM must work on a phone for order status updates, but the main target is desktop.
+- From 1024 px the sidebar is a rail of icons that opens on hover or keyboard focus and can be pinned open. The page makes room for it. On tablets and phones it is a drawer. The CRM must work on a phone for order status updates, but the main target is desktop.
 - **No Lenis in the CRM** (native scrolling), and only minimal motion (section 9).
 
 ### 7.2 List page pattern (every index screen)
