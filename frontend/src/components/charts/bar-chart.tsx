@@ -89,7 +89,7 @@ export function BarChart({ name, step, data }: Props) {
         />
         <Tooltip
           animationDuration={200}
-          cursor={{ fill: "var(--color-bg-muted)", stroke: "none" }}
+          cursor={false}
           content={({ active, payload }) => {
             const row: Row | undefined = payload[0]?.payload;
             return (
