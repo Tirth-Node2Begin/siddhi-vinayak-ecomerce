@@ -1,0 +1,51 @@
+# The rules of public_html, for the built site, the API and the uploaded files (backend.md §16)
+
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+AddType image/webp .webp
+AddType font/woff2 .woff2
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # One address: https, and without www. Only on our own domain, so this file also works on a PC and on staging.
+  # .well-known stays reachable over http, because the certificate renewal needs it.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP_HOST} ^www\.siddhivinayak\.cloud$ [NC]
+  RewriteRule ^ https://siddhivinayak.cloud%{REQUEST_URI} [R=301,L]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP_HOST} (^|\.)siddhivinayak\.cloud$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # Files that start with a dot are nobody's business
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule (^|/)\. - [R=404,L]
+
+  # Product, category and brand pages are filled in by PHP (backend.md §7.16)
+  RewriteRule ^(product|category|brand)/[^/]+/?$ page.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # PHP sets it too; one of them is enough
+  Header onsuccess unset X-Content-Type-Options
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+  # Pages only: the API sends its own policy, and two would both apply
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" "expr=%{CONTENT_TYPE} =~ m#^text/html#"
+
+  # Pages are always checked again. The names of the built files change with every build, so they are kept for a year.
+  <FilesMatch "\.(html|txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <If "%{REQUEST_URI} =~ m#^/_next/static/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml
+</IfModule>

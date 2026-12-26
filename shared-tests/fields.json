@@ -1,0 +1,63 @@
+{
+  "mobile": [
+    ["9998320254", "+919998320254"],
+    ["09998320254", "+919998320254"],
+    ["+91 99983 20254", "+919998320254"],
+    ["99983-20254", "+919998320254"],
+    ["  9998320254 ", "+919998320254"],
+    ["9198320254", "+919198320254"],
+    ["99983", null],
+    ["99983202541", null],
+    ["5998320254", null],
+    ["+1 9998320254", null],
+    ["९९९८३२०२५४", null],
+    ["", null]
+  ],
+  "email": [
+    ["  Owner@Example.COM ", "owner@example.com"],
+    ["first.last+shop@mail.example.co.in", "first.last+shop@mail.example.co.in"],
+    ["o'brien@example.com", "o'brien@example.com"],
+    ["owner@example", null],
+    ["owner.example.com", null],
+    [".owner@example.com", null],
+    ["own..er@example.com", null],
+    ["owner@example.com, other@example.com", null],
+    ["own er@example.com", null],
+    ["", null]
+  ],
+  "pincode": [
+    ["390001", "390001"],
+    [" 390001 ", "390001"],
+    ["090001", null],
+    ["39000", null],
+    ["3900011", null],
+    ["390 001", null],
+    ["", null]
+  ],
+  "pan": [
+    ["AAPFU0939F", "AAPFU0939F"],
+    [" aapfu0939f ", "AAPFU0939F"],
+    ["AAPFU0939", null],
+    ["AAPF00939F", null],
+    ["", null]
+  ],
+  "gstin": [
+    ["27AAPFU0939F1ZV", "27AAPFU0939F1ZV"],
+    [" 27aapfu0939f1zv ", "27AAPFU0939F1ZV"],
+    ["27AAPFU0939F1ZW", null],
+    ["27AAPFU0939F1Z", null],
+    ["", null]
+  ],
+  "state": [
+    ["24", "24"],
+    ["01", "01"],
+    ["38", "38"],
+    ["1", null],
+    ["25", null],
+    ["28", null],
+    ["99", null],
+    ["Gujarat", null],
+    ["constructor", null],
+    ["", null]
+  ]
+}
