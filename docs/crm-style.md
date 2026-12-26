@@ -262,7 +262,7 @@ Built on Recharts, which the Watermelon UI charts use too. Loaded only on the pa
 - **Lines:** 2 px, straight from point to point (a curve through 0, 1 and 2 orders shows half orders), no dots except the last point and the one under the pointer (8 px). Names at the line ends as well as in the legend. A light wash under the first line only.
 - **Ring:** 22 px thick, 2 px gaps, darkest = earliest step. The list beside it has the counts, and each row links to that list of orders.
 - **Axes:** zero-based, 4 or 5 lines, hairline, 12 px `text-secondary`. Money in short form: ₹50K, ₹1.2L, ₹3.5Cr. One axis per chart, never two.
-- **Tooltip:** charcoal, value first in bold, then the name. It follows the pointer and the arrow keys.
+- **Tooltip:** charcoal, value first in bold, then the name. On bars it sits centred above the bar; on lines it follows the pointer. The arrow keys move it too.
 - **Show as table:** in every chart card, as a switch between the chart and a plain table.
 - **Periods:** Week is the last 7 days, Month the last 30 days, Year the last 12 months, always up to today. A calendar month would be almost empty on its first day.
 - **Changing the period:** the old chart stays, faded, until the new numbers arrive.

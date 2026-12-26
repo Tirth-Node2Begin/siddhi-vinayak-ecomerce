@@ -1,7 +1,19 @@
 "use client";
 
 import { use } from "react";
-import { Bar, BarChart as Recharts, CartesianGrid, pattern, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart as Recharts,
+  CartesianGrid,
+  pattern,
+  Tooltip,
+  useActiveTooltipCoordinate,
+  useActiveTooltipDataPoints,
+  useChartWidth,
+  useYAxisScale,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { formatMoney, formatMoneyShort } from "@/lib/format";
 import { AXIS, axisTicks, CHART_STYLE, ChartLegend, ChartTable, ChartTip, TableView, useGrowOnce } from "./chart-parts";
 
@@ -38,6 +50,32 @@ const HATCHED = {
     }),
   },
 };
+
+/** The tooltip, centred above the bar instead of beside the pointer. */
+function BarTip({ name }: { name: string }) {
+  const row = useActiveTooltipDataPoints<Row>()?.[0];
+  const x = useActiveTooltipCoordinate()?.x;
+  const y = useYAxisScale()?.(row?.value);
+  const width = useChartWidth();
+  const placed = x !== undefined && y !== undefined && width !== undefined;
+
+  return (
+    <Tooltip
+      animationDuration={200}
+      cursor={false}
+      position={placed ? { x, y } : undefined}
+      // the percentages are the tooltip's own size; the clamp keeps it inside the chart at the first and last bar
+      wrapperStyle={placed ? { translate: `clamp(${-x}px, -50%, ${width - x}px - 100%) calc(-100% - 8px)` } : undefined}
+      content={({ active }) => (
+        <ChartTip
+          active={active && row !== undefined}
+          rows={row ? [{ value: formatMoney(row.value), name }] : []}
+          heading={row && (row.unfinished ? `${row.label}, not finished yet` : row.label)}
+        />
+      )}
+    />
+  );
+}
 
 /** ₹ per day or month. Goes inside a ChartCard. Started from the Watermelon UI charts (MIT, see THIRD-PARTY.md). */
 export function BarChart({ name, step, data }: Props) {
@@ -87,20 +125,7 @@ export function BarChart({ name, step, data }: Props) {
           domain={[0, ticks[ticks.length - 1]]}
           tickFormatter={formatMoneyShort}
         />
-        <Tooltip
-          animationDuration={200}
-          cursor={false}
-          content={({ active, payload }) => {
-            const row: Row | undefined = payload[0]?.payload;
-            return (
-              <ChartTip
-                active={active && row !== undefined}
-                rows={row ? [{ value: formatMoney(row.value), name }] : []}
-                heading={row && (row.unfinished ? `${row.label}, not finished yet` : row.label)}
-              />
-            );
-          }}
-        />
+        <BarTip name={name} />
         <Bar dataKey="value" fill="var(--color-chart-1)" maxBarSize={24} radius={[6, 6, 0, 0]} {...growth} />
       </Recharts>
     </>
