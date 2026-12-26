@@ -18,6 +18,14 @@ coverage/
 !/backend/public/media/.htaccess
 .env*
 
+# live/ is committed, except what belongs to the server (scripts/build-live.mjs)
+/live.new/
+/live/public_html-app/config.php
+/live/public_html-app/storage/*
+!/live/public_html-app/storage/.gitkeep
+/live/public_html/media/*
+!/live/public_html/media/.htaccess
+
 # this PC's Apache, database and tools for development (start.bat makes it)
 /.local/
 

@@ -1227,6 +1227,8 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 | `/home/<user>/public_html-app/` | The rest of `backend/`, `config.php`, private files, logs |
 | `/home/<user>/staging/` and `/home/<user>/staging-app/` | The same two folders for the staging site |
 
+`node scripts/build-live.mjs` puts both folders together in `live/`, as `live/public_html/` and `live/public_html-app/`. `live/` is in git, without `config.php`, uploads, private files and logs. Change the source and rebuild; never edit `live/` by hand.
+
 - **The `-app` folder must never be inside a website's folder**, or its private files could be opened by address. So when you make the staging subdomain in cPanel, set its Document Root to `staging`, next to `public_html` and not in it. Check that field before the first upload: cPanel may suggest a folder inside `public_html`.
 - `backend/.htaccess` refuses every visit, in case the folder ends up in the wrong place after all.
 - **Without its own `-app` folder a site answers `500`.** It never falls back to another site's.
@@ -1239,11 +1241,11 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 - **Production.**
 
 **Release steps:**
-1. On our computer: run all tests, `npm run build`, `composer install --no-dev`.
+1. On our computer: run all tests, commit, then `node scripts/build-live.mjs`. It builds the frontend, installs the PHP packages without the development ones, and writes the commit into `version.txt`, which `/health` shows.
 2. Back up the database.
-3. Write the version or commit into `backend/version.txt`; `/health` shows it. Run the new `.sql` files (`migrate.php`, or phpMyAdmin), then `seed.php` for new permissions.
-4. Upload the backend as a new folder next to the old one, then swap the names. `config.php` and `storage/` stay in place.
-5. Upload the new `_next/` files first, then the HTML. Keep the previous `_next/` files for open tabs.
+3. Run the new `.sql` files (`migrate.php`, or phpMyAdmin), then `seed.php` for new permissions.
+4. Upload `live/public_html-app/` as a new folder next to the old one, then swap the names. `config.php` and `storage/` stay in place.
+5. Upload `live/public_html/`: the new `_next/` files first, then the rest. Keep the previous `_next/` files for open tabs.
 6. Check `/api/v1/health` and one product page.
 7. Keep the previous version for a fast rollback.
 

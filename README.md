@@ -7,7 +7,8 @@ Online store and CRM on one database. The store is at `/`, the CRM at `/crm/`.
 | `frontend/` | Next.js, exported as static pages |
 | `backend/` | The API in core PHP, the MySQL tables and the starting data |
 | `shared-tests/` | Example values that both sides test against |
-| `scripts/` | The local Apache and database, and the phone address |
+| `scripts/` | The local Apache and database, the phone address, and the build of `live/` |
+| `live/` | The complete website for the server. Generated: never edit it by hand. |
 | `docs/` | What gets built and how. Start with [info.md](docs/info.md); the order of the CRM work is in [crm-plan.md](docs/crm-plan.md). |
 
 ## Run it on this PC
@@ -31,6 +32,15 @@ node scripts/local.mjs start      # Apache and the database, without the website
 node scripts/local.mjs stop
 node scripts/local.mjs site       # put the finished build on port 8081 (after npm run build in frontend/)
 ```
+
+## Build the website for the server
+
+```sh
+node scripts/build-live.mjs          # builds the frontend and replaces live/
+node scripts/build-live.mjs --dry    # leaves the result in live.new/ and live/ as it is
+```
+
+`live/public_html/` and `live/public_html-app/` go to the two folders with the same names on the server, next to each other. Never put the `-app` folder inside `public_html`. The server's own `config.php`, `storage/` and `media/` are not in git, and a rebuild leaves them alone. The upload steps are in [backend.md §16](docs/backend.md).
 
 ## Checks before a commit
 

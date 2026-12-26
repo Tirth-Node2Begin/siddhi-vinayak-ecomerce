@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use App\Auth\Cookies;
+use App\Auth\StaffSessions;
+use App\Auth\StoreSessions;
+use App\Http\Idempotency;
+use App\Http\RateLimit;
+use App\Services\AuditService;
+use App\Services\UploadService;
+use App\Support\Db;
+use App\Support\Log;
+
+/** Makes the shared objects. The database is connected on first use, so /health can say that it is down. */
+final class App
+{
+    public readonly Log $log;
+    public readonly Cookies $cookies;
+    private ?Db $db;
+
+    public function __construct(public readonly Config $config, ?Db $db = null)
+    {
+        $this->db = $db;
+        $this->log = new Log($config);
+        $this->cookies = new Cookies($config);
+    }
+
+    public function db(): Db
+    {
+        return $this->db ??= Db::connect($this->config);
+    }
+
+    public function staffSessions(): StaffSessions
+    {
+        return new StaffSessions($this->db());
+    }
+
+    public function storeSessions(): StoreSessions
+    {
+        return new StoreSessions($this->db());
+    }
+
+    public function rateLimit(): RateLimit
+    {
+        return new RateLimit($this->db());
+    }
+
+    public function idempotency(): Idempotency
+    {
+        return new Idempotency($this->db());
+    }
+
+    public function audit(): AuditService
+    {
+        return new AuditService($this->db());
+    }
+
+    public function uploads(): UploadService
+    {
+        return new UploadService($this->db(), $this->config);
+    }
+}
