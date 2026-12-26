@@ -2,7 +2,7 @@
 
 How the website and the CRM screens are built. Read [info.md](info.md) first; it defines the business rules, roles and flows. [database.md](database.md) and [backend.md](backend.md) cover the data and the API.
 
-Last updated: 25 Dec 2026.
+Last updated: 26 Dec 2026.
 
 ---
 
@@ -10,9 +10,9 @@ Last updated: 25 Dec 2026.
 
 1. **Plain and fast for real buyers.** Most buyers arrive on a phone from Instagram or WhatsApp. They should see the price, the stock and the Add to cart button without scrolling.
 2. **Simple for non-technical staff.** In the CRM each screen has one main job and one main button. Labels use plain words, and there is plenty of space between elements.
-3. **The server decides prices and permissions.** The frontend only shows what the API or server component returns. It never works out which price a user should see, and hiding a button is never the security check (see [backend.md](backend.md)).
+3. **The server decides prices and permissions.** The frontend only shows what the PHP API returns. It never works out which price a user should see, and hiding a button is never the security check (see [backend.md](backend.md)).
 4. **Purposeful motion.** Animation explains a change, such as an item going into the cart or a drawer opening. It is never decoration.
-5. **One codebase.** The store, the CRM and the API live in one Next.js app (decided in [info.md §10](info.md)).
+5. **One website, two parts.** The store and the CRM are one Next.js app, built into plain static files. The API is a separate core PHP app on the same domain ([info.md §10](info.md)). No Node.js runs on the server.
 
 ---
 
@@ -20,50 +20,50 @@ Last updated: 25 Dec 2026.
 
 | Need | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js**, latest stable, App Router | React Server Components by default; client components only where there is interaction |
+| Framework | **Next.js 16**, App Router, **static export** (`output: "export"`, `trailingSlash: true`) | Pages are built once on our computer and uploaded. Anything that depends on the database or the user is loaded in the browser from the API. |
 | Language | **TypeScript**, `strict: true` | No `any` in shared types |
 | Styling | **Tailwind CSS v4** | Design tokens live in `@theme` (section 8.3) |
 | UI primitives | **Radix UI**, via shadcn/ui source copied into `components/ui` | Fully restyled to our tokens. The default shadcn look must not ship. |
 | Animation | **Motion** (`motion` package, `motion/react`) | Loaded through `LazyMotion` (section 9) |
 | Smooth scroll | **Lenis** (`lenis`, `lenis/react`) | Store pages only, never the CRM (section 9) |
 | Server state | **TanStack Query** | Client-side fetching, caching and mutations against `/api/v1` |
-| CRM tables | **TanStack Table** | Sorting, column visibility, server-side pagination |
-| Forms | **React Hook Form** + **Zod** (`@hookform/resolvers`) | Zod schemas are shared with the backend (`src/shared/schemas`) |
-| URL state | **nuqs** | Filters, sort and page live in the URL, so lists can be shared and survive a refresh |
+| CRM tables | Our own plain table component | The API already sorts, filters and pages every list, so no table library is needed |
+| Forms | **React Hook Form** + **Zod** (`@hookform/resolvers`) | Zod checks in the browser; PHP checks again with its own rules. Both are tested with the same example file (section 10). |
+| URL state | **nuqs** | Filters, sort and page live in the URL, so lists can be shared and survive a refresh. Keep its default `shallow: true`; there is no server render to trigger. |
 | Toasts | **Sonner** | Success and failure messages after actions |
 | Icons | **lucide-react** | One icon set, 1.75 px stroke, 20 px default size |
 | Carousel | **Embla Carousel** | Product gallery swipe on mobile only |
 | File upload | **react-dropzone** | Retailer documents, product photos, vendor invoices |
 | Dates | **date-fns** (+ `date-fns-tz`) | Shown in IST (Asia/Kolkata) |
-| Payments | **Razorpay Checkout.js** | Loaded only on the checkout page |
+| Payments | **Razorpay Checkout.js** | Loaded only on the checkout page. The key ID comes from the API. |
 | Class helpers | `clsx` + `tailwind-merge` | Via a `cn()` helper |
 | Unit tests | **Vitest** + Testing Library | Components and hooks |
 | E2E tests | **Playwright** + `@axe-core/playwright` | The flows in [info.md §12](info.md), plus accessibility checks |
-| Lint/format | ESLint (`next/core-web-vitals`, `typescript`) + Prettier | Runs in CI and on pre-commit |
-| Package manager | **pnpm** | |
+| Lint/format | ESLint (`next/core-web-vitals`, `typescript`) + Prettier | Runs before every commit and release |
+| Package manager | **npm** | Used only to develop and build; nothing from npm runs on the server |
 
 Rules:
 - Don't add a UI kit (MUI, Chakra, Ant). Radix primitives plus our own styles are enough.
-- Check bundle size before adding a client dependency (`next build` output). Nothing above about 15 KB gzipped goes into the store's first load without a reason written in the PR.
+- Check bundle size before adding a client dependency (`npx next analyze`). Nothing above about 15 KB gzipped goes into the store's first load without a reason written in the PR.
 
 ---
 
 ## 3. Project structure
 
 ```
-src/
+frontend/src/
   app/
     (store)/                      # public website — has Lenis, store header/footer
       layout.tsx
       page.tsx                    # home
       products/page.tsx           # all products + filters
-      category/[slug]/page.tsx
-      brand/[slug]/page.tsx
-      product/[slug]/page.tsx     # ?v=<sku> selects a variant
+      category/page.tsx           # shell for /category/<slug>/
+      brand/page.tsx              # shell for /brand/<slug>/
+      product/page.tsx            # shell for /product/<slug>/; ?v=<sku> selects a variant
       search/page.tsx
       cart/page.tsx
       checkout/page.tsx
-      checkout/success/[orderNumber]/page.tsx
+      checkout/success/page.tsx   # ?order=<number>
       login/page.tsx
       signup/page.tsx             # "for yourself or for your business?"
       signup/customer/page.tsx
@@ -74,13 +74,14 @@ src/
         layout.tsx
         page.tsx                  # overview
         orders/page.tsx
-        orders/[orderNumber]/page.tsx
+        orders/view/page.tsx      # ?order=<number>
         addresses/page.tsx
         profile/page.tsx
         business/page.tsx         # retailers only
       about/page.tsx
       contact/page.tsx
-      policies/[slug]/page.tsx    # terms, privacy, shipping, returns, cancellation
+      policies/[slug]/page.tsx    # terms, privacy, shipping, returns, cancellation;
+                                  # fixed list: generateStaticParams, dynamicParams = false
     crm/
       login/page.tsx
       (app)/                      # requires a staff session — sidebar shell
@@ -89,8 +90,8 @@ src/
         orders/…  products/…  categories/…  brands/…  inventory/…
         purchases/…  vendors/…  customers/…  retailers/…
         staff/…  roles/…  settings/…  activity/…  account/…
-    api/v1/…                      # route handlers — see backend.md
-    sitemap.ts  robots.ts  not-found.tsx  error.tsx  global-error.tsx
+                                  # detail pages: orders/view/page.tsx (?id=…), and so on
+    robots.ts  not-found.tsx  error.tsx  global-error.tsx   # the sitemap is made by PHP
   components/
     ui/          # primitives: Button, Input, Select, Checkbox, Switch, Dialog, Sheet,
                  # Popover, Tabs, Table, Badge, Skeleton, Field, FileDrop, MoneyInput…
@@ -107,17 +108,23 @@ src/
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # money (₹, en-IN), dates (IST), phone, units
     cn.ts
-  shared/              # imported by BOTH frontend and backend
-    schemas/           # Zod schemas (forms + API validation)
-    permissions.ts     # permission keys + labels
+  shared/              # used by the store and the CRM; PHP keeps its own copy of these rules
+    schemas/           # Zod schemas for forms
+    permissions.ts     # permission keys (copy of the list in PHP)
     constants.ts       # Indian states + GST codes, order statuses, units…
-  server/              # backend only (services, db) — see backend.md
-  styles/globals.css   # Tailwind + @theme tokens
+  styles/              # color-theme.css, globals.css (Tailwind + @theme tokens)
 ```
 
+The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
+
 Rules:
-- `src/server/**` files start with `import "server-only"`. A client component can never import them.
-- Components never import Prisma. Server components get data through services (`src/server/services/*`); client components get it through `/api/v1`.
+- **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
+- Data comes only from `/api/v1`, through `api-client.ts`.
+- Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
+
+### 3.1 Running it on a PC
+
+XAMPP runs Apache, PHP and MySQL; `next dev` serves the pages. In development only, `next.config.ts` forwards `/api`, `/media` and the `/product/…`, `/category/…` and `/brand/…` addresses, so everything still looks like one site. The production build sets `output: "export"` and has no forwarding.
 
 ---
 
@@ -125,33 +132,35 @@ Rules:
 
 | Where | How data is loaded |
 |---|---|
-| Server components (page first load) | Call the service layer directly with the current **viewer** (`getViewer()` reads the session cookie). No HTTP call to our own API. |
-| Client components (interaction) | TanStack Query → `/api/v1/...` |
-| Mutations | Always `/api/v1/...` (POST/PATCH/PUT/DELETE) through `api-client.ts` |
+| The built page (HTML) | Holds only the layout, fixed text and skeletons. It never contains prices, stock or personal data. |
+| First load and interaction | Client components → TanStack Query → `/api/v1/...` |
+| Changes | Always `/api/v1/...` (POST/PATCH/PUT/DELETE) through `api-client.ts` |
+
+**Page shells.** One built page serves every product, and likewise every category, brand and CRM record.
+- The page reads the slug or ID from the address bar after it loads. It must not guess it during the build.
+- If the API answers `NOT_FOUND`, the page shows a "not found" message.
+- Components that use `useSearchParams` or nuqs sit inside `<Suspense>`; otherwise `next build` fails.
+- Links to `/product/…`, `/category/…` and `/brand/…` are plain `<a>` tags (a full page load), because PHP serves those addresses.
 
 ### 4.1 Price safety (most important frontend rule)
 
-- The services return **viewer DTOs**. A product reaches the browser with **one** `price` object for the current viewer, never both the customer and retailer prices.
-- Store pages read the session, so they render **per request** (dynamic). Shared product content (names, specs, photos) may be cached on the server with cache tags. The cached object is always passed through `toViewerProduct(product, viewer)` before it reaches a component.
+- The API returns **viewer DTOs**. A product reaches the browser with **one** `price` object for the current viewer, never both the customer and retailer prices.
+- Everyone gets the same static file. PHP reads the session cookie on each API request and picks the price.
 - Never put a retailer price into:
-  - a statically generated page;
+  - a built page, or the HTML that PHP serves for product, category and brand addresses;
   - `localStorage`;
   - JSON-LD;
   - Open Graph tags;
   - an analytics event.
 - Store API responses come with `Cache-Control: private, no-store` (set by the backend). The frontend never adds its own HTTP caching to them.
-- After login or logout, call `router.refresh()` and `queryClient.clear()` so no page or query keeps the previous viewer's prices.
+- After login or logout, call `queryClient.clear()` and load the next page with `window.location.assign()`, so nothing keeps the previous viewer's prices.
+- The Back button can bring back an old page from memory. On `pageshow` with `event.persisted`, reload the page.
 
-### 4.2 Cache tags (server-side product content)
+### 4.2 When a change shows up
 
-| Tag | Revalidated when |
-|---|---|
-| `product:<id>` | Product, variant, image or spec saved in the CRM |
-| `category:<id>` / `categories` | Category saved |
-| `brand:<id>` / `brands` | Brand saved |
-| `settings:public` | Public settings saved (contact info, delivery rules, price display) |
-
-The backend calls `revalidateTag()` after the database transaction commits.
+- **Products, prices, stock and settings** come from the API, so a change in the CRM shows on the next page load or refetch. There is no page cache to clear.
+- **Fixed text** (About, policies, button labels) is part of the build. Changing it needs a new build and upload.
+- **Caching** is set in `.htaccess`: HTML is always re-checked (`no-cache`), and `/_next/static/` files are kept for a year because their names change with every build. The previous build's `/_next/static/` files stay on the server for a while, so open tabs keep working.
 
 ---
 
@@ -159,46 +168,48 @@ The backend calls `revalidateTag()` after the database transaction commits.
 
 ### 5.1 Store
 
+Every address ends in `/`. Redirects between pages happen in the browser; only old product, category and brand addresses are redirected by PHP.
+
 | Route | Who | Notes |
 |---|---|---|
 | `/` | everyone | Home |
 | `/products` | everyone | All products, with filters in the URL |
-| `/category/[slug]` | everyone | Category listing (two levels) |
-| `/brand/[slug]` | everyone | Brand listing |
-| `/product/[slug]` | everyone | Product page; `?v=SKU` picks the variant |
+| `/category/<slug>/` | everyone | Category listing (two levels); served by PHP (section 16) |
+| `/brand/<slug>/` | everyone | Brand listing; served by PHP |
+| `/product/<slug>/` | everyone | Product page; `?v=SKU` picks the variant; served by PHP |
 | `/search?q=` | everyone | Results; `noindex` |
 | `/cart` | everyone | Visitors see a guest cart (section 11.3) |
 | `/checkout` | customer / approved retailer | Visitors are sent to `/login?next=/checkout` |
-| `/checkout/success/[orderNumber]` | the order's owner | |
+| `/checkout/success/?order=<number>` | the order's owner | |
 | `/login`, `/signup`, `/signup/customer`, `/signup/retailer`, `/forgot-password` | visitors | Logged-in users are redirected to `/account` |
 | `/retailer/application` | pending or rejected retailer (application session) | Status, rejection reason, **Edit and re-submit** |
-| `/account/*` | customer / approved retailer | `/account/business` is for retailers only |
+| `/account/*` | customer / approved retailer | Order detail is `/account/orders/view/?order=<number>`. `/account/business` is for retailers only. |
 | `/about`, `/contact`, `/policies/[slug]` | everyone | |
 
 ### 5.2 CRM
 
-Every CRM route checks the permission on the server, in the page and again in the API. The nav hides links the staff member can't use.
+The PHP API checks the permission on every request; that is the security check. The page also hides links and shows "not allowed" using the permissions from `/crm/auth/me`, for convenience only.
 
 | Route | Permission |
 |---|---|
 | `/crm/login` | none |
 | `/crm` (dashboard) | `dashboard.view` |
-| `/crm/orders`, `/crm/orders/[id]` | `orders.view` (actions: `orders.update_status`, `orders.cancel`, `payments.record`) |
-| `/crm/products`, `/crm/products/[id]` | `catalog.view` (edit: `catalog.edit`; prices: `prices.edit`; cost: `cost_price.view`) |
+| `/crm/orders`, `/crm/orders/view/?id=…` | `orders.view` (actions: `orders.update_status`, `orders.cancel`, `payments.record`) |
+| `/crm/products`, `/crm/products/view/?id=…` | `catalog.view` (edit: `catalog.edit`; prices: `prices.edit`; cost: `cost_price.view`) |
 | `/crm/products/new` | `catalog.edit` |
 | `/crm/categories`, `/crm/brands` | `catalog.view` (edit: `catalog.edit`) |
-| `/crm/inventory`, `/crm/inventory/[variantId]` | `catalog.view` (adjust: `stock.adjust`) |
-| `/crm/purchases`, `/crm/purchases/[id]` | `purchases.view` (create/receive: `purchases.manage`) |
+| `/crm/inventory`, `/crm/inventory/view/?id=…` (variant) | `catalog.view` (adjust: `stock.adjust`) |
+| `/crm/purchases`, `/crm/purchases/view/?id=…` | `purchases.view` (create/receive: `purchases.manage`) |
 | `/crm/purchases/new` | `purchases.manage` |
-| `/crm/vendors`, `/crm/vendors/[id]` | `purchases.view` (edit: `purchases.manage`) |
-| `/crm/customers`, `/crm/customers/[id]` | `customers.view` |
-| `/crm/retailers`, `/crm/retailers/[id]` | `customers.view` (approve/reject/suspend: `retailers.approve`) |
-| `/crm/staff`, `/crm/staff/[id]`, `/crm/roles`, `/crm/roles/[id]` | `staff.manage` |
+| `/crm/vendors`, `/crm/vendors/view/?id=…` | `purchases.view` (edit: `purchases.manage`) |
+| `/crm/customers`, `/crm/customers/view/?id=…` | `customers.view` |
+| `/crm/retailers`, `/crm/retailers/view/?id=…` | `customers.view` (approve/reject/suspend: `retailers.approve`) |
+| `/crm/staff`, `/crm/staff/view/?id=…`, `/crm/roles`, `/crm/roles/view/?id=…` | `staff.manage` |
 | `/crm/settings` | `settings.manage` |
 | `/crm/activity` | `activity.view` |
 | `/crm/account` | any staff (change own password) |
 
-The permission keys are defined in `src/shared/permissions.ts` and listed in [backend.md §6](backend.md).
+The permission keys are defined in the PHP API and listed in [backend.md §6](backend.md). `frontend/src/shared/permissions.ts` is a copy for the browser.
 
 ---
 
@@ -210,6 +221,7 @@ The permission keys are defined in `src/shared/permissions.ts` and listed in [ba
 - **Main bar:** logo, search box (takes the full middle on desktop, opens a full-screen sheet on mobile), Account and Cart (with item count).
 - **Category bar:** top-level categories. Hovering (desktop) or tapping (mobile) shows the second level as a plain list with no images.
 - **Sticky on scroll:** only the main bar stays; the strip and category bar scroll away.
+- **While loading:** category names, the account link and the cart count show skeletons of the same size.
 - An approved retailer sees a small **"Trade account"** tag next to Account, so they know they are seeing trade prices.
 
 ### 6.2 Listing (category / brand / all / search)
@@ -229,6 +241,7 @@ The permission keys are defined in `src/shared/permissions.ts` and listed in [ba
   - `PriceBlock` (compact);
   - stock line;
   - **Add to cart**, or **Choose option** when the product has several variants.
+- **While loading:** skeleton cards or rows the same size as real ones.
 - **Empty result:** "No products match these filters", with a **Clear filters** button and the WhatsApp link.
 
 ### 6.3 Product page
@@ -248,6 +261,7 @@ The permission keys are defined in `src/shared/permissions.ts` and listed in [ba
 │ More from this category                                    │
 └────────────────────────────────────────────────────────────┘
 ```
+- **While loading:** the gallery, price and buy box show skeletons of the final size, so nothing jumps.
 - **Desktop:** the buy box on the right is sticky while the gallery scrolls.
 - **Mobile:** the order is gallery, name, price and buy box. A bottom bar with price + **Add to cart** stays visible once the main button scrolls off screen.
 - **VariantPicker:** buttons for up to 6 options per dimension (e.g. "450 mm / 600 mm / 750 mm"), a select for more. Unavailable options look crossed out but can still be chosen, so the buyer can see "Out of stock".
@@ -298,7 +312,7 @@ type ViewerPrice = {
 - **Place order** sends the `Idempotency-Key` and the `expectedTotalPaise` the user saw.
   - If the server answers `PRICE_CHANGED`, show the new totals and ask the buyer to confirm again.
   - If it answers `OUT_OF_STOCK`, highlight the items concerned.
-- **Online payment:** open Razorpay Checkout with the `razorpayOrderId` returned. On success, call the verify endpoint, then go to `/checkout/success/[orderNumber]`.
+- **Online payment:** open Razorpay Checkout with the `keyId` and `razorpayOrderId` the API returned. On success, call the verify endpoint, then go to `/checkout/success/?order=<number>`.
   - **Payment closed or failed:** stay on checkout with "Payment not completed. Your items are held for 30 minutes." and a **Try again** button (which calls the retry endpoint).
 - The Place order button is disabled while the request is in flight, and the button shows the progress.
 
@@ -319,7 +333,7 @@ type ViewerPrice = {
 - **Order detail:** order number, date, status badge, item list, totals, delivery address, then the **OrderTimeline**.
   - The timeline shows each step with its date and time.
   - The Dispatched step shows the delivery method, carrier or transporter, tracking/LR number and expected date. A tracking number can be copied with one tap.
-- **Invoice:** the "Download GST invoice" button appears from Dispatched onwards.
+- **Invoice:** the "Download GST invoice" button appears from Dispatched onwards. The first download can take a few seconds because PHP makes the PDF then, so the button shows "Preparing your invoice…".
 - **Cancel order:** shown only while the buyer is allowed to cancel (Placed or Confirmed). It asks for confirmation and a reason picked from a short list.
 
 ---
@@ -376,7 +390,7 @@ Title  [StatusBadge]                     [Secondary]  [Primary: next step]
 | Screen | What makes it simple |
 |---|---|
 | **Dashboard** | Four `StatTile`s (New orders today, To dispatch, Retailers waiting, Low stock), each linking to the filtered list. Under them, a "Needs attention" list of the 5 oldest items to act on. No charts in v1. |
-| **Order detail** | The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
+| **Order detail** | The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. If the company GSTIN is still blank in Settings, dispatch is refused with a message saying so. Dispatched and Out for delivery orders also have **Came back undelivered** (`orders.cancel`), with a reason: stock goes back and a paid order is marked for refund. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
 | **Product editor** | Sections in this order:<br>• Basic info<br>• Photos (drag to reorder; the first is the main photo)<br>• Specifications (add/remove rows)<br>• Variants (inline table)<br>• Tax (HSN, GST rate)<br>• Visibility<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
 | **Inventory** | Table of variant, SKU, stock and low-stock level, with an **Adjust** button per row. Adjust opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note. **History** opens the movement list. |
@@ -401,7 +415,7 @@ Title  [StatusBadge]                     [Secondary]  [Primary: next step]
 | Grainger street-light category | Fetch returned an error page | Nothing | Nothing |
 | Shopify Polaris (admin design system) | Docs URL now redirects to a page without layout guidance | List → detail pattern taken from general admin practice instead | Nothing |
 | Lenis and Motion docs | Fetched | Setup, nested-scroll prevention, reduced motion, LazyMotion (section 9) | Nothing |
-| Hilti India, RS Components India, Milwaukee Tool, Moglix, Dribbble CRM dashboards | Checked for the colour theme; see [docs/color-theme.md §6](docs/color-theme.md) | One red accent, a charcoal strip, a red identity line under the header, a neutral-first CRM | All-red bars and headers; several accent colours on one card |
+| Hilti India, RS Components India, Milwaukee Tool, Moglix, Dribbble CRM dashboards | Checked for the colour theme; see [color-theme.md §6](color-theme.md) | One red accent, a charcoal strip, a red identity line under the header, a neutral-first CRM | All-red bars and headers; several accent colours on one card |
 
 Behance was **not** opened. Run a visual pass on it before the first high-fidelity screens.
 
@@ -414,27 +428,27 @@ The UI borrows from the thing the company builds: an electrical panel.
   - On the store, the logo red marks only the brand and the one main action in view (Add to cart, Place order).
   - In the CRM the main button is charcoal and red means danger only.
   - Prices are never red.
-  - The full colour rules are in [docs/color-theme.md](docs/color-theme.md).
+  - The full colour rules are in [color-theme.md](color-theme.md).
 - **Spec-first:** numbers are set in tabular figures and specs sit in aligned tables, because buyers compare wattage, sweep and cable size.
 
 This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time clarity, Moglix's filter counts, Schneider's public/trade split, and the client's own red-and-condensed-type identity. It is not a copy of any one of them.
 
 ### 8.3 Tokens
 
-**Colour:** [docs/color-theme.md](docs/color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly into `src/styles/color-theme.css`; don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
+**Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `frontend/src/styles/globals.css`. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
 
 ```css
-/* src/styles/color-theme.css — the --sv-red-* and --sv-grey-* scales from docs/color-theme.md §5, unchanged */
+/* frontend/src/styles/color-theme.css — the --sv-red-* and --sv-grey-* scales from docs/color-theme.md §5, unchanged */
 :root {
   --sv-red-50: #FFF2F1;  /* … red 100–950 … */  --sv-red-600: #BE1622;  --sv-red-700: #A0171E;  --sv-red-800: #7E1417;
   --sv-grey-0: #FFFFFF;  /* … grey 25–950 … */  --sv-grey-500: #707070; --sv-grey-900: #1C1C1C; --sv-grey-950: #161616;
 }
 
-/* src/styles/globals.css */
+/* frontend/src/styles/globals.css */
 @import "tailwindcss";
 @import "./color-theme.css";
 
-/* Semantic names from docs/color-theme.md §5 → Tailwind utilities (bg-action, text-muted, border-input…).
+/* Semantic names from docs/color-theme.md §5 → Tailwind utilities (bg-action, text-text-muted, border-border-input, bg-bg-muted…).
    Map to the --sv-* scale, never to a variable of the same name. */
 @theme inline {
   --color-bg: var(--sv-grey-0);
@@ -450,6 +464,7 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
   --color-text-on-inverse: var(--sv-grey-300);
   --color-brand: var(--sv-red-600);
   --color-focus: var(--sv-grey-900);
+  --color-focus-inverse: var(--sv-grey-0);    /* on charcoal */
   --color-action: var(--sv-red-600);          /* store main button */
   --color-action-hover: var(--sv-red-700);
   --color-action-pressed: var(--sv-red-800);
@@ -511,7 +526,7 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 **Elevation:** no shadows on cards. Shadows only on things that float above the page (menus, popovers, dialogs, sheets): `0 8px 24px rgb(22 22 22 / 0.12)` (grey 950 at 12%).
 
 **Imagery:**
-- Real product photos on `bg-muted` (grey 50) at a consistent 1:1 crop with the product centred.
+- Real product photos on `bg-bg-muted` (grey 50) at a consistent 1:1 crop with the product centred.
 - No stock photos of people in v1.
 - The home page may use real photos of the company's work (panels, switchyards) once the client supplies them.
 
@@ -529,14 +544,15 @@ Button variants follow the colour rules:
 - **`danger`** (CRM only): red 700, always followed by a confirmation step.
 - **`whatsapp`**: #0E7A3E.
 
-`StatusBadge` takes its colours from the status mapping in [docs/color-theme.md §4](docs/color-theme.md) (text on tint, label always shown):
+`StatusBadge` takes its colours from the status mapping in [color-theme.md §4](color-theme.md) (text on tint, label always shown):
 
 | Area | Status → tint |
 |---|---|
-| Orders | Awaiting payment → amber · Placed, Confirmed, Packed, Dispatched, Out for delivery → blue · Delivered → green · Cancelled, Refunded → grey |
+| Orders | Awaiting payment → amber · Placed, Confirmed, Packed, Dispatched, Out for delivery → blue · Delivered → green · Cancelled → grey |
+| Payments | Unpaid, Refund pending → amber · Paid → green · Refunded → grey |
 | Retailers | Pending → amber · Approved → green · Rejected → red · Suspended → grey |
 | Stock | In stock → green · Only N left → amber · Out of stock → grey on the store, red in the CRM |
-| Purchases (not in the theme doc; same logic) | Draft → amber · Received → green · Cancelled → grey |
+| Purchases | Draft → amber · Received → green · Cancelled → grey |
 
 ---
 
@@ -603,24 +619,24 @@ import "lenis/dist/lenis.css";
 - **Scroll to first form error:** use `lenis.scrollTo(element, { offset: -96 })` to clear the sticky header, then focus the field.
 - Let `ReactLenis` run its own animation-frame loop. Don't start a second `requestAnimationFrame` loop or a GSAP ticker for it.
 - Check the exact `lenis/react` props against the package README at install time; the core options above are from the Lenis README.
-- **No Lenis** under `/crm`, `/checkout` or `/account`. Forms and tables behave best with native scrolling.
+- **No Lenis** under `/crm`, `/checkout` or `/account`: the wrapper renders plain children there. Forms and tables behave best with native scrolling.
 
 ---
 
 ## 10. Forms and validation
 
-- Every form uses React Hook Form with a Zod schema from `src/shared/schemas`. **The same schema validates the API request on the server**, so the rules match.
+- Every form uses React Hook Form with a Zod schema from `frontend/src/shared/schemas`. **PHP checks every request again with its own rules**, because browser checks can be bypassed. So that the two never drift apart, one shared file of examples (`shared-tests/`: value → accepted or refused) is run by both Vitest and PHPUnit.
 - Validation runs on blur first, then on change once a field has an error. All fields are checked on submit, and the page scrolls to and focuses the first error.
 - Server errors: the API returns `error.fields` (see [backend.md §4](backend.md)). The form maps them with `setError(path, { message })`. Errors that are not about one field show in a banner above the submit button.
 - **Messages:** plain sentences that say how to fix the problem ("Enter a 6-digit pincode"). No "Invalid input".
 
-Field rules (in `src/shared/schemas/common.ts`):
+Field rules (in `frontend/src/shared/schemas/common.ts`):
 
 | Field | Rule | Input help |
 |---|---|---|
 | Mobile | 10 digits, starts with 6–9; stored as `+91XXXXXXXXXX` | `+91` fixed prefix, numeric keypad (`inputMode="numeric"`) |
 | Email | Valid email, stored lower-case | `type="email"` |
-| Password | At least 8 characters, not a common password | Show/hide toggle; strength hint |
+| Password | At least 8 characters, at most 72 bytes; the server also refuses common passwords | Show/hide toggle; strength hint |
 | OTP | 6 digits | One-time-code autofill (`autoComplete="one-time-code"`) |
 | GSTIN | `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$` + check digit + valid state code | Auto upper-case; 15-character counter |
 | PAN | `^[A-Z]{5}[0-9]{4}[A-Z]$`; must equal GSTIN characters 3–12 | Pre-filled from GSTIN |
@@ -641,7 +657,10 @@ Field rules (in `src/shared/schemas/common.ts`):
 - Shows the `requestId` in error toasts ("Something went wrong. Reference: req_8F2K…") so staff can report it.
 - **On `401`:**
   - store pages go to `/login?next=<current>`;
-  - CRM pages go to `/crm/login?next=<current>`.
+  - CRM pages go to `/crm/login?next=<current>`;
+  - a login page stays where it is and shows the error.
+- **`next` must be one of our own paths:** it starts with a single `/`, not `//` or `/\`. Anything else is ignored.
+- **On `403 PASSWORD_CHANGE_REQUIRED`:** go to `/crm/account/`.
 - **On `403 FORBIDDEN`** in the CRM: show "You don't have access to this. Ask the owner." Never a blank page.
 
 ### 11.2 Query keys (`lib/query-keys.ts`)
@@ -679,13 +698,13 @@ export const qk = {
 
 ## 12. Auth and permissions in the UI
 
-- `proxy.ts` (called `middleware.ts` before Next.js 16) does a quick **cookie-presence** redirect:
-  - `/account/*` and `/checkout` without a store session cookie go to `/login`;
-  - `/crm/*` (except `/crm/login`) without a staff cookie goes to `/crm/login`.
-
-  It does no database work and is not the security check.
-- The real check runs in each protected **layout or page on the server** (`requireUser()`, `requireStaff(permission)`), and again in every API handler.
-- The CRM layout gets `permissions: string[]` for the logged-in staff member and passes them to a `PermissionsProvider`.
+- **Page guards run in the browser.** A guard component calls `/auth/me` (store) or `/crm/auth/me` (CRM), shows a skeleton while it waits, and then shows the page or redirects:
+  - `/account/*` and `/checkout` without a store login go to `/login`;
+  - `/crm/*` (except `/crm/login`) without a staff login goes to `/crm/login`;
+  - staff with `mustChangePassword` go to `/crm/account/`;
+  - `/retailer/application` is guarded by `GET /retailer-application`.
+- **Guards are only convenience.** Anyone can download the CRM's HTML and JavaScript, but they contain no data. The PHP API checks the login and permission on every request.
+- The CRM layout takes `permissions: string[]` from `/crm/auth/me` and passes them to a `PermissionsProvider`.
   - `usePermissions().can("prices.edit")` decides what to show or disable, and `<PermissionGate permission="…">` hides blocks.
   - Disabled controls carry a tooltip: "Needs permission: Change prices".
 - Store and CRM sessions use different cookies. Being logged in to one never logs you in to the other.
@@ -706,10 +725,10 @@ export const qk = {
 
 ## 14. Accessibility (WCAG 2.1 AA)
 
-- Text contrast ≥ 4.5:1 (≥ 3:1 for large text and UI borders). The values in [docs/color-theme.md](docs/color-theme.md) are contrast-checked. Follow its "never" rules: no small text on red 500, and no red 600 text on charcoal.
+- Text contrast ≥ 4.5:1 (≥ 3:1 for large text and UI borders). The values in [color-theme.md](color-theme.md) are contrast-checked. Follow its "never" rules: no small text on red 500, and no red 600 text on charcoal.
 - **Keyboard and focus:**
   - Everything works with the keyboard.
-  - A visible focus ring (2 px grey 900 outline with a 2 px offset, `--color-focus`) is never removed. It shows on white and on red buttons.
+  - A visible focus ring (2 px grey 900 outline with a 2 px offset, `--color-focus`) is never removed. It shows on white and on red buttons. On charcoal the ring is white (`--color-focus-inverse`).
   - Dialogs and sheets trap focus and return it to the trigger when they close (Radix does this).
 - **Touch targets** are at least 44 × 44 px on the store and on CRM screens used on phones.
 - **Labels and errors:** every input has a real `<label>`. Errors are linked with `aria-describedby` and announced.
@@ -732,26 +751,31 @@ Measured on a mid-range Android phone over 4G (Lighthouse mobile + real-user Web
 | First-load JS (product page) | ≤ 170 KB gzipped |
 
 How:
-- server components by default;
-- `next/image` with correct `sizes` and AVIF/WebP, with only the main product image marked `priority`;
+- the built HTML shows the layout at once; the product, price and stock follow from one API call;
+- `next/image` with our own loader and correct `sizes`. PHP saves every product photo as WebP in fixed widths (backend.md §7.10), and the loader picks one;
+- only the main product image has `loading="eager"` and `fetchPriority="high"`;
+- skeletons the same size as the real content, so nothing jumps;
 - fonts through `next/font`;
-- Razorpay script only on `/checkout`;
+- Razorpay script only on `/checkout`, and form libraries only on pages with forms;
 - Embla only on mobile galleries;
-- `LazyMotion`;
-- no client-side data fetching for first paint of catalogue pages.
+- `LazyMotion`.
+
+**Risk:** the main image now waits for the API, so LCP is harder to reach than with server-rendered pages. Measure a real product page on Bluehost early. If it misses the target, the PHP file behind product pages adds a preload link for the main photo.
 
 ---
 
 ## 16. SEO
 
-- `generateMetadata` on every store page: title, description, canonical, Open Graph image (the main product photo).
+- **Fixed pages** (home, about, contact, policies) get their title, description, canonical and Open Graph image at build time.
+- **Product, category and brand pages** go through a small PHP file. It takes the built page and fills in the title, description, canonical, Open Graph image and JSON-LD from the database (backend.md §7.16). It answers a real 404 for an unknown slug. After loading, the page also sets the browser title from the API data.
 - JSON-LD:
   - `Organization` and `LocalBusiness` on Home and Contact (address, phone, geo);
-  - `Product` + `Offer` on product pages, **with the customer price only**;
+  - `Product` + `Offer` on product pages, written by PHP **with the customer price only**;
   - `BreadcrumbList` on listing and product pages.
-- `sitemap.ts` lists published products, categories, brands and policy pages, and is regenerated when catalogue tags change.
-- `robots.ts` disallows `/crm`, `/account`, `/checkout`, `/cart`, `/retailer`, `/api` and `/search`.
-- Clean slugs (`/product/agni-crf60a-led-flood-light`). When a slug changes, the backend keeps the old one and the page redirects with a 308.
+- `/sitemap.xml` is made by PHP from the database, so it is always current. It lists published products, categories, brands and the fixed pages.
+- `robots.ts` (built into `robots.txt`) disallows `/crm`, `/account`, `/checkout`, `/cart`, `/retailer` and `/api`, but **allows `/api/v1/store/`**. Google needs that data to see the product content.
+- `/search` is not in robots; it uses `noindex`, which Google can only read if it may open the page.
+- Clean slugs (`/product/agni-crf60a-led-flood-light`). When a slug changes, the backend keeps the old one and PHP redirects with a 308.
 
 ---
 
@@ -759,9 +783,9 @@ How:
 
 | Level | Tool | What |
 |---|---|---|
-| Unit | Vitest | `format.ts` (money, dates), shared Zod schemas (GSTIN check digit, PAN↔GSTIN match), `PriceBlock` states, `VariantPicker` selection logic, cart merge helper |
+| Unit | Vitest | `format.ts` (money, dates), Zod schemas against the shared examples in `shared-tests/` (GSTIN check digit, PAN↔GSTIN match), `PriceBlock` states, `VariantPicker` selection logic, cart merge helper |
 | Component | Vitest + Testing Library | Forms show server field errors; `PermissionGate`; `StickySaveBar` dirty-state handling |
-| E2E | Playwright (+ axe) | The 10 flows in [info.md §12](info.md), run against a seeded database, at mobile (390 px) and desktop (1440 px) sizes |
+| E2E | Playwright (+ axe) | The 10 flows in [info.md §12](info.md), run on the exported site under Apache + PHP (XAMPP) with a seeded database, not on `next dev`, at mobile (390 px) and desktop (1440 px) sizes |
 | Visual check | SEO browser (per the team's working rules) | Each finished screen is checked by hand as a real user would: store on mobile + desktop, CRM on desktop + tablet |
 
 E2E must include one check that a **customer session's HTML and API responses never contain a retailer price**. Fetch a product page and its API JSON as a customer and assert that the retailer price is absent.
@@ -774,7 +798,8 @@ CRM work follows the order in [crm-plan.md](crm-plan.md) instead.
 
 Each step follows the team loop: build → lint/type-check → check in the browser → fix → review → next.
 
-1. **Foundation:** tokens, fonts, `components/ui` primitives, `MotionProvider`, Lenis wrapper, `api-client`, formatters, shared schemas.
+0. **Proof:** one dummy product page on Bluehost, through `.htaccess`, PHP and the built page, with the right title, a real 404 and a 308.
+1. **Foundation:** tokens, fonts, `components/ui` primitives, `MotionProvider`, Lenis wrapper, `api-client`, formatters, Zod schemas and the shared examples.
 2. **Store browsing:** header, home, listing (filters, grid/list), product page, `PriceBlock`, search.
 3. **Accounts:** sign-up (customer, retailer with uploads), OTP, login, forgot password, retailer application page.
 4. **Cart and checkout:** guest cart, merge, cart drawer and page, checkout, Razorpay, success page.

@@ -1,6 +1,6 @@
 # Siddhi Vinayak Power Solutions Pvt. Ltd. — Online Store + CRM
 
-Project brief. Read this before building anything. Last updated: 23 Dec 2026.
+Project brief. Read this before building anything. Last updated: 26 Dec 2026.
 
 ---
 
@@ -15,7 +15,7 @@ Project brief. Read this before building anything. Last updated: 23 Dec 2026.
 | Phone | +91 99983 20254 |
 | Email | info@siddhivinayak.cloud |
 | Instagram | [@siddhi_vinayak_power_solutions](https://www.instagram.com/siddhi_vinayak_power_solutions/) |
-| Domain | `siddhivinayak.cloud`: registered at Hostinger, currently parked (no website yet) |
+| Domain | `siddhivinayak.cloud`: registered at Hostinger, currently parked (no website yet). The website will be hosted on Bluehost, so the domain's DNS must point there, keeping any existing email records (MX, SPF, DKIM). |
 
 ### 1.1 What the Instagram profile shows (checked 23 Dec 2026)
 
@@ -50,7 +50,7 @@ The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business
 **Who buys:** factories and industrial units in the Palsana/Surat belt, electrical contractors, panel builders and electrical shops.
 
 **Brand look:**
-- Colours: red (main), black/charcoal and white. Measured from the logo on Instagram: red #BE1622, grey #707070, dark #161616. The full theme for the store and the CRM is in [docs/color-theme.md](docs/color-theme.md). Confirm the values against the original logo file (Q11).
+- Colours: red (main), black/charcoal and white. Measured from the logo on Instagram: red #BE1622, grey #707070, dark #161616. The full theme for the store and the CRM is in [color-theme.md](color-theme.md). Confirm the values against the original logo file (Q11).
 - Logo: a script "Siddhi Vinayak" wordmark with a lightning/fist emblem and "Power Solutions" underneath. The original logo file (SVG or high-resolution PNG) is needed from the client.
 - Tone: practical and technical, with spec tables, IP ratings and wattages. The site should feel like a dependable industrial supplier, not a gadget store.
 
@@ -58,7 +58,7 @@ The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business
 
 ## 2. What we are building
 
-One web application in two parts:
+One website in two parts, on one domain. The pages are a static Next.js site; a PHP API with a MySQL database does the work behind them (section 10):
 
 1. **Online store (website).** Public. Visitors browse products and see prices; customers and retailers buy.
 2. **CRM.** Staff only, at `/crm`. There is no separate admin site: the owner and staff do everything here (products, stock, purchases, orders, delivery tracking, retailer approvals, staff and roles).
@@ -136,11 +136,11 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 
 - Every variant has an MRP (optional; shown struck through), a **customer price** and a **retailer price**.
 - The retailer price must be less than or equal to the customer price. The CRM refuses to save otherwise.
-- **The server picks the price** from the logged-in account's type. The retailer price is never sent to a visitor's or customer's browser, not even hidden in page data or API responses.
+- **The server picks the price** from the logged-in account's type. The retailer price is never sent to a visitor's or customer's browser, not even hidden in page data or API responses. The static page files contain no prices, stock or personal data; the browser asks the server for them after the page opens.
 - Cart and checkout totals are recalculated on the server when the order is placed. Prices sent by the browser are never trusted.
 - Each order line keeps a copy of the unit price, GST rate and totals at the moment of ordering, so later price changes never alter old orders.
-- If a retailer is suspended while items are in their cart, the cart shows customer prices the next time it loads.
-- **GST:** every variant has an HSN code and a GST rate. When the delivery address is in Gujarat, the tax is split into CGST + SGST; for other states it is IGST. Whether prices are shown with or without GST is open question Q1.
+- A suspended retailer is signed out at once and no longer gets retailer prices anywhere, including the cart.
+- **GST:** every product has an HSN code and a GST rate, used for all its variants. When the delivery address is in Gujarat, the tax is split into CGST + SGST; for other states it is IGST. Whether prices are shown with or without GST is open question Q1.
 - Money is stored as whole paise (integers), never as decimals.
 
 ---
@@ -171,7 +171,7 @@ Other rules:
 
 ## 5. CRM modules
 
-The CRM lives at `/crm` and has its own staff login. Staff accounts are kept apart from customer accounts, so a customer or retailer login can never open a CRM page.
+The CRM lives at `/crm` and has its own staff login. Staff accounts are kept apart from customer accounts, so a customer or retailer login can never see or change CRM data. The CRM's page files are public, like the rest of the static site, but they contain no data: the server checks the staff login before sending any.
 
 ### 5.1 Dashboard
 Tiles for new orders today, orders waiting to be dispatched, retailer applications waiting and low-stock items. Each tile opens the matching list. Staff see only the tiles their role allows.
@@ -192,7 +192,7 @@ Tiles for new orders today, orders waiting to be dispatched, retailer applicatio
   |---|---|
   | Purchase received | + |
   | Order placed | − |
-  | Order cancelled | + |
+  | Order cancelled, or came back undelivered | + |
   | Return | + |
   | Manual adjustment | + or −; a reason is required (damaged, count correction, sample) |
 
@@ -218,7 +218,7 @@ Awaiting payment ─(payment confirmed)─▶ Placed ─▶ Confirmed ─▶ Pac
 ```
 
 **Payment and stock:**
-- For online payment, stock is held when the order is created. If payment is not confirmed within 30 minutes, the order is cancelled and the stock is released.
+- For online payment, stock is held when the order is created. If payment is not confirmed within 30 minutes, the order is cancelled and the stock is released. The hosting runs scheduled jobs every 15 minutes at most, so overdue orders are also cancelled when someone opens them and before stock is checked in the cart or at checkout. They never block another buyer.
 - Cash on delivery (if offered; see Q2) goes straight to **Placed**.
 
 **Moving an order forward:**
@@ -229,17 +229,19 @@ Awaiting payment ─(payment confirmed)─▶ Placed ─▶ Confirmed ─▶ Pac
   - tracking, LR or docket number;
   - vehicle number (for own vehicle);
   - expected delivery date.
+- An order can't be dispatched until the company GSTIN is filled in under Settings, because dispatch creates the GST invoice number.
 - At **Delivered**, staff can add the receiver's name and an optional photo.
 
-**What the buyer sees:** the full timeline in My account → Orders, and an email (plus SMS/WhatsApp if chosen; see Q7) at Confirmed, Dispatched, Delivered and Cancelled.
+**What the buyer sees:** the full timeline in My account → Orders, and an email (plus SMS if chosen; see Q7) at Confirmed, Dispatched, Delivered and Cancelled.
 
 **Cancelling:**
 - The buyer can cancel while the order is Placed or Confirmed.
 - Staff can cancel any time before Dispatched, and must give a reason.
+- If a parcel comes back (for example, the buyer refuses it), staff mark the Dispatched or Out for delivery order as **Came back undelivered**. The stock goes back, the order ends as Cancelled, and the accountant issues the GST credit note (see Q17).
 - Cancelling puts the stock back.
 - For prepaid orders, staff issue the refund in the payment gateway and then mark it **Refunded** in the CRM.
 
-**Order list:** filter by status, date, buyer type (Customer / Retailer) and payment status. Each order has a printable packing slip and a GST invoice PDF.
+**Order list:** filter by status, date, buyer type (Customer / Retailer) and payment status. Each order has a printable packing slip and, once dispatched, a GST invoice PDF.
 
 ### 5.6 Customers and retailers
 - **Customers:** profile, addresses and order history.
@@ -267,7 +269,7 @@ A read-only record of who changed what and when: price changes, stock adjustment
 
 The roles below are the defaults. The Owner can create new roles and tick their permissions.
 
-**Every permission is checked on the server for every request.** Hiding a button is not security: a staff member who types a CRM address directly still gets "not allowed" (HTTP 403).
+**Every permission is checked on the server for every request.** Hiding a button is not security: when a staff member types a CRM address directly, the server refuses the data and actions (HTTP 403) and the page shows "not allowed".
 
 | Permission | Owner | Manager | Sales / Orders | Store / Inventory | Accounts |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -302,28 +304,29 @@ Rules:
 | Area | Tables |
 |---|---|
 | Store accounts | `users` (type: customer / retailer, name, mobile, email, password hash, status) · `retailer_profiles` (business name and type, GSTIN, PAN, address, status, rejection reason, reviewed by / at) · `retailer_documents` (kind: GST certificate / PAN card / shop photo / other; private file key) · `addresses` |
-| Catalogue | `categories` · `brands` · `products` · `product_images` · `product_specs` · `product_variants` (SKU, label, MRP, customer price, retailer price, cost price, GST rate, HSN, unit, stock on hand, low-stock level, active) |
+| Catalogue | `categories` · `brands` · `products` (GST rate, HSN, unit) · `product_images` · `product_specs` · `product_variants` (SKU, label, MRP, customer price, retailer price, cost price, stock on hand, low-stock level, active) |
 | Stock | `stock_movements` (variant, quantity change, reason, source type and id, note, staff, time) |
 | Buying from vendors | `vendors` · `purchases` · `purchase_items` |
 | Selling | `carts` · `cart_items` · `orders` (number, user, buyer-type copy, status, payment method and status, address copy, invoice GSTIN, totals) · `order_items` (name, SKU, price and tax copies) · `order_events` (status timeline + delivery details) · `payments` |
 | Staff and access | `staff` · `roles` · `permissions` · `role_permissions` |
-| System | `audit_logs` · `settings` |
+| System | `audit_logs` · `settings` · sessions, OTP codes, uploads, waiting notifications, document numbers, rate limits and migration history. The full list is in [database.md](database.md). |
 
 ---
 
 ## 8. Security and quality rules
 
-- **Passwords:** hashed with Argon2id or bcrypt. Login and OTP are rate-limited, and repeated failures lock the account for a while.
-- **Documents:** PAN and GST documents go in a **private** storage bucket and open only through short-lived signed links, for staff whose role allows it. They never get public URLs.
+- **Passwords:** hashed with bcrypt (PHP `password_hash()`). A password can be at most 72 bytes; a longer one is refused with a clear message, never cut. Login and OTP are rate-limited, and repeated failures lock the account for a while.
+- **Documents:** PAN and GST documents are stored in a **private folder outside the public website folder**. The server sends a file only after checking the staff member's login and permission. They never get public URLs.
 - **Prices:** the retailer price is decided and sent only by the server (see 3.3).
 - **No half-saved states:** each of these steps happens in **one database transaction**, so it either completes fully or not at all:
-  - placing an order, deducting stock and recording payment;
+  - placing an order and deducting stock;
+  - confirming a payment and moving the order to Placed;
   - receiving a purchase and adding stock;
   - cancelling an order and putting stock back.
 - **Payments:** an order counts as paid only after the server verifies the payment gateway's signature or webhook. The browser redirect alone is not proof. Webhooks are handled so that receiving the same one twice changes nothing.
-- **Forms:** every form is validated on the server with the same rules the browser form uses, and errors appear next to the field in plain words.
+- **Forms:** every form is validated on the server with the same rules the browser form uses. The two copies (Zod in the browser, PHP on the server) are tested against one shared file of test cases. Errors appear next to the field in plain words.
 - **Audit:** sensitive actions are written to the activity log.
-- **Backups:** the database is backed up daily, and a restore must be tested before launch.
+- **Backups:** our own nightly job backs up the database and the uploaded files, and a copy is kept off the server. Bluehost makes customers responsible for their own backups. A restore must be tested before launch.
 
 ---
 
@@ -339,19 +342,22 @@ Rules:
 
 ---
 
-## 10. Proposed tech stack (to confirm)
+## 10. Tech stack
 
-| Need | Proposal |
+| Need | Choice |
 |---|---|
-| App | Next.js (App Router) + TypeScript, one app for the store and the CRM |
-| Database | PostgreSQL + Prisma |
-| Login | Session login with httpOnly cookies; OTP by SMS (e.g. MSG91) |
+| Website and CRM pages | Next.js (App Router) + TypeScript, built as a static site. No Node.js runs on the server. |
+| Backend | Core PHP 8.2 or newer (no framework), as an API at `/api/v1` on the same domain |
+| Database | MySQL, managed in phpMyAdmin |
+| Login | Our own sessions in the database, with httpOnly cookies; OTP by SMS (e.g. MSG91) |
 | Payments | Razorpay (UPI, cards, net banking) |
-| Files | S3-compatible storage: a private bucket for retailer documents, public/CDN for product photos |
-| Email | Transactional email service or SMTP |
-| Invoices | PDF generated on the server |
-| Hosting | Hostinger VPS (the domain is already there) or Vercel + managed PostgreSQL |
-| Tests | Unit tests for price, tax and stock rules; Playwright end-to-end tests for the flows in section 12 |
+| Files | On the Bluehost server: a private folder outside the website for documents and invoices, a public folder for product photos |
+| Email | SMTP, sent with PHPMailer |
+| Invoices | PDF made on the server with Dompdf |
+| Scheduled jobs | cPanel cron, every 15 minutes at most |
+| Hosting | Bluehost shared hosting, managed through cPanel |
+| Local setup | XAMPP (Apache, MySQL, phpMyAdmin) and npm. No Docker. |
+| Tests | PHPUnit for price, tax and stock rules; Vitest for the pages; Playwright end-to-end tests for the flows in section 12 |
 
 ---
 
@@ -383,12 +389,12 @@ Rules:
 2. A retailer signs up with GST and PAN and can't log in. Staff approve them; the retailer logs in, sees retailer prices and orders at those prices.
 3. A rejected retailer sees the reason, fixes their details and re-submits. The application goes back to the Pending queue.
 4. A visitor or customer can't find the retailer price anywhere: page source, API responses or browser storage.
-5. A Sales-role staff member can't edit prices or open Staff & roles. The server returns 403 even when the URL is typed directly.
+5. A Sales-role staff member can't edit prices or open Staff & roles. The server refuses the data and the change with a 403, even when the page address is typed directly.
 6. Two buyers try to buy the last unit at the same time. Only one order succeeds.
 7. Receiving a purchase raises stock, placing an order lowers it and cancelling the order restores it. The movement history matches the stock number.
 8. Staff dispatch an order with tracking details. The buyer sees them in My account and gets an email.
 9. After a price change, old orders still show the old price.
-10. An unpaid online order is cancelled after 30 minutes and its stock is released.
+10. An unpaid online order is cancelled and its stock released once 30 minutes have passed: at once when the order is opened or a buyer needs the stock, otherwise by the next scheduled job (within about 15 minutes).
 
 ---
 
@@ -407,3 +413,9 @@ Rules:
 | Q9 | Language: English only, or Gujarati / Hindi as well? | English at launch |
 | Q10 | Check retailer GSTINs automatically against the GST portal through a paid API, or check by hand only? | By hand at launch |
 | Q11 | Needed from the client: logo files, full brand list, product photos, the first product and price list (Excel), and company GSTIN and bank details for invoices | |
+| Q12 | Which Bluehost plan is it, and who holds the login? We need cPanel, phpMyAdmin, cron, SSL, PHP 8.2 or newer and enough storage. Which MySQL version does it run, and in which country is the server? | MySQL 8.0+ or MariaDB 10.6+ |
+| Q13 | Who can change the domain's DNS at Hostinger, and where is the info@siddhivinayak.cloud mailbox hosted? | Point DNS to Bluehost and keep the email records |
+| Q14 | Which mailbox sends the website's emails, and what is its hourly sending limit? | A cPanel mailbox, no-reply@siddhivinayak.cloud |
+| Q15 | Where are the off-server backups kept, and who checks them? | |
+| Q16 | Can we use a password-protected subdomain with its own database for testing? | Yes |
+| Q17 | May an order that comes back undelivered end as Cancelled, with its stock put back? | Yes |

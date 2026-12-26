@@ -1,6 +1,6 @@
 # Colour theme: online store + CRM
 
-Decided 25 Dec 2026. Applies to the store and to `/crm`. Light theme only at launch.
+Decided 25 Dec 2026. Applies to the store, to `/crm`, and to the invoices, packing slips and emails made by PHP. Light theme only at launch.
 
 **In one line:** white ground, the logo's red for the one main action on the store, charcoal for text and structure, and greys for everything else.
 
@@ -18,7 +18,7 @@ Measured pixel by pixel from the logo tile on all 12 public Instagram posts (@si
 
 The red in their post graphics is slightly brighter (#CC1520). The UI uses red 600 everywhere so it matches the logo.
 
-> These are samples from compressed Instagram images. Confirm them against the original logo file (brief Q11) before launch. If the file gives a different red, replace step 600 and regenerate the red scale with the same lightness steps.
+> These are samples from compressed Instagram images. Confirm them against the original logo file (brief Q11) before launch. If the file gives a different red, replace step 600 and regenerate the red scale with the same lightness steps. Change the PHP invoice and email templates too; they hold their own copy of the hex values.
 
 ---
 
@@ -82,27 +82,35 @@ WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails 
 
 | | |
 |---|---|
-| Main button | Red 600 (Add to cart, Place order, Search). Hover 700, pressed 800. One red button per view. |
+| Main button | Red 600 (Add to cart, Place order, Search). Hover 700, pressed 800. One red button per view, not counting Search in the header. |
 | Also red | Logo; the 3px line under the header; form errors (red 700, always with an icon and words). |
 | Not red | Prices, links, headings, "Out of stock" (grey, because the buyer can't act on it), discounts (green #17683A). |
 | Charcoal 950 | Top strip with phone and "24/7 Industrial Power Solutions", and the footer. Red text there uses red 400. |
-| Links | Grey 900, underlined; hover red 700. |
+| Links | Grey 900, underlined; hover red 700. On charcoal: grey 300, underlined; hover white. |
 
 ### CRM
 
 | | |
 |---|---|
 | Main button | **Charcoal (grey 900)**: Approve, Mark as dispatched, Receive purchase, Save. Hover 800. |
-| Red means | Danger only: Reject, Cancel order, Delete, "Out of stock", failed states. Always followed by a confirmation step. |
+| Red means | Danger or a problem only. Buttons: Reject, Cancel order, Delete, Deactivate, always followed by a confirmation step. Statuses: Rejected, "Out of stock", failed states. |
 | Brand | Logo, and the active menu item (red 50 background, red 700 text). |
 | Selected row | Grey 100, never red (a red-tinted row reads as an error). |
 | Why charcoal | If the main button were red, "Approve" and "Reject" would look the same. Staff shouldn't have to read twice to tell them apart. |
 
 ### Everywhere
 
-- Focus ring: 2px grey 900 outline with a 2px offset, so it shows against white and against red buttons.
+- Focus ring: 2px grey 900 outline with a 2px offset, so it shows against white and around red buttons. On charcoal (top strip and footer) the ring is white.
 - Never put small text on red 500, or red 600 text on charcoal (2.87:1).
 - Colour is never the only signal: errors and statuses always have words (and an icon for errors).
+
+### Invoices, packing slips and emails
+
+PHP makes these, and they don't load the website's CSS. Write the hex values from §2 straight into the template (as inline styles in emails), not `var(--…)` or Tailwind classes.
+
+- White background, text #1C1C1C, secondary text #595958, lines #E1E1DE, table header #F5F5F4.
+- Red #BE1622 only for the logo, one thin line under the header, and the main button in a customer email (white text).
+- They must still read clearly when printed in black and white.
 
 ---
 
@@ -113,7 +121,13 @@ WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails 
 | Orders | Awaiting payment | Amber |
 | | Placed, Confirmed, Packed, Dispatched, Out for delivery | Blue |
 | | Delivered | Green |
-| | Cancelled, Refunded | Grey |
+| | Cancelled | Grey |
+| Payments | Unpaid, Refund pending | Amber |
+| | Paid | Green |
+| | Refunded | Grey |
+| Purchases | Draft | Amber |
+| | Received | Green |
+| | Cancelled | Grey |
 | Retailer accounts | Pending | Amber |
 | | Approved | Green |
 | | Rejected | Red |
@@ -126,6 +140,12 @@ WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails 
 ---
 
 ## 5. Tokens
+
+In the frontend this block is split in two, because Tailwind v4 only makes classes such as `bg-action` from names declared in `@theme`:
+- the `--sv-*` scales go in `:root` in `frontend/src/styles/color-theme.css`;
+- the `--color-*` names go in `@theme inline` in `frontend/src/styles/globals.css`.
+
+`next build` turns all of it into plain CSS files for the static site.
 
 ```css
 :root {
@@ -171,6 +191,7 @@ WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails 
   --color-text-on-inverse: var(--sv-grey-300);
   --color-brand: var(--sv-red-600);
   --color-focus: var(--sv-grey-900);
+  --color-focus-inverse: var(--sv-grey-0); /* on charcoal */
 
   /* Store main action */
   --color-action: var(--sv-red-600);
