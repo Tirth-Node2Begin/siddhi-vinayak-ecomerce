@@ -1,18 +1,18 @@
 import {
-  Award,
-  Boxes,
   ClipboardList,
+  FolderTree,
   History,
   LayoutDashboard,
   Package,
-  ReceiptText,
   Settings,
-  Shapes,
   ShieldCheck,
+  ShoppingCart,
   Store,
+  Tag,
   Truck,
   UserCog,
   Users,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import type { PermissionKey } from "@/shared/permissions";
@@ -35,7 +35,7 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
   {
     label: "Sell",
     entries: [
-      { href: "/crm/orders/", label: "Orders", icon: ClipboardList, permission: "orders.view" },
+      { href: "/crm/orders/", label: "Orders", icon: ShoppingCart, permission: "orders.view" },
       {
         href: "/crm/customers/",
         label: "Customers",
@@ -65,14 +65,14 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
       {
         href: "/crm/categories/",
         label: "Categories",
-        icon: Shapes,
+        icon: FolderTree,
         permission: "catalog.view",
         soon: "sort the products into groups, such as Lighting and Street lights",
       },
       {
         href: "/crm/brands/",
         label: "Brands",
-        icon: Award,
+        icon: Tag,
         permission: "catalog.view",
         soon: "hold the brands you sell",
       },
@@ -84,14 +84,14 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
       {
         href: "/crm/inventory/",
         label: "Inventory",
-        icon: Boxes,
+        icon: Warehouse,
         permission: "catalog.view",
         soon: "show how much of everything is in stock and what is running low",
       },
       {
         href: "/crm/purchases/",
         label: "Purchases",
-        icon: ReceiptText,
+        icon: ClipboardList,
         permission: "purchases.view",
         soon: "record what you buy from vendors and add it to the stock",
       },
@@ -124,7 +124,7 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
       },
       {
         href: "/crm/activity/",
-        label: "Activity",
+        label: "Activity log",
         icon: History,
         permission: "activity.view",
         soon: "show who changed what, and when",
@@ -153,7 +153,7 @@ export const isOpen = (entry: MenuEntry, pathname: string) =>
 const NARROW_KEY = "sv_crm_menu";
 export const NARROW_CLASS = "menu-narrow";
 
-/** Runs in <head> before the first paint, so a minimized menu doesn't fold up again on every page load. */
+/** Runs in <head> before the first paint, so a collapsed menu doesn't fold up again on every page load. */
 export const menuScript = `try{if(localStorage.getItem("${NARROW_KEY}")==="narrow")document.documentElement.classList.add("${NARROW_CLASS}")}catch{}`;
 
 /** Remembers the choice on this device. */

@@ -10,9 +10,9 @@ const SIDES = {
   bottom: "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-dialog [--float-from:0,100%]",
 };
 
-type Props = Omit<ComponentProps<typeof Modal>, "className"> & { side: keyof typeof SIDES };
+type Props = Omit<ComponentProps<typeof Modal>, "className"> & { side: keyof typeof SIDES; className?: string };
 
 /** A drawer: the menu on phones (left), more filters (right, or bottom on phones). */
-export function Sheet({ side, ...props }: Props) {
-  return <Modal {...props} className={cn("[--float-time:240ms]", SIDES[side])} />;
+export function Sheet({ side, className, ...props }: Props) {
+  return <Modal {...props} className={cn("[--float-time:240ms]", SIDES[side], className)} />;
 }

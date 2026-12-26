@@ -17,7 +17,7 @@ import { qk } from "@/lib/query-keys";
 import { ORDER_STATUSES } from "@/shared/constants";
 import { AttentionList } from "./attention-list";
 import { CommandSearch } from "./command-search";
-import { LogoTile } from "./logo";
+import { Logo, LogoTile } from "./logo";
 import { menuFor } from "./menu";
 import { LogOutLink, MainMenu } from "./sidebar";
 import { ThemeSwitch } from "./theme-switch";
@@ -37,11 +37,22 @@ function MenuDrawer() {
           <MenuIcon aria-hidden className="size-5" />
         </Button>
       </Tooltip>
-      <Sheet side="left" title="Menu" open={open} onOpenChange={setOpen}>
+      <Sheet
+        side="left"
+        title={
+          <>
+            <span className="sr-only">Menu</span>
+            <Logo />
+          </>
+        }
+        className="inverse rounded-r-none bg-bg-inverse"
+        open={open}
+        onOpenChange={setOpen}
+      >
         <div className="-mx-2">
           <MainMenu onChoose={() => setOpen(false)} />
           <div className="mt-4 border-t border-border pt-3">
-            <div className="flex items-center justify-between px-3 text-[15px]/5">
+            <div className="flex items-center justify-between px-3 text-sm text-text-secondary">
               Dark theme
               <ThemeSwitch />
             </div>

@@ -34,8 +34,8 @@ Three dashboard designs supplied on 26 Dec 2026. The images aren't kept in this 
 
 | Reference | What we take | What we leave out |
 |---|---|---|
-| **Deskboard** (dark navy sidebar, sales dashboard) | Menu groups with small capital labels; a count badge on a menu item; the Minimize control; icon tiles on the number cards; the ring chart with its total in the middle and counts beside it; the line chart with a tooltip; the table card with a Filter button and status pills; greeting on the left, search, bell and profile on the right | The navy, indigo, teal and pink. Four accent colours would hide the one that matters. |
-| **iDraft** (black, white and grey) | The sidebar as a floating white rounded card; the charcoal pill on the active menu item; one charcoal card among white ones; the charcoal "Create" pill; round white icon buttons; the dashed "add" card; the charcoal menu; the grid / list switch | Glass blur, tilted cards, and pale grey text that can't be read in daylight |
+| **Deskboard** (dark navy sidebar, sales dashboard) | Menu groups with small capital labels; a count badge on a menu item; the collapse control; icon tiles on the number cards; the ring chart with its total in the middle and counts beside it; the line chart with a tooltip; the table card with a Filter button and status pills; greeting on the left, search, bell and profile on the right | The navy, indigo, teal and pink. Four accent colours would hide the one that matters. |
+| **iDraft** (black, white and grey) | One charcoal card among white ones; the charcoal "Create" pill; round white icon buttons; the dashed "add" card; the charcoal menu; the grid / list switch | Glass blur, tilted cards, and pale grey text that can't be read in daylight |
 | **Skillset** (light grey ground, white cards) | The grey ground; four number cards with the first one charcoal; Week / Month / Year pills beside the date range; charcoal bars with one bar that looks different; the table card; Settings and Log out at the bottom of the menu | Grey text on the active menu item (it looks switched off), the upgrade box, and "Paid" in mid-grey (a status needs its colour) |
 
 ---
@@ -44,7 +44,7 @@ Three dashboard designs supplied on 26 Dec 2026. The images aren't kept in this 
 
 1. **One main action per screen.** It is the only charcoal button, and it is the next sensible step.
 2. **Colour marks a state, never decoration.** A screen with nothing wrong is black, white and grey.
-3. **Red means a problem or a danger.** The logo is the only other red.
+3. **Red means a problem or a danger.** The only other red is the logo and, in the charcoal sidebar, the open entry and the counts.
 4. **Say it in words.** Every lamp, pill and icon has text next to it.
 5. **What needs doing comes before what happened.** Waiting work sits above charts, and on a phone it comes first.
 6. **One charcoal card per screen at most.** Two of them cancel each other out.
@@ -62,7 +62,7 @@ The scales, the light values and the status mapping are in [color-theme.md](colo
 | Token | Light | Dark | Used for |
 |---|---|---|---|
 | `canvas` | #EDEDEB | #0F0F0F | Behind the cards |
-| `bg` | #FFFFFF | #1C1C1C | Cards, sidebar, dialogs, menus, fields |
+| `bg` | #FFFFFF | #1C1C1C | Cards, dialogs, menus, fields |
 | `bg-subtle` | #FAFAF9 | #232322 | Row hover |
 | `bg-muted` | #F5F5F4 | #2D2D2C | Table header, icon tiles, disabled fields, button hover |
 | `bg-selected` | #EDEDEB | #383837 | Selected row |
@@ -96,7 +96,7 @@ Which status gets which colour: [color-theme.md §4](color-theme.md).
 | `crm-action` | #1C1C1C, hover #2D2D2C | #F5F5F4, hover #E1E1DE | `bg`: 17.04 · 15.62 |
 | `danger` | #A0171E, hover #7E1417 | #F9746C, hover #FEA69E | `bg`: 7.97 · 6.28 |
 
-In the dark theme ink and paper swap: the main button and the active menu item become light with dark text.
+In the dark theme ink and paper swap: the main button becomes light with dark text.
 
 ### 3.5 The charcoal card
 
@@ -126,7 +126,7 @@ Put the class `inverse` on a card to make it charcoal. Everything inside it swit
 | Page title | 28 / 34 px; 24 / 30 on phones | 600 |
 | Number on a card | 36 / 40 px; 30 / 36 on phones; tracking −0.02em | 600 |
 | Card title, dialog title | 18 / 24 px | 600 |
-| Body, menu items, fields | 16 / 25 px; menu items 15 / 20 | 400, active item 600 |
+| Body, menu items, fields | 16 / 25 px; menu items 14 / 20 | 400, active item 600 |
 | Table cells, buttons, helper text | 14 / 20 px | 400, buttons 600 |
 | Small label (menu groups, sections) | 12 / 16 px, capitals, tracking 0.06em | 600 |
 
@@ -145,7 +145,7 @@ Steps of 4 px. Card padding 20 px (16 on phones); 16 px between cards; 24 px aro
 ```mermaid
 block-beta
   columns 5
-  side["Sidebar, 248 px<br/>white card, 16 px from the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity<br/><br/>Minimize · Log out"]:1
+  side["Sidebar, 248 px<br/>charcoal, full height, at the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Collapse menu · Log out"]:1
   block:page:4
     columns 1
     top["Top bar: page title or greeting — search, theme, bell, profile"]
@@ -155,10 +155,11 @@ block-beta
 
 | Window | Menu |
 |---|---|
-| From 1280 px | Full sidebar. **Minimize** turns it into the narrow one, and this device remembers it. |
-| 768 to 1279 px | Narrow sidebar, 76 px: icons only, name in a tooltip and for screen readers |
-| Below 768 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide. |
+| From 1280 px | Full sidebar. **Collapse menu** turns it into the narrow one, **Expand menu** brings it back, and this device remembers it. |
+| 768 to 1279 px | Narrow sidebar, 72 px: icons only, name in a tooltip and for screen readers |
+| Below 768 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
 
+- **Look (from the Figma design, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside. Entries are 36 px high (44 px in the narrow sidebar and on touch screens), 14 px text, `text-secondary`. The open entry has a `bg-muted` fill, a 3 px `danger` edge on the left and a `danger` icon; hover has the fill only. Counts are small `danger` squares. The logo tile is brand red with "SV" until the client sends the logo.
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
 - Menu order and permissions: [frontend.md §7.1](frontend.md).
@@ -169,10 +170,11 @@ block-beta
 
 | Element | Corner |
 |---|---|
-| Buttons, pills, badges, active menu item, round icon buttons | Fully round |
+| Buttons, pills, badges, round icon buttons | Fully round |
 | Fields, menus, tooltips, icon tiles, checkbox rows | 10 px |
-| Cards, sidebar | 16 px |
-| Dialogs, drawers (inner corners) | 20 px |
+| Menu entries, logo tile | 6 px |
+| Cards | 16 px |
+| Dialogs, drawers (inner corners; the phone menu is square) | 20 px |
 
 - Cards have a 1 px `border` and no shadow. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
 - A card inside a card is never white on white: use `bg-muted`, or just a divider.
@@ -341,7 +343,7 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 |---|---|
 | Hover, press, focus | 120 ms |
 | Menu, tooltip, dialog, toast, faded chart | 200 ms, fade and at most 8 px of travel |
-| Drawer, sidebar minimise | 240 ms |
+| Drawer, sidebar collapse and expand | 240 ms |
 | Chart marks growing | 400 ms, once, when the page opens. Not when the period changes. |
 | Theme change | 500 ms: the new theme opens as a circle from the switch |
 | Success button burst | 600 ms, once |
@@ -414,7 +416,7 @@ Design at 390 px, then give it more room.
 - The rules in [frontend.md §14](frontend.md) apply. For the CRM they also mean:
 - **Focus ring:** 2 px, 2 px away: charcoal in the light theme, white in the dark theme and on the charcoal card. When the whole charcoal card is the link, the ring goes inside its edge, because a white ring can't be seen on the light ground.
 - **Landmarks:** a "Skip to content" link first, then the menu as `nav`, then `main`. One `h1` per page.
-- **Active menu item:** `aria-current="page"`, not just the pill.
+- **Active menu item:** `aria-current="page"`, not just the red edge.
 - **Charts:** a sentence for screen readers with the main message, arrow keys to read the values, and the table view.
 - **Lamps:** the dot is hidden from screen readers; the sentence is what they read.
 - **Period pills:** a radio group, not separate buttons.

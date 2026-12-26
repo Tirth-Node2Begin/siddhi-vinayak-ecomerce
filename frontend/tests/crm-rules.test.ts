@@ -15,7 +15,7 @@ const labels = (role: string) =>
 
 test("the menu shows only what a role may open, without empty groups", () => {
   expect(labels("Owner").flat()).toHaveLength(5 + 14);
-  expect(labels("Manager").at(-1)).toEqual(["Admin", "Activity"]);
+  expect(labels("Manager").at(-1)).toEqual(["Admin", "Activity log"]);
   expect(labels("Sales / Orders")).toEqual([
     [undefined, "Dashboard"],
     ["Sell", "Orders", "Customers", "Retailers"],
