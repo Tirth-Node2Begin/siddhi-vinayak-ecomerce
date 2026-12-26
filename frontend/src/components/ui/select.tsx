@@ -38,7 +38,7 @@ export function Select({ value, onValueChange, options, placeholder, disabled, c
           position="popper"
           sideOffset={6}
           collisionPadding={16}
-          className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) animate-float overflow-hidden rounded-field border border-border bg-bg shadow-float"
+          className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) animate-float overflow-hidden rounded-field border-border bg-bg dark:border shadow-float"
         >
           <Radix.ScrollUpButton className={SCROLL}>
             <ChevronUp aria-hidden className="size-4" />

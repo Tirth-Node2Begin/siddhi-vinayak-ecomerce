@@ -24,7 +24,7 @@ export function Popover({ trigger, label, open, onOpenChange, children }: Props)
           align="end"
           sideOffset={6}
           collisionPadding={16}
-          className="z-50 max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) animate-float overflow-y-auto rounded-card border border-border bg-bg p-4 shadow-float"
+          className="z-50 max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) animate-float overflow-y-auto on-card rounded-card border-border bg-bg dark:border p-4 shadow-float"
         >
           {children}
         </Radix.Content>

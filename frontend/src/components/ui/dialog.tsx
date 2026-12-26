@@ -61,7 +61,7 @@ export function Modal({
           onPointerDownOutside={(event) => {
             if ((event.target as Element).closest("[data-sonner-toaster]")) event.preventDefault();
           }}
-          className={cn("fixed z-50 flex animate-float flex-col bg-bg text-text shadow-float", className)}
+          className={cn("on-card fixed z-50 flex animate-float flex-col bg-bg text-text shadow-float", className)}
         >
           <div className="flex flex-col gap-1.5 p-5 pr-16">
             <Radix.Title className="text-lg leading-6 font-semibold">{title}</Radix.Title>

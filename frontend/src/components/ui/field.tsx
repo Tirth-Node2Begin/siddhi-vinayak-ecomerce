@@ -35,9 +35,9 @@ export function Field({ label, hint, error, children }: FieldProps) {
   );
 }
 
-/** The box of an input, a select and the like. */
+/** The box of an input, a select and the like. Its edge shows only when something is wrong. */
 export const fieldClass =
-  "min-h-11 w-full rounded-field border border-border-input bg-bg px-3 text-base transition disabled:bg-bg-muted disabled:text-text-muted aria-invalid:border-danger";
+  "min-h-11 w-full rounded-field border border-transparent bg-control px-3 text-base transition disabled:text-text-muted disabled:opacity-60 aria-invalid:border-danger";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
@@ -47,7 +47,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
         fieldClass,
         "placeholder:text-text-muted",
         // not read-only:, which also matches a disabled input
-        "[&[readonly]]:border-transparent [&[readonly]]:bg-transparent [&[readonly]]:px-0",
+        "[&[readonly]]:bg-transparent [&[readonly]]:px-0",
         className,
       )}
     />

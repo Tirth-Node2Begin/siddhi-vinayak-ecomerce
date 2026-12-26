@@ -15,7 +15,7 @@ export function Card({ inverse, asChild, className, ...props }: CardProps) {
     <Element
       {...props}
       className={cn(
-        "rounded-card border border-border bg-bg p-4 transition md:p-5 [a&]:hover:bg-bg-subtle",
+        "on-card rounded-card bg-bg p-4 transition md:p-5 [a&]:hover:bg-bg-subtle",
         // its focus ring is white, so it goes inside: on the light ground nobody would see it
         inverse && "inverse -outline-offset-4",
         className,

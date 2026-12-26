@@ -74,7 +74,7 @@ const money = (paise: number) => paise !== 0 && formatMoney(paise);
 
 function Totals({ order }: { order: OrderDetail }) {
   return (
-    <div className="p-4 max-md:mt-2 max-md:rounded-card max-md:border max-md:border-border max-md:bg-bg md:border-t md:border-border md:p-5">
+    <div className="p-4 max-md:mt-2 max-md:on-card max-md:rounded-card max-md:bg-bg md:border-t md:border-border md:p-5">
       <div className="tabular-nums md:ml-auto md:w-80">
         <KeyValueList
           rows={[

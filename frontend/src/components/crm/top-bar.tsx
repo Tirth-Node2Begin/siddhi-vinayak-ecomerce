@@ -76,7 +76,7 @@ function SampleTag() {
       onBlur={() => setOpen(false)}
     >
       <button type="button" className="mr-auto flex min-h-11 shrink-0 cursor-pointer items-center lg:mr-0">
-        <span className="rounded-badge border border-dashed border-border-input bg-bg px-2.5 text-xs/6.5 font-semibold text-text-secondary">
+        <span className="rounded-badge bg-bg px-2.5 text-xs/6.5 font-semibold text-text-secondary">
           Sample<span className="max-[23rem]:sr-only"> data</span>
         </span>
       </button>

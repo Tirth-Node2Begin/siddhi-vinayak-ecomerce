@@ -43,7 +43,7 @@ export function PageHeader({ title, badge, note, back, actions }: Props) {
         {actions && (
           <div
             data-bottom-bar
-            className="flex gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:*:flex-1 max-md:border-t max-md:border-border max-md:bg-bg max-md:p-4"
+            className="flex gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:*:flex-1 max-md:border-t max-md:border-border max-md:on-card max-md:bg-bg max-md:p-4"
           >
             {actions}
           </div>

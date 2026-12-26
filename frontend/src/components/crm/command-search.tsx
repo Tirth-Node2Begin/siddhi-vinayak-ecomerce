@@ -19,7 +19,7 @@ export type SearchGroup = {
 };
 
 const PROMPT = "Search orders, products, people";
-const KEYCAP = "rounded-badge border border-border bg-bg-muted px-2 font-sans text-xs/5 text-text-secondary";
+const KEYCAP = "rounded-badge bg-bg-muted px-2 font-sans text-xs/5 text-text-secondary";
 
 const withoutSpaces = (text: string) => text.toLowerCase().replace(/\s/g, "");
 
@@ -51,7 +51,7 @@ export function CommandSearch({ groups }: { groups: SearchGroup[] }) {
         aria-keyshortcuts="Control+K /"
         className={cn(
           buttonClass(),
-          "w-11 border-transparent px-0 md:w-full md:max-w-90 md:min-w-0 md:shrink md:justify-start md:border-border-input md:px-4 md:font-normal",
+          "w-11 px-0 md:w-full md:max-w-90 md:min-w-0 md:shrink md:justify-start md:px-4 md:font-normal",
         )}
       >
         <Search aria-hidden className="size-5 shrink-0" />

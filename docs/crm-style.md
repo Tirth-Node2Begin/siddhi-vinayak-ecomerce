@@ -66,8 +66,9 @@ The scales, the light values and the status mapping are in [color-theme.md](colo
 | `bg-subtle` | #FAFAF9 | #232322 | Row hover |
 | `bg-muted` | #F5F5F4 | #2D2D2C | Table header, icon tiles, disabled fields, button hover |
 | `bg-selected` | #EDEDEB | #383837 | Selected row |
-| `border` | #E1E1DE | #333332 | Card edges and dividers (decoration, so no minimum contrast) |
-| `border-input` | #7C7C7A | #7C7C7A | Edges of fields and secondary buttons. On a card 4.18 light and 4.07 dark; on the ground 3.57 and 4.58. The store's #8A8A87 gives only 2.95 on this ground. |
+| `border` | #E1E1DE | #333332 | Dividers, and the edge of floating panels in the dark theme (decoration, so no minimum contrast) |
+| `control` | `bg`; `bg-muted` on a card | same | Fill of fields, secondary buttons and period pills. They have no edge. Whatever has the card colour carries the class `on-card`, which switches the fill (and `control-hover`). |
+| `border-input` | #7C7C7A | #7C7C7A | Edges of checkboxes. On a card 4.18 light and 4.07 dark; on the ground 3.57 and 4.58. The store's #8A8A87 gives only 2.95 on this ground. |
 
 ### 3.2 Text
 
@@ -176,7 +177,7 @@ block-beta
 | Cards | 16 px |
 | Dialogs, drawers (inner corners; the phone menu is square) | 20 px |
 
-- Cards have a 1 px `border` and no shadow. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
+- Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
 - A card inside a card is never white on white: use `bg-muted`, or just a divider.
 - Layer order: page 0, phone top bar and save bar 10, drawer and dialog shade 40, dialog and menu 50, toast 60.
 
@@ -191,8 +192,8 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 | Kind | Look | Used for |
 |---|---|---|
 | Main (`crm-action`) | Charcoal pill | The one main action |
-| Secondary | White pill, `border-input` edge | Other actions |
-| Ghost | No edge until hover | Actions inside a card or row |
+| Secondary | White pill on the ground, `bg-muted` on a card, no edge | Other actions |
+| Ghost | No fill until hover | Actions inside a card or row |
 | Danger | Red pill | Inside a confirmation dialog only |
 | Icon | 44 px circle, white on the ground, transparent on a card; always has an `aria-label` and a tooltip | Search, bell, close, more |
 
@@ -205,7 +206,7 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 ### 7.2 Fields
 
 - 44 px high, 16 px text, label above, hint under the label, error under the field with an icon.
-- **Focus:** the ring. **Error:** red edge plus the sentence. **Disabled:** `bg-muted`. **Read-only:** plain text without a box.
+- **Focus:** the ring. **Error:** red edge plus the sentence; otherwise a field has no edge. **Disabled:** 60% opacity. **Read-only:** plain text without a box.
 - **Quantity stepper** (Kokonut *cart-button*): minus, number, plus. The number can also be typed. Used on purchase lines and the reorder list; the store uses it in the cart later.
 - **Amount pad** (Kokonut *amount-pad*): big number with a keypad, for **Record payment received** on phones. Indian digit grouping, paise allowed, and a "Full amount ₹12,480.00" shortcut. A keyboard works as well.
 
@@ -234,7 +235,7 @@ Icon tile and label on top, the number, then the lamp line. The whole card is on
 
 - Lives in a card. Header row `bg-muted`, 12 px label style. Rows 56 px high with a hairline between them. Hover `bg-subtle`, selected `bg-selected`.
 - The first column is the link (order number, SKU, name). A click anywhere on the row opens it too.
-- Text aligns left, numbers right. Money shows 2 decimals.
+- Text aligns left, numbers right, status pills centred under their heading. Money shows 2 decimals.
 - A sorted column shows an arrow and announces it. At most one action button per row; more go into a "⋯" menu.
 - **On phones each row becomes a card:** code and status on the first line, name and amount on the second, date on the third.
 - **Loading:** grey bars in rows of the real height.

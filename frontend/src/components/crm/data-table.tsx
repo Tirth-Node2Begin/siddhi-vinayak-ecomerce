@@ -49,7 +49,7 @@ type Props<T> = {
   footer?: ReactNode;
 };
 
-const BOX = "max-md:rounded-card max-md:border max-md:border-border max-md:bg-bg";
+const BOX = "max-md:on-card max-md:rounded-card max-md:bg-bg";
 const CELL = "px-3 whitespace-nowrap first:pl-5 last:pr-5 max-md:p-0 max-md:first:pl-0 max-md:last:pr-0";
 
 function openRow(event: ReactMouseEvent<HTMLElement>) {
@@ -86,10 +86,7 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
     );
 
   return (
-    <div
-      aria-busy={!error && (!rows || refetching)}
-      className="md:overflow-hidden md:rounded-card md:border md:border-border md:bg-bg"
-    >
+    <div aria-busy={!error && (!rows || refetching)} className="md:on-card md:overflow-hidden md:rounded-card md:bg-bg">
       {heading && <div className="flex items-center justify-between gap-3 pb-3 md:px-5 md:py-4">{heading}</div>}
       {error ? (
         <div className={BOX}>

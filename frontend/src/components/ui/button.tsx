@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 const VARIANTS = {
   action: "bg-action text-bg hover:bg-action-hover active:bg-action-pressed", // store main button
   "crm-action": "bg-crm-action text-bg hover:bg-crm-action-hover active:brightness-90", // CRM main button
-  secondary: "border border-border-input bg-bg text-text hover:bg-bg-muted active:brightness-90",
+  secondary: "bg-control text-text hover:bg-control-hover active:brightness-90",
   ghost: "text-text hover:bg-bg-muted active:brightness-90",
   danger: "bg-danger text-bg hover:bg-danger-hover active:brightness-90", // CRM only, always followed by a confirmation
 };
@@ -16,7 +16,7 @@ const SIZES = {
   // for table rows and card headers; as tall as the others when a finger is used
   sm: { button: "min-h-9 gap-1.5 px-4 pointer-coarse:min-h-11", busy: "px-1.5", spinner: "size-3.5" },
   // secondary on the grey ground, ghost on a card
-  icon: { button: "size-11 border-transparent px-0", busy: "", spinner: "size-4" },
+  icon: { button: "size-11 px-0", busy: "", spinner: "size-4" },
 };
 
 type Look = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };

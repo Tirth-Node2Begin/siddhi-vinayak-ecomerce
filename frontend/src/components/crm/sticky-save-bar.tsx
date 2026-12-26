@@ -77,7 +77,7 @@ export function StickySaveBar(props: { saveLabel: string; saving: boolean; onDis
     <>
       <div
         data-bottom-bar
-        className="inverse sticky bottom-4 z-10 flex animate-float items-center gap-1 rounded-card border border-border py-3 pr-3 pl-4 shadow-float sm:gap-3 sm:pr-4 sm:pl-5"
+        className="inverse sticky bottom-4 z-10 flex animate-float items-center gap-1 on-card rounded-card py-3 pr-3 pl-4 shadow-float sm:gap-3 sm:pr-4 sm:pl-5"
       >
         <p role="status" className="mr-auto text-sm font-semibold">
           Unsaved changes

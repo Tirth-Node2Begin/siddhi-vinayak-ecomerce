@@ -48,7 +48,7 @@ export function Pagination({ page, pageSize, total, onPage }: Props) {
                 aria-label={`Page ${n}`}
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => onPage(n)}
-                className={cn("tabular-nums max-md:hidden", n === page && "border-border-input bg-bg")}
+                className={cn("tabular-nums max-md:hidden", n === page && "bg-bg")}
               >
                 {n}
               </Button>

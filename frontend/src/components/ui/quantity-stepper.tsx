@@ -62,7 +62,7 @@ export function QuantityStepper({
     <div
       role="group"
       aria-label={label}
-      className="flex h-11 w-fit items-center rounded-control border border-border-input bg-bg has-aria-invalid:border-danger has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus"
+      className="flex h-11 w-fit items-center rounded-control border border-transparent bg-control has-aria-invalid:border-danger has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus"
     >
       <button
         type="button"

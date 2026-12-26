@@ -24,6 +24,8 @@
   --color-bg-muted: var(--sv-grey-50);
   --color-bg-selected: var(--sv-grey-100);
   --color-bg-inverse: var(--sv-grey-950);
+  --color-control: var(--color-bg); /* fields and secondary buttons: no edge, so `on-card` gives them a tint */
+  --color-control-hover: var(--color-bg-muted);
   --color-border: var(--sv-grey-200);
   --color-border-input: var(--sv-grey-400);
   --color-text: var(--sv-grey-900);
@@ -74,6 +76,12 @@
 @theme inline {
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace; /* SKUs, order numbers, GSTIN */
+}
+
+/* Goes on whatever has the card colour. A white field in it would be invisible without an edge. */
+@utility on-card {
+  --color-control: var(--color-bg-muted);
+  --color-control-hover: var(--color-bg-selected);
 }
 
 @layer base {

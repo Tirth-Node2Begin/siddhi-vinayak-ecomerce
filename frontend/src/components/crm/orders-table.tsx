@@ -47,10 +47,16 @@ const COLUMNS: Column<OrderListItem>[] = [
     key: "paymentStatus",
     head: "Payment",
     card: "3 right",
-    className: "md:max-lg:hidden",
+    className: "md:text-center md:max-lg:hidden",
     cell: (order) => <StatusBadge status={order.paymentStatus} />,
   },
-  { key: "status", head: "Status", card: "1 right", cell: (order) => <StatusBadge status={order.status} /> },
+  {
+    key: "status",
+    head: "Status",
+    card: "1 right",
+    className: "md:text-center",
+    cell: (order) => <StatusBadge status={order.status} />,
+  },
   {
     key: "totalPaise",
     head: "Total",

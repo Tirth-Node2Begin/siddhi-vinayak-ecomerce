@@ -11,7 +11,7 @@ function show(message: string, error?: { reference?: string }) {
   const id = sonner.custom(
     (id) => (
       // a dialog turns off the pointer for the rest of the page, but not for a toast
-      <div className="inverse pointer-events-auto flex min-h-14 items-center gap-3 rounded-field border border-border bg-bg px-4 py-1.5 text-sm text-text shadow-float">
+      <div className="inverse pointer-events-auto flex min-h-14 items-center gap-3 rounded-field bg-bg px-4 py-1.5 text-sm text-text shadow-float">
         {error ? (
           <CircleAlert aria-hidden className="size-5 shrink-0 text-danger" />
         ) : (
