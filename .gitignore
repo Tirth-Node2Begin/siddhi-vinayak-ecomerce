@@ -29,5 +29,8 @@ coverage/
 # this PC's Apache, database and tools for development (start.bat makes it)
 /.local/
 
+# daily report, only on this PC
+/workreport.txt
+
 .DS_Store
 *.log
