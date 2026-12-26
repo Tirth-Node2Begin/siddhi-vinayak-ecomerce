@@ -20,7 +20,7 @@ If the phone can't open it: it must be on the same Wi-Fi, and Windows must treat
 
 | Address | |
 |---|---|
-| `http://localhost:3030/` | Website and CRM, in development |
+| `http://localhost:3030/` | Website and CRM, in development. The store shows sample products here; the finished build doesn't have them yet ([frontend.md §3.2](docs/frontend.md)). |
 | `http://localhost:8080/phpmyadmin/` | Sign in with the local database account described below. |
 | `http://localhost:8081/` | The finished build, laid out as on the server |
 

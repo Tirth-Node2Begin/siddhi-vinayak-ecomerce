@@ -18,3 +18,6 @@ for (const folder of readdirSync(out, { recursive: true, withFileTypes: true }))
   rmSync(path, { recursive: true });
 }
 if (moved > 0) console.log(`Prefetch files put in their place: ${moved}`);
+
+// The sample photos are only for the store pages of `next dev` (docs/frontend.md §3)
+rmSync(join(out, "images/sample"), { recursive: true, force: true });

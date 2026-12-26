@@ -56,7 +56,9 @@ frontend/src/
   app/
     (store)/                      # public website — has Lenis, store header/footer
       layout.tsx                  # root layout of the store: its own <html>
-      page.tsx                    # home
+      page.build.tsx              # home of the build: "being built", until the PHP store API exists
+      (shop)/                     # the store pages on sample data: page.dev.tsx, in `next dev` only (section 3.2)
+                                  # home, products/, category/[slug]/, brand/[slug]/, product/[slug]/, not-found
       products/page.tsx           # all products + filters
       category/page.tsx           # shell for /category/<slug>/
       brand/page.tsx              # shell for /brand/<slug>/
@@ -100,7 +102,7 @@ frontend/src/
                  # (the full list: section 8.4)
     store/       # Header, SearchBox, CategoryMenu, ProductCard, ProductRow, PriceBlock,
                  # VariantPicker, SpecTable, FilterRail, CartDrawer, QuantityStepper,
-                 # OrderTimeline, AddressForm, WhatsAppButton…
+                 # OrderTimeline, AddressForm… and ui/: the store's own Button, Sheet, QuantityStepper
     crm/         # Shell, Sidebar, TopBar, PageHeader, FilterBar, DataTable, Pagination, StatusBadge,
                  # KeyValueList, DocumentViewer, StickySaveBar, StatTile, OrderTimeline, CommandSearch…
     charts/      # ChartCard, BarChart, LineChart, RingChart
@@ -110,13 +112,16 @@ frontend/src/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
     crm-api.ts         # the CRM's API calls and their types; sample data until the endpoints exist
     query-keys.ts      # every TanStack Query key in one place
-    format.ts          # money (₹, en-IN), dates (IST), phone, units
+    format.ts          # the CRM: money (₹, en-IN), dates (IST), phone, units
+    store-format.ts    # the store: money without ".00" on whole rupees, percent off, phone
     cn.ts
   shared/              # used by the store and the CRM; PHP keeps its own copy of these rules
     schemas/           # Zod schemas for forms
     permissions.ts     # permission keys (copy of the list in PHP)
     constants.ts       # Indian states + GST codes, order statuses, units…
-  styles/              # color-theme.css (scales), globals.css (Tailwind + @theme tokens), crm-theme.css
+  server/              # temporary: the sample catalogue and prices for the shop pages (section 3.2)
+  styles/              # color-theme.css (scales), globals.css (Tailwind + @theme tokens) and crm-theme.css for the
+                       # CRM and the 404 page, store.css (the store's own Tailwind + tokens)
 ```
 
 The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
@@ -137,9 +142,25 @@ Rules:
 | `http://localhost:8080` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
 | `http://localhost:8081` | The built site, put together as on the server: `npm run build`, then `node scripts/local.mjs site` |
 
-In development only, `next.config.ts` forwards `/api` and `/media` to Apache and shows the one built page for `/product/…`, `/category/…` and `/brand/…`, so everything still looks like one site. It also sets `skipTrailingSlashRedirect`; without it every API call is answered with a redirect first. The production build sets `output: "export"` and has no forwarding.
+In development only, `next.config.ts` forwards `/api` and `/media` to Apache, so everything still looks like one site. It also sets `skipTrailingSlashRedirect`; without it every API call is answered with a redirect first. The production build sets `output: "export"` and has no forwarding.
 
-After each build, `npm run build` also runs `postbuild.mjs`. On Windows, Next.js 16.5.3 writes the prefetch files of the pages into folders, and the browser then gets a 404 for each of them. The script gives them the names the browser asks for. Delete it when Next.js does this right.
+After each build, `npm run build` also runs `postbuild.mjs`. On Windows, Next.js 16.5.3 writes the prefetch files of the pages into folders, and the browser then gets a 404 for each of them. The script gives them the names the browser asks for. Delete that part when Next.js does this right. The script also takes the store's sample photos out of the build.
+
+### 3.2 The store pages on sample data
+
+The store's home, listing and product pages and the cart drawer are designed and work at `http://localhost:3030`. They run on made-up products and prices, and they use a Node server, which Bluehost doesn't have. So they exist in `next dev` only, and the built site shows one "being built" page.
+
+| Part | Now | When the PHP store API exists |
+|---|---|---|
+| Pages in `app/(store)/(shop)/` | `page.dev.tsx`, server components | `page.tsx`, page shells that load their data in the browser (section 4); `page.build.tsx` goes |
+| `/product/<slug>`, `/category/<slug>`, `/brand/<slug>` | One `[slug]` folder each | One shell each, and `next.config.ts` shows it for every slug in development |
+| `src/server/` | Sample catalogue, prices, filters | Deleted; PHP does this |
+| `app/api/v1/store/cart/preview/route.dev.ts` | Prices the guest cart | Deleted; `POST /store/cart/preview` in PHP |
+| Photos in `public/images/sample/` | Free Unsplash photos | Deleted; the client's photos from `/media/` |
+
+- `*.dev.tsx` and `*.dev.ts` files exist only in development, `page.build.tsx` only in the build.
+- The store and the CRM have separate Tailwind files, because their sizes, breakpoints and fonts differ. Change `store.css` for the store and `globals.css` for the CRM.
+- **Made-to-order items** (panels) show "Price on request", their types and the lead time, and have no cart button (info.md Q3). The database has no columns for this yet; add them with the store catalogue.
 
 ---
 
@@ -230,8 +251,10 @@ The permission keys are defined in the PHP API and listed in [backend.md §6](ba
 
 ## 6. Store screens
 
+> **Decided 26 Dec 2026: no WhatsApp and no call buttons on the store**, and no `tel:` links. The phone number appears as plain text in the top strip and the footer.
+
 ### 6.1 Header (all store pages)
-- **Top strip** (thin, charcoal grey 950): "24/7 Industrial Power Solutions", phone `+91 99983 20254`, a WhatsApp link, and for visitors only: *"Shop owner or contractor? Get trade prices →"*, linking to `/signup/retailer`. Text is grey 300; any red text here uses red 400.
+- **Top strip** (thin, charcoal grey 950): "24/7 Industrial Power Solutions", phone `+91 99983 20254` as text, and for visitors only: *"Shop owner or contractor? Get trade prices →"*, linking to `/signup/retailer`. Text is grey 300; any red text here uses red 400.
 - **Under the header:** a 3 px red 600 line, the brand identity line.
 - **Main bar:** logo, search box (takes the full middle on desktop, opens a full-screen sheet on mobile), Account and Cart (with item count).
 - **Category bar:** top-level categories. Hovering (desktop) or tapping (mobile) shows the second level as a plain list with no images.
@@ -257,14 +280,14 @@ The permission keys are defined in the PHP API and listed in [backend.md §6](ba
   - stock line;
   - **Add to cart**, or **Choose option** when the product has several variants.
 - **While loading:** skeleton cards or rows the same size as real ones.
-- **Empty result:** "No products match these filters", with a **Clear filters** button and the WhatsApp link.
+- **Empty result:** "No products match these filters", with **Clear filters** and **Browse all products**.
 
 ### 6.3 Product page
 
 ```mermaid
 flowchart TB
   gallery["Gallery<br/>Thumbnails and main image"]
-  details["Brand and model number<br/>Product name (H1)<br/>PriceBlock (full)<br/>VariantPicker<br/>Stock line<br/>Quantity stepper and Add to cart<br/>Ask on WhatsApp and Call"]
+  details["Brand and model number<br/>Product name (H1)<br/>PriceBlock (full)<br/>VariantPicker<br/>Stock line<br/>Quantity stepper and Add to cart"]
   gallery ~~~ specs["Specifications table"]
   gallery ~~~ description["Description"]
   details ~~~ description
@@ -279,8 +302,7 @@ flowchart TB
 - **VariantPicker:** buttons for up to 6 options per dimension (e.g. "450 mm / 600 mm / 750 mm"), a select for more. Unavailable options look crossed out but can still be chosen, so the buyer can see "Out of stock".
 - **Changing the variant** updates the URL (`?v=SKU`, using `replace`), the price, the stock and the gallery (if that variant has its own photos), without reloading the page.
 - **Spec table:** two columns (name, value) with numbers in tabular figures. Long tables show 8 rows and a **Show all specifications** button.
-- **Out of stock:** the price still shows. The button is disabled with the label "Out of stock", and **Ask on WhatsApp** becomes the main action.
-- **WhatsApp link:** `https://wa.me/919998320254?text=` with a prefilled message ("Hi, I want to ask about <product> (<SKU>)"). The number comes from public settings, not from code.
+- **Out of stock:** the price still shows. The button is disabled with the label "Out of stock".
 
 ### 6.4 PriceBlock
 
@@ -453,14 +475,21 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 
 ### 8.3 Tokens
 
-**Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `frontend/src/styles/globals.css`. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
+**Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `globals.css` (CRM) and `store.css` (store) next to it. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
 
-The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §14. `globals.css` declares them in `@theme static`, which gives the classes `bg-action`, `text-text-muted`, `border-border-input`, `bg-bg-muted` and so on. The rest of the store's tokens:
+The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §14. `globals.css` declares them in `@theme static`, which gives the classes `bg-action`, `text-text-muted`, `border-border-input`, `bg-bg-muted` and so on.
+
+**The store** follows the home page design approved on 26 Dec 2026. Its tokens are in `frontend/src/styles/store.css`:
+- **Font:** Plus Jakarta Sans, 400 to 800, for headings and text; IBM Plex Mono for SKUs.
+- **Corners:** 6 px chips, 10 px buttons and fields, 16 px cards, 20 px large bands and sheets.
+- **Breakpoints:** 560, 960, 1180 and 1320 px.
+
+**The base tokens**, which the CRM and the 404 page use:
 
 ```css
 /* frontend/src/styles/globals.css */
 @theme static {
-  /* Shape — small, industrial. The CRM is rounder: crm-style.md §6 */
+  /* Shape. The CRM is rounder: crm-style.md §6 */
   --radius-control: 6px;  /* buttons */
   --radius-field: 4px;
   --radius-badge: 4px;
@@ -473,31 +502,30 @@ The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §
 }
 
 @theme inline {
-  /* Type. The store adds --font-display, "Barlow Condensed", for its headings */
+  /* Type */
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;  /* SKUs, order numbers, GSTIN */
 }
 ```
 
-**Typography scale** (rem; body 16 px):
+**Typography scale of the store** (px, phone / desktop; body 16 px, line height 1.55):
 
 | Use | Font | Size / line-height | Weight |
 |---|---|---|---|
-| Store page title (H1) | Barlow Condensed | 2.5 / 1.05 (mobile 2.0) | 700 |
-| Store section title | Barlow Condensed | 1.75 / 1.1 | 600 |
-| Card / panel title | IBM Plex Sans | 1.125 / 1.35 | 600 |
-| Body | IBM Plex Sans | 1.0 / 1.55 | 400 |
-| Small / helper | IBM Plex Sans | 0.875 / 1.45 | 400 |
-| Section label | IBM Plex Sans | 0.75 / 1.3, uppercase, 0.06em tracking | 600 |
-| Price (product page) | IBM Plex Sans, `tabular-nums` | 2.0 / 1.1 | 600 |
+| Listing title (H1) | Plus Jakarta Sans | 32 / 44 | 800 |
+| Product title (H1) | Plus Jakarta Sans | 28 / 36 | 800 |
+| Section title on the home page | Plus Jakarta Sans | 28 / up to 40 | 800 |
+| Section label ("eyebrow") | Plus Jakarta Sans | 13, uppercase, 0.14em tracking | 700 |
+| Body | Plus Jakarta Sans | 16 | 400 |
+| SKU | IBM Plex Mono | | 400 |
 
 - Fonts are loaded with `next/font/google` (self-hosted, `display: swap`), with Latin subsets only in v1.
 - Gujarati/Hindi (info.md Q9) would add Noto Sans Gujarati / Noto Sans Devanagari later.
-- The CRM doesn't use Barlow Condensed at all; it stays calm with Plex Sans only. Its sizes are in [crm-style.md §4](crm-style.md).
+- The CRM uses IBM Plex Sans. Its sizes are in [crm-style.md §4](crm-style.md).
 
 **Spacing:** 4 px base (Tailwind default). Sections on store pages use 64–96 px vertical space on desktop and 40–56 px on mobile. The gap between form fields is 20 px.
 
-**Layout:** store max width 1280 px with 24 px gutters (16 px on mobile); 12-column grid on desktop, 4 on mobile. The CRM content area is fluid with forms capped at 720 px wide.
+**Layout:** store max width 1320 px with 32 px gutters (20 px under 960 px); 12-column grid on desktop, 4 on mobile. The CRM content area is fluid with forms capped at 720 px wide.
 
 **Elevation:** no shadows on cards. Shadows only on things that float above the page (menus, popovers, dialogs, sheets): `0 8px 24px rgb(22 22 22 / 0.12)` (grey 950 at 12%).
 
@@ -511,7 +539,7 @@ The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §
 ### 8.4 Component inventory (build these first, in `components/ui`)
 
 - **Ready:** Button (action, crm-action, secondary, ghost, danger; sizes md, sm and icon; loading state) · SuccessButton · Field (label + hint + error) with Input · Select · Checkbox · Segmented (period pills) · QuantityStepper · AmountPad · Badge · Lamp · Card · Dialog, ConfirmDialog · Sheet (side + bottom) · Popover · Menu · Tooltip · Skeleton · Loader · EmptyState, StackedEmptyState, LoadError · Toaster (Sonner).
-- **Made with the first screen that needs it:** Button `whatsapp` · Textarea · Combobox (searchable) · Radio cards · Switch · MoneyInput · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · FileDrop · Tabs · Breadcrumbs.
+- **Made with the first screen that needs it:** Textarea · Combobox (searchable) · Radio cards · Switch · MoneyInput · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · FileDrop · Tabs · Breadcrumbs.
 
 `npm run dev` shows every finished one in all its states on `/crm/gallery/`. That page is not part of the build. Which ones started as open-source parts: `frontend/THIRD-PARTY.md`.
 
@@ -521,7 +549,8 @@ Button variants follow the colour rules:
 - **`secondary`**: white with a grey 400 border.
 - **`ghost`**.
 - **`danger`** (CRM only): red 700, always followed by a confirmation step.
-- **`whatsapp`**: #0E7A3E.
+
+The store has its own Button, Sheet and QuantityStepper in `components/store/ui/`, with larger sizes and more variants (dark, outline, white…).
 
 `StatusBadge` takes its colours from the status mapping in [color-theme.md §4](color-theme.md) (text on tint, label always shown):
 
@@ -779,7 +808,7 @@ Each step follows the team loop: build → lint/type-check → check in the brow
 
 0. **Proof:** one dummy product page on Bluehost, through `.htaccess`, PHP and the built page, with the right title, a real 404 and a 308.
 1. **Foundation:** tokens, fonts, `components/ui` primitives, `MotionProvider`, Lenis wrapper, `api-client`, formatters, Zod schemas and the shared examples.
-2. **Store browsing:** header, home, listing (filters, grid/list), product page, `PriceBlock`, search.
+2. **Store browsing:** header, home, listing (filters, grid/list), product page, `PriceBlock`, search. Designed on sample data, except search; still to be connected to PHP (section 3.2).
 3. **Accounts:** sign-up (customer, retailer with uploads), OTP, login, forgot password, retailer application page.
 4. **Cart and checkout:** guest cart, merge, cart drawer and page, checkout, Razorpay, success page.
 5. **My account:** orders, order tracking timeline, addresses, profile, business.

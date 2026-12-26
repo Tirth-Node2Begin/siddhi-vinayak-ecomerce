@@ -70,7 +70,7 @@ Each step keeps the logo's hue (OKLCH h ≈ 25.5) and changes only lightness and
 | Grey: closed, nothing to do | #434342 | #EDEDEB | 8.45 |
 | Red: a problem to fix | #A0171E | #FFF2F1 | 7.29 |
 
-WhatsApp button: #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails with white text (1.98:1).
+WhatsApp button (not used: the store has none, frontend.md §6): #0E7A3E with white text (5.42:1). WhatsApp's own #25D366 fails with white text (1.98:1).
 
 ---
 
@@ -143,7 +143,7 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 
 In the frontend this block is split in two, because Tailwind v4 only makes classes such as `bg-action` from names declared in `@theme`:
 - the `--sv-*` scales go in `:root` in `frontend/src/styles/color-theme.css`;
-- the `--color-*` names go in `@theme static` in `frontend/src/styles/globals.css`. `static` keeps each name as a real CSS variable, so the CRM can change its value in `frontend/src/styles/crm-theme.css` ([crm-style.md §14](crm-style.md)). With `inline` the dark theme would have no effect.
+- the `--color-*` names go in `@theme static` in `frontend/src/styles/globals.css` (the store has its own `store.css`). `static` keeps each name as a real CSS variable, so the CRM can change its value in `frontend/src/styles/crm-theme.css` ([crm-style.md §14](crm-style.md)). With `inline` the dark theme would have no effect.
 
 `next build` turns all of it into plain CSS files for the static site.
 

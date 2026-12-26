@@ -149,7 +149,7 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 
 | Page | What it does |
 |---|---|
-| Home | Short introduction, main categories, featured products, brands, and the call and WhatsApp buttons |
+| Home | Short introduction, main categories, featured products, brands and services |
 | Category listing | Products in a category. Filters: brand, price, key specs (wattage, sweep size, cable size). Sorting. |
 | Search | By product name, brand, model number or SKU |
 | Product page | Photos, brand, model, variant picker, the right price for this user, stock status ("In stock" / "Only 3 left" / "Out of stock"), spec table, datasheet download (optional), quantity, **Add to cart** |
@@ -160,7 +160,7 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 | Order detail / tracking | Status timeline, delivery details entered by staff, GST invoice download |
 | Log in / Sign up / Forgot password | As described in section 3 |
 | Retailer application status | For pending or rejected retailers |
-| About, Contact | Company details, map, phone, WhatsApp |
+| About, Contact | Company details, map, phone number and email, shown as text |
 | Policies | Terms, Privacy, Shipping, Returns & Refunds, Cancellation. Indian payment gateways require these pages before they activate an account. |
 
 Other rules:
@@ -348,7 +348,7 @@ Rules:
 - **CRM screens:** a list that opens a detail page, one main action per screen, confirmation before anything is deleted or cancelled.
 - **Store, mobile first:** most buyers will arrive from Instagram or WhatsApp on a phone.
   - Price and stock are visible without scrolling on the product page.
-  - The call and WhatsApp buttons are always within reach.
+  - The phone number is plain text in the top strip and the footer. There are no WhatsApp or call buttons (decided 26 Dec 2026).
 - **Look:** industrial and dependable, using the brand's red, charcoal and white with real product photos on a light background and clear spec tables. No gimmicky effects.
 - **Research before building:** study Indian B2B electrical stores and industrial supply sites before designing any screen.
 

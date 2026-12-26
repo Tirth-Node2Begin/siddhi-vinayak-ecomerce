@@ -1,5 +1,11 @@
-/* The two colour scales from docs/color-theme.md §5. Change that document first, then this file. */
+/*
+ * Brand colour scales — copied unchanged from docs/color-theme.md §5.
+ * Do not invent colours in components; map new needs to these steps.
+ * If the client's original logo file changes the red (info.md Q11),
+ * update docs/color-theme.md first, then this file.
+ */
 :root {
+  /* Red: logo red is 600 */
   --sv-red-50: #fff2f1;
   --sv-red-100: #ffe2df;
   --sv-red-200: #ffcbc5;
@@ -11,6 +17,8 @@
   --sv-red-800: #7e1417;
   --sv-red-900: #5d1112;
   --sv-red-950: #3b0909;
+
+  /* Grey: emblem grey is 500, dark logo tile is 950 */
   --sv-grey-0: #ffffff;
   --sv-grey-25: #fafaf9;
   --sv-grey-50: #f5f5f4;
@@ -24,4 +32,13 @@
   --sv-grey-800: #2d2d2c;
   --sv-grey-900: #1c1c1c;
   --sv-grey-950: #161616;
+
+  /* Status: text on tint */
+  --sv-green-700: #17683a;
+  --sv-green-50: #eaf5ee;
+  --sv-amber-700: #8a4b00;
+  --sv-amber-50: #fff3dc;
+  --sv-blue-700: #1d4f91;
+  --sv-blue-50: #eaf1fa;
+  --sv-whatsapp: #0e7a3e;
 }

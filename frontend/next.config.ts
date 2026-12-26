@@ -22,18 +22,18 @@ const development: NextConfig = {
   allowedDevOrigins: lanAddresses,
   // its badge would cover "Log out"; errors are still shown
   devIndicators: false,
-  // page.dev.tsx is a page here and doesn't exist in the build
-  pageExtensions: ["dev.tsx", "tsx", "ts"],
+  // page.dev.tsx and route.dev.ts exist here and not in the build; page.build.tsx is the other way round
+  pageExtensions: ["dev.tsx", "dev.ts", "tsx", "ts"],
   // without this, trailingSlash answers every /api call with a redirect first
   skipTrailingSlashRedirect: true,
   rewrites: async () => [
     { source: "/api/:path*", destination: `${api}/api/:path*` },
     { source: "/media/:path*", destination: `${api}/media/:path*` },
-    // one built page shows every product; on the server page.php fills it in
-    { source: "/:kind(product|category|brand)/:slug", destination: "/:kind" },
   ],
 };
 
 export default function config(phase: string): NextConfig {
-  return phase === PHASE_DEVELOPMENT_SERVER ? { ...shared, ...development } : { ...shared, output: "export" };
+  return phase === PHASE_DEVELOPMENT_SERVER
+    ? { ...shared, ...development }
+    : { ...shared, output: "export", pageExtensions: ["build.tsx", "tsx", "ts"] };
 }
