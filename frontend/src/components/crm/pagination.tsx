@@ -18,8 +18,9 @@ export function pageNumbers(page: number, last: number) {
 /** "1–25 of 90" with the pages. One page needs no buttons. */
 export function Pagination({ page, pageSize, total, onPage }: Props) {
   const last = Math.ceil(total / pageSize);
-  if (total === 0) return null;
   const first = (page - 1) * pageSize + 1;
+  // nothing there, or an old address with a page that is gone: the list says so
+  if (first > total) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <p className="text-sm text-text-secondary tabular-nums">

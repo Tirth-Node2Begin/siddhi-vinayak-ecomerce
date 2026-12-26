@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { SuccessButton } from "@/components/ui/success-button";
 import { toast } from "@/components/ui/toaster";
 import { moveOrder, type OrderDetail } from "@/lib/crm-api";
+import { dateHint } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { DELIVERY_METHODS, type DeliveryMethod, type OrderStatus } from "@/shared/constants";
 import {
@@ -92,6 +93,7 @@ export function StepDialog({ order, from, to, open, onClose }: Props) {
     },
   });
   const method = useWatch({ control, name: "delivery.method" });
+  const expected = useWatch({ control, name: "delivery.expectedDeliveryDate" });
 
   const move = useMutation({
     mutationFn: (form: OrderStep) => moveOrder(order.id, { from, to, ...form }),
@@ -202,7 +204,11 @@ export function StepDialog({ order, from, to, open, onClose }: Props) {
                 )}
               </Field>
             )}
-            <Field label="Expected delivery date" error={errors.delivery?.expectedDeliveryDate?.message}>
+            <Field
+              label="Expected delivery date"
+              hint={dateHint(expected)}
+              error={errors.delivery?.expectedDeliveryDate?.message}
+            >
               {(attributes) => (
                 // without max the year takes six digits
                 <Input {...attributes} {...register("delivery.expectedDeliveryDate")} type="date" max="9999-12-31" />

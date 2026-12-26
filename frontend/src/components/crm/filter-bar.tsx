@@ -9,6 +9,7 @@ import { Popover } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { dateHint } from "@/lib/format";
 
 type Option = { value: string; label: string };
 
@@ -79,7 +80,10 @@ function LabelledFilter({ filter, values, onChange }: FieldProps) {
     );
   }
   return (
-    <Field label={filter.label}>
+    <Field
+      label={filter.label}
+      hint={filter.kind === "date" ? dateHint(values[filter.key] as string | null) : undefined}
+    >
       {(control) =>
         filter.kind === "one" ? (
           <OneOf {...control} filter={filter} values={values} onChange={onChange} />

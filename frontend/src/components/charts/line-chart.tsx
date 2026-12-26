@@ -113,7 +113,8 @@ export function LineChart({ names, step, data }: Props) {
           <Area
             key={name}
             name={name}
-            type="monotone"
+            // straight: a curve through 0, 1 and 2 shows half orders
+            type="linear"
             dataKey={(row: Row) => row.values[index]}
             stroke={COLORS[index]}
             strokeWidth={2}

@@ -67,6 +67,7 @@ export function RingChart({ name, step, data }: Props) {
             <Pie
               data={data.map((row, index) => ({ ...row, fill: COLORS[index] }))}
               dataKey="value"
+              rootTabIndex={-1}
               nameKey="label"
               // 22 px of colour between two edges of 1 px; the edges are also the 2 px gaps
               innerRadius={56}

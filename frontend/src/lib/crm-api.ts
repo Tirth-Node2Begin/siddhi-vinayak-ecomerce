@@ -37,7 +37,9 @@ export type Dashboard = {
   retailersWaiting?: { count: number; oldestSubmittedAt: string | null };
   lowStock?: { low: number; out: number };
   openOrders?: { toConfirm: number; toPack: number; toDispatch: number; onTheWay: number };
+  /** The 5 oldest, and how many there are in all */
   attention: { kind: AttentionKind; id: string; title: string; since: string }[];
+  attentionTotal: number;
   sales?: { from: string; to: string; totalPaise: number; previousTotalPaise: number; points: SalesPoint[] };
   recentOrders?: OrderListItem[];
 };
@@ -174,7 +176,7 @@ let loading: Promise<Sample> | undefined;
 
 /** Moves every date by whole days, so the day of the export is always today. */
 function sample(): Promise<Sample> {
-  return (loading ??= import("./sample-data.json").then(({ default: data }) => {
+  loading ??= import("./sample-data.json").then(({ default: data }) => {
     const { exportedAt } = data;
     const today = Date.parse(istDate.format(new Date()));
     const move = today - Date.parse(istDate.format(new Date(exportedAt)));
@@ -182,7 +184,10 @@ function sample(): Promise<Sample> {
       if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d(T|$)/.test(value)) return value;
       return new Date(Date.parse(value) + move).toISOString().slice(0, value.length);
     });
-  }));
+  });
+  // so that "Try again" does try again
+  loading.catch(() => (loading = undefined));
+  return loading;
 }
 
 export const getMe = async (): Promise<Me> => (await sample()).me;
@@ -239,6 +244,7 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       onTheWay: count("DISPATCHED", "OUT_FOR_DELIVERY"),
     },
     attention: attention.slice(0, 5),
+    attentionTotal: attention.length,
     sales: {
       from: dates[0],
       to: today,

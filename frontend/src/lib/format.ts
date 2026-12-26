@@ -66,6 +66,14 @@ export const formatDateTime = (iso: string) =>
 export const formatDateInSentence = (iso: string) =>
   (iso.length === 10 ? sentenceDate : sentenceDateTime).format(new Date(iso));
 
+const fullDate = new Intl.DateTimeFormat("en-IN", { timeZone: TIME_ZONE, dateStyle: "full" });
+
+/** "Saturday, 26 December 2026" */
+export const formatFullDate = (date: Date) => fullDate.format(date);
+
+/** For a date field, which writes 05/01 or 01/05 as the browser likes. Undefined while it is empty. */
+export const dateHint = (date: string | null) => (date ? formatFullDate(new Date(date)) : undefined);
+
 const ago = new Intl.RelativeTimeFormat("en-IN", { style: "short", numeric: "auto" });
 const MINUTE = 60_000;
 

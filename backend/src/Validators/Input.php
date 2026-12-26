@@ -84,7 +84,13 @@ final class Input
 
     public function pincode(string $key, bool $required = true): ?string
     {
-        return $this->pattern($key, '/^[1-9][0-9]{5}$/D', 'Enter a 6-digit pincode.', $required);
+        $value = $this->string($key, $required);
+        if ($value === null) {
+            return null;
+        }
+        $digits = (string) preg_replace('/\s/', '', $value); // 390 001
+
+        return preg_match('/^[1-9][0-9]{5}$/D', $digits) ? $digits : $this->fail($key, 'Enter a 6-digit pincode.');
     }
 
     public function pan(string $key, bool $required = true): ?string

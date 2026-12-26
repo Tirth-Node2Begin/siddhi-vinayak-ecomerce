@@ -869,6 +869,7 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | `lowStock` | `catalog.view` | `{ low, out }`: active variants at or below their level but not at zero, and those at zero. No variant is in both. |
 | `openOrders` | `orders.view` | Counts for To confirm (`PLACED`), To pack (`CONFIRMED`), To dispatch (`PACKED`), On the way (`DISPATCHED`, `OUT_FOR_DELIVERY`) |
 | `attention` | each row by its own permission | The 5 oldest items to act on: `{ kind, id, title, since }`. Kinds: `CONFIRM_ORDER`, `PACK_ORDER`, `DISPATCH_ORDER`, `REFUND_ORDER` (title = order number) and `REVIEW_RETAILER` (title = business name). `since` = when it reached that step. |
+| `attentionTotal` | like `attention` | How many items there are in all, for "And 7 more." |
 | `sales` | `orders.view` | `{ from, to, totalPaise, previousTotalPaise, points: [{ from, amountPaise, customerOrders, retailerOrders, unfinished }] }`: one point per day for the last 7 (`week`) or 30 days (`month`), or per month for the last 12 (`year`), always up to today, in IST. `previousTotalPaise` is the same length of time just before. Cancelled and unpaid orders don't count. |
 | `recentOrders` | `orders.view` | The 8 latest orders, in the shape of the order list |
 

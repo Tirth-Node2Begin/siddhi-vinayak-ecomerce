@@ -124,7 +124,8 @@ export function Sidebar() {
       >
         <Logo />
       </Link>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.75 py-1">
+      {/* a visible scrollbar takes its room from the icons of the narrow menu */}
+      <div className="min-h-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto px-3.75 py-1">
         <MainMenu narrow={narrow} />
       </div>
       <div className="border-t border-border px-3.75 py-3">

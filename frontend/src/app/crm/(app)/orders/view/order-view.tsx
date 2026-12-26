@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { KeyValueList } from "@/components/crm/key-value-list";
 import { OrderTimeline } from "@/components/crm/order-timeline";
@@ -191,6 +191,12 @@ export function OrderView() {
   });
   const [step, setStep] = useState<{ from: OrderStatus; to: StepTo; open: boolean }>();
   const back = { href: lastList(), label: "Orders" };
+
+  // several orders are often open side by side
+  const number = order?.orderNumber;
+  useEffect(() => {
+    if (number) document.title = `${number} | Siddhi Vinayak CRM`;
+  }, [number]);
 
   if (order === undefined && !isError) return <OrderSkeleton />;
   if (!order) {

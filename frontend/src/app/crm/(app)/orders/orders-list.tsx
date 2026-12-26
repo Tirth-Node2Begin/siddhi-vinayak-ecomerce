@@ -82,7 +82,8 @@ const MORE_FILTERS: Filter[] = [
 
 export function OrdersList() {
   const [address, setAddress] = useQueryStates(ADDRESS);
-  const query = { ...address, q: useDebounce(address.q) };
+  const page = Math.max(1, address.page); // someone may type 0
+  const query = { ...address, page, q: useDebounce(address.q) };
   const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: qk.crm.orders(query),
     queryFn: () => getOrders(query),
@@ -105,7 +106,7 @@ export function OrdersList() {
     <>
       <PageHeader title="Orders" badge={data && <span className="text-2xl text-text-secondary">{total}</span>} />
       <FilterBar
-        search="Order, buyer or phone"
+        search="Order, buyer, phone"
         filters={FILTERS}
         more={MORE_FILTERS}
         value={address}
@@ -141,11 +142,11 @@ export function OrdersList() {
       />
       {data && !isError && (
         <Pagination
-          page={address.page}
+          page={page}
           pageSize={data.pageSize}
           total={total}
-          onPage={(page) => {
-            change({ page });
+          onPage={(next) => {
+            change({ page: next });
             scrollTo({ top: 0 });
           }}
         />

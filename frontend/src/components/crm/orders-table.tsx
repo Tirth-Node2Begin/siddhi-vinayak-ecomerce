@@ -10,13 +10,22 @@ const COLUMNS: Column<OrderListItem>[] = [
     key: "orderNumber",
     head: "Order",
     card: "1 left",
-    cell: (order) => <span className="font-mono">{order.orderNumber}</span>,
+    cell: (order) => (
+      <>
+        <span className="font-mono">{order.orderNumber}</span>
+        {/* on tablets it stands here, so the name of the buyer has room */}
+        <span className="hidden text-xs text-text-secondary tabular-nums md:max-lg:block">
+          {formatDateTime(order.createdAt)}
+        </span>
+      </>
+    ),
   },
   {
     key: "createdAt",
     head: "Date",
     sortable: true,
     card: "3 left",
+    className: "md:max-lg:hidden",
     cell: (order) => <span className="tabular-nums">{formatDateTime(order.createdAt)}</span>,
   },
   {

@@ -246,7 +246,7 @@ Icon tile and label on top, the number, then the lamp line. The whole card is on
 | Filters match nothing | "No orders match these filters." **Clear filters**, inside the table card |
 | Loading a list or card | Skeleton in the final size. Nothing jumps when the data arrives. |
 | Loading a whole page or a file that takes a while | Kokonut *loader*, with words: "Preparing the invoice…" It appears only after 400 ms. |
-| It failed | "Couldn't load the orders." **Try again**, and the reference number in small text. The rest of the page keeps working. |
+| It failed | "Couldn't load the orders." **Try again**, and the reference number in small text. The rest of the page keeps working, also when only the file of a chart doesn't arrive. Without internet a request fails at once instead of waiting. |
 
 ### 7.8 Charts
 
@@ -259,7 +259,7 @@ Built on Recharts, which the Watermelon UI charts use too. Loaded only on the pa
 | Open orders | To confirm, To pack, To dispatch, On the way | Ring, total in the middle |
 
 - **Bars:** at most 24 px wide, 6 px corners on top, square at the bottom. Charcoal. **The day or month that isn't over yet is hatched**, with "Not finished yet" in the legend, so a short last bar isn't read as a bad month.
-- **Lines:** 2 px, no dots except the last point and the one under the pointer (8 px). Names at the line ends as well as in the legend. A light wash under the first line only.
+- **Lines:** 2 px, straight from point to point (a curve through 0, 1 and 2 orders shows half orders), no dots except the last point and the one under the pointer (8 px). Names at the line ends as well as in the legend. A light wash under the first line only.
 - **Ring:** 22 px thick, 2 px gaps, darkest = earliest step. The list beside it has the counts, and each row links to that list of orders.
 - **Axes:** zero-based, 4 or 5 lines, hairline, 12 px `text-secondary`. Money in short form: ₹50K, ₹1.2L, ₹3.5Cr. One axis per chart, never two.
 - **Tooltip:** charcoal, value first in bold, then the name. It follows the pointer and the arrow keys.
@@ -280,7 +280,7 @@ Built on Recharts, which the Watermelon UI charts use too. Loaded only on the pa
 
 - **Dialog:** for a short task or a confirmation. The title is a question or the action ("Cancel this order?"). Buttons at the bottom right: the way back first, then the action. On phones they are full width, action on top.
 - **Drawer:** filters and the menu on phones.
-- **Toast:** bottom right, bottom centre on phones. 5 seconds; errors stay until closed.
+- **Toast:** bottom right, bottom centre on phones. 5 seconds; errors stay until closed. A dialog that opens clears the others, so they don't lie on its buttons.
 
 ---
 
@@ -398,8 +398,8 @@ Design at 390 px, then give it more room.
 |---|---|
 | 0 | One column, drawer menu, tables as cards, main button at the bottom of the screen |
 | 640 px | Dialog buttons side by side |
-| 768 px | Narrow sidebar, real tables, four number cards in a row |
-| 1024 px | Dashboard and detail pages in two columns |
+| 768 px | Narrow sidebar, real tables. In the orders table the date stands under the order number. |
+| 1024 px | Four number cards in a row (2 × 2 below that). Dashboard and detail pages in two columns |
 | 1280 px | Full sidebar |
 
 - Everything that can be tapped is at least 44 × 44 px, with 8 px between neighbours.

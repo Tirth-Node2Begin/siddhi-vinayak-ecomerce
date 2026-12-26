@@ -29,40 +29,47 @@ export function AttentionList({ onChoose }: { onChoose?: () => void }) {
   if (data?.attention.length === 0) {
     return <p className="py-6 text-center text-text-secondary">Nothing is waiting.</p>;
   }
+  const more = data ? data.attentionTotal - data.attention.length : 0;
   return (
-    <ul className="flex flex-1 flex-col divide-y divide-border">
-      {(data?.attention ?? Array.from({ length: 5 }, () => undefined)).map((item, index) => {
-        if (!item) {
+    <>
+      <ul className="flex flex-1 flex-col divide-y divide-border">
+        {(data?.attention ?? Array.from({ length: 5 }, () => undefined)).map((item, index) => {
+          if (!item) {
+            return (
+              <li key={index} className={cn(ROW, "max-h-20 flex-1")}>
+                <Skeleton className="size-9" />
+                <Skeleton className="h-4 w-36" />
+              </li>
+            );
+          }
+          const { verb, icon: Icon } = TASKS[item.kind];
+          const retailer = item.kind === "REVIEW_RETAILER";
           return (
-            <li key={index} className={cn(ROW, "max-h-20 flex-1")}>
-              <Skeleton className="size-9" />
-              <Skeleton className="h-4 w-36" />
+            <li key={item.id} className="flex max-h-20 flex-1">
+              <Link
+                href={retailer ? "/crm/retailers/" : `/crm/orders/view/?id=${item.id}`}
+                onClick={onChoose}
+                className={cn(
+                  ROW,
+                  "-mx-2 min-w-0 flex-1 rounded-field px-2 text-[15px]/5 transition hover:bg-bg-subtle",
+                )}
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-field bg-bg-muted">
+                  <Icon aria-hidden className="size-5" />
+                </span>
+                {/* the time goes under the name when there is no room beside it */}
+                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+                  <span>
+                    {verb} <span className={cn(!retailer && "font-mono text-sm")}>{item.title}</span>
+                  </span>
+                  <span className="text-sm text-text-secondary">{formatAgo(item.since)}</span>
+                </span>
+              </Link>
             </li>
           );
-        }
-        const { verb, icon: Icon } = TASKS[item.kind];
-        const retailer = item.kind === "REVIEW_RETAILER";
-        return (
-          <li key={item.id} className="flex max-h-20 flex-1">
-            <Link
-              href={retailer ? "/crm/retailers/" : `/crm/orders/view/?id=${item.id}`}
-              onClick={onChoose}
-              className={cn(ROW, "-mx-2 min-w-0 flex-1 rounded-field px-2 text-[15px]/5 transition hover:bg-bg-subtle")}
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-field bg-bg-muted">
-                <Icon aria-hidden className="size-5" />
-              </span>
-              {/* the time goes under the name when there is no room beside it */}
-              <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                <span>
-                  {verb} <span className={cn(!retailer && "font-mono text-sm")}>{item.title}</span>
-                </span>
-                <span className="text-sm text-text-secondary">{formatAgo(item.since)}</span>
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+        })}
+      </ul>
+      {more > 0 && <p className="pt-2 text-sm text-text-secondary">And {more} more.</p>}
+    </>
   );
 }

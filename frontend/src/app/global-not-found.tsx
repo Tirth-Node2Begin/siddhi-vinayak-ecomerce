@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { HomeLink } from "@/components/home-link";
 import { fontClasses } from "@/lib/fonts";
 import "@/styles/globals.css";
 
-export const metadata: Metadata = { title: "Page not found | Siddhi Vinayak Power Solutions" };
+export const metadata: Metadata = {
+  title: "Page not found | Siddhi Vinayak Power Solutions",
+  icons: "/crm/icon.svg",
+};
 
 export default function GlobalNotFound() {
   return (
@@ -12,11 +16,7 @@ export default function GlobalNotFound() {
           <h1 className="text-3xl leading-tight font-semibold">This page doesn&apos;t exist</h1>
           <p className="text-text-secondary">The address may be wrong, or the page was removed.</p>
           <p>
-            {/* plain links: the store and the CRM are separate documents */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className="font-semibold underline">
-              Go to the home page
-            </a>
+            <HomeLink />
           </p>
         </main>
       </body>

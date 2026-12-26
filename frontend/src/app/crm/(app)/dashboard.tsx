@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/cn";
+import { formatFullDate } from "@/lib/format";
 import { newOrdersLamp, stockLamp, waitingLamp } from "./lamps";
 import { Sales, SalesCharts } from "./sales";
 
@@ -27,7 +28,6 @@ const RingChart = dynamic(() => import("@/components/charts/ring-chart").then((f
 const TO_CONFIRM = "/crm/orders/?status=PLACED";
 
 const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" });
-const longDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" });
 
 function Greeting() {
   const { data: me } = useMe();
@@ -48,7 +48,7 @@ function Greeting() {
   const now = new Date();
   const time = Number(hour.format(now));
   const greeting = time < 12 ? "Good morning" : time < 17 ? "Good afternoon" : "Good evening";
-  return <PageHeader title={`${greeting}, ${me.name.split(" ")[0]}`} note={longDate.format(now)} />;
+  return <PageHeader title={`${greeting}, ${me.name.split(" ")[0]}`} note={formatFullDate(now)} />;
 }
 
 export function Dashboard() {
@@ -80,7 +80,7 @@ export function Dashboard() {
     <>
       <Greeting />
 
-      <div className="mb-8 grid grid-cols-2 gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
+      <div className="mb-8 grid grid-cols-2 gap-4 max-lg:[&>:last-child:nth-child(odd)]:col-span-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
         {seesOrders && (
           <>
             <StatTile

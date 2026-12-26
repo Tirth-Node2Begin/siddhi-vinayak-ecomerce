@@ -1,5 +1,6 @@
 "use client";
 
+import { catchError } from "next/error";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -7,6 +8,12 @@ import { LoadError } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { TableView } from "./chart-parts";
+
+/** The drawing part of a chart is a file of its own. If it doesn't arrive, only its card says so. */
+const ChartBoundary = catchError(() => (
+  // a file that failed is not asked for again until the page is loaded again
+  <LoadError title="Couldn't load this chart." onRetry={() => location.reload()} />
+));
 
 type Props = {
   title: string;
@@ -68,7 +75,9 @@ export function ChartCard(props: Props) {
           ) : (
             <div className="min-w-0">
               {summary && <p className="sr-only">{summary}</p>}
-              <TableView value={table}>{children}</TableView>
+              <ChartBoundary>
+                <TableView value={table}>{children}</TableView>
+              </ChartBoundary>
             </div>
           )}
         </div>

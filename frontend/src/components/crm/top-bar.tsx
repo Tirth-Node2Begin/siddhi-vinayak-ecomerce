@@ -189,7 +189,11 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-10 flex items-center gap-2 bg-canvas py-2 md:static md:pt-4 md:pb-0 lg:absolute lg:top-0 lg:right-6 lg:w-(--tools) lg:justify-end">
       <MenuDrawer />
-      <Link href="/crm/" aria-label="Dashboard" className="rounded-field max-[23rem]:hidden md:hidden">
+      <Link
+        href="/crm/"
+        aria-label="Dashboard"
+        className="relative rounded-field after:absolute after:-inset-1 max-[23rem]:hidden md:hidden"
+      >
         <LogoTile />
       </Link>
       <SampleTag />

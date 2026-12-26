@@ -5,8 +5,10 @@ import { Toaster as Sonner, toast as sonner } from "sonner";
 import { Button } from "./button";
 import { Tooltip } from "./tooltip";
 
+const shown = new Set<string | number>();
+
 function show(message: string, error?: { reference?: string }) {
-  sonner.custom(
+  const id = sonner.custom(
     (id) => (
       // a dialog turns off the pointer for the rest of the page, but not for a toast
       <div className="inverse pointer-events-auto flex min-h-14 items-center gap-3 rounded-field border border-border bg-bg px-4 py-1.5 text-sm text-text shadow-float">
@@ -40,6 +42,13 @@ function show(message: string, error?: { reference?: string }) {
     ),
     { duration: error ? Infinity : 5000 },
   );
+  if (!error) shown.add(id);
+}
+
+/** When a dialog opens: on phones they would lie on its buttons. Errors stay. */
+export function dismissSuccessToasts() {
+  shown.forEach((id) => sonner.dismiss(id));
+  shown.clear();
 }
 
 /** Says what just happened: `toast.success("Order SV-000318 marked as packed.")` */

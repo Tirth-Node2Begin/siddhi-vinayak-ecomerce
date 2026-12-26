@@ -16,7 +16,10 @@ export const mobile = trimmed
   .pipe(z.string().regex(/^[6-9][0-9]{9}$/, "Enter a 10-digit mobile number."))
   .transform((digits) => `+91${digits}`);
 
-export const pincode = trimmed.regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit pincode.");
+/** Accepts 390 001 too. */
+export const pincode = trimmed
+  .transform((value) => value.replace(/\s/g, ""))
+  .pipe(z.string().regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit pincode."));
 
 export const stateCode = z.custom<StateCode>(
   (value) => typeof value === "string" && Object.hasOwn(STATES, value),

@@ -37,6 +37,14 @@ function delivery(totalPaise: number) {
   return z.discriminatedUnion(
     "method",
     [
+      // nothing chosen yet: always refused, but the other fields are checked in the same go
+      z.object({
+        method: z.literal("" as DeliveryMethod).refine(() => false, "Choose how it is sent."),
+        ...shared,
+        carrierName: z.string().transform(() => null),
+        trackingNumber: z.string().transform(() => null),
+        vehicleNumber: z.string().transform(() => null),
+      }),
       z.object({ method: z.literal("COURIER"), ...byCarrier }),
       z.object({ method: z.literal("TRANSPORT"), ...byCarrier }),
       z.object({

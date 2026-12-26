@@ -2,9 +2,10 @@
 
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./button";
+import { dismissSuccessToasts } from "./toaster";
 import { Tooltip } from "./tooltip";
 
 type DialogProps = {
@@ -46,6 +47,9 @@ export function Modal({
   className,
 }: DialogProps & { className: string }) {
   const returnFocus = useReturnFocus();
+  useEffect(() => {
+    if (open) dismissSuccessToasts();
+  }, [open]);
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>

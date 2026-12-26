@@ -55,7 +55,8 @@ type ChartsProps = {
 export function SalesCharts({ period = "week", onPeriod = () => {}, sales, refetching, error }: ChartsProps) {
   const { step, label, before } = WORDS[sales?.points.length ?? 7]!;
   const state = { loading: !sales && !error, refetching, error };
-  const orders = sales?.points.reduce((sum, point) => sum + point.customerOrders + point.retailerOrders, 0);
+  const customers = sales?.points.reduce((sum, point) => sum + point.customerOrders, 0) ?? 0;
+  const retailers = sales?.points.reduce((sum, point) => sum + point.retailerOrders, 0) ?? 0;
   const title = `Sales were ${formatRupees(sales?.totalPaise ?? 0)}`;
   const note = compare(sales?.totalPaise ?? 0, sales?.previousTotalPaise ?? 0, before);
   return (
@@ -93,8 +94,8 @@ export function SalesCharts({ period = "week", onPeriod = () => {}, sales, refet
         <ChartCard
           {...state}
           title="Orders"
-          summary={`${orders} orders.`}
-          empty={orders === 0 ? "No orders in this period." : undefined}
+          summary={`${customers + retailers} orders: ${customers} from customers and ${retailers} from retailers.`}
+          empty={sales && customers + retailers === 0 ? "No orders in this period." : undefined}
         >
           <LineChart
             names={["Customers", "Retailers"]}

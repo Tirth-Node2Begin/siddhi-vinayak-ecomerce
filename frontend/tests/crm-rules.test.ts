@@ -52,6 +52,12 @@ function wrongFields(delivery: Partial<OrderStepForm["delivery"]>, totalPaise = 
 
 test("dispatch: each method asks for its own fields", () => {
   expect(wrongFields({})).toEqual(["method"]);
+  // everything that is missing is said at once, not in two rounds
+  expect(wrongFields({ expectedDeliveryDate: "" }, 5_000_001)).toEqual([
+    "method",
+    "expectedDeliveryDate",
+    "ewayBillNumber",
+  ]);
   expect(wrongFields({ method: "COURIER" })).toEqual(["carrierName", "trackingNumber"]);
   expect(wrongFields({ method: "TRANSPORT" })).toEqual(["carrierName", "trackingNumber"]);
   expect(wrongFields({ method: "OWN_VEHICLE" })).toEqual(["vehicleNumber"]);
