@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { STATES, type StateCode } from "../constants";
+import { isValidGstin } from "../gst";
+
+// Field rules used by the forms and the API (frontend.md §10).
+const trimmed = z.string("Fill in this field.").trim();
+
+export const requiredText = (max: number) =>
+  trimmed.min(1, "Fill in this field.").max(max, `Use at most ${max} characters.`);
+
+export const email = trimmed.toLowerCase().max(254).pipe(z.email("Enter a valid email address."));
+
+/** Accepts 99983 20254, 099983 20254 or +91 99983 20254. Stored as +919998320254. */
+export const mobile = trimmed
+  .transform((value) => value.replace(/[\s-]/g, "").replace(/^(\+91|0)/, ""))
+  .pipe(z.string().regex(/^[6-9][0-9]{9}$/, "Enter a 10-digit mobile number."))
+  .transform((digits) => `+91${digits}`);
+
+export const pincode = trimmed.regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit pincode.");
+
+export const stateCode = z.custom<StateCode>(
+  (value) => typeof value === "string" && Object.hasOwn(STATES, value),
+  "Choose a state.",
+);
+
+export const gstin = trimmed
+  .toUpperCase()
+  .length(15, "GSTIN must be 15 characters.")
+  .refine(isValidGstin, "This GSTIN is not valid. Check it against the GST certificate.");
+
+export const pan = trimmed.toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "Enter a PAN like ABCDE1234F.");

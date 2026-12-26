@@ -1,0 +1,64 @@
+/* The CRM's look: docs/crm-style.md §14. Change that document first, then this file.
+   The class "crm" is on <html>, so dialogs and menus get these values too. */
+.crm {
+  --color-canvas: var(--sv-grey-100);
+  --color-border-input: #7c7c7a; /* 3:1 on cards and on the canvas, in both themes */
+
+  --radius-control: 999px;
+  --radius-field: 10px;
+  --radius-badge: 999px;
+  --radius-card: 16px;
+  --radius-dialog: 20px;
+}
+
+/* The dark theme, and the one charcoal card of the light theme */
+.crm.dark,
+.crm:not(.dark) .inverse {
+  color-scheme: dark;
+
+  --color-bg: var(--sv-grey-900);
+  --color-bg-subtle: #232322;
+  --color-bg-muted: var(--sv-grey-800);
+  --color-bg-selected: #383837;
+  --color-border: #333332;
+  --color-text: var(--sv-grey-50);
+  --color-text-secondary: var(--sv-grey-300);
+  --color-text-muted: #a3a3a0;
+  --color-brand: var(--sv-red-500);
+  --color-focus: var(--sv-grey-0);
+  --color-crm-action: var(--sv-grey-50);
+  --color-crm-action-hover: var(--sv-grey-200);
+  --color-danger: var(--sv-red-400);
+  --color-danger-hover: var(--sv-red-300);
+  --color-danger-bg: var(--sv-red-950);
+  --color-success: #6fcf97;
+  --color-success-bg: #12301f;
+  --color-warning: #f2b45c;
+  --color-warning-bg: #3a2608;
+  --color-info: #8fbcf5;
+  --color-info-bg: #12263f;
+  --color-neutral: var(--sv-grey-300);
+  --color-neutral-bg: var(--sv-grey-800);
+  --color-chart-1: var(--sv-grey-50);
+  --color-chart-2: var(--sv-grey-300);
+  --color-chart-3: #969693;
+  --color-chart-4: var(--sv-grey-500);
+}
+
+.crm.dark {
+  --color-canvas: #0f0f0f;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+/* In the dark theme that card is lifted instead of charcoal */
+.crm.dark .inverse {
+  --color-bg: var(--sv-grey-800);
+  --color-bg-muted: #383837;
+  --color-border: var(--sv-grey-700);
+  --color-neutral-bg: #383837;
+}
+
+.crm .inverse {
+  background: var(--color-bg);
+  color: var(--color-text);
+}

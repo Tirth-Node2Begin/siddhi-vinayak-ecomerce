@@ -1,0 +1,108 @@
+"use client";
+
+import { use } from "react";
+import { Bar, BarChart as Recharts, CartesianGrid, pattern, Tooltip, XAxis, YAxis } from "recharts";
+import { formatMoney, formatMoneyShort } from "@/lib/format";
+import { AXIS, axisTicks, CHART_STYLE, ChartLegend, ChartTable, ChartTip, TableView, useGrowOnce } from "./chart-parts";
+
+type Row = {
+  /** "26 Dec" */
+  label: string;
+  /** Paise */
+  value: number;
+  /** The day or month that isn't over yet. */
+  unfinished?: boolean;
+};
+
+type Props = {
+  /** What the bars are: "Sales" */
+  name: string;
+  /** What one bar is, as the first column of the table: "Day", "Month" */
+  step: string;
+  data: Row[];
+};
+
+const HATCHED = {
+  stroke: "var(--color-chart-1)",
+  strokeWidth: 1.5,
+  fill: {
+    color: "var(--color-chart-1)",
+    definition: pattern({
+      width: 6,
+      height: 6,
+      rotation: -45,
+      path: "M0 3H6",
+      strokeWidth: 3,
+      color: "var(--color-bg)",
+      opacity: 1,
+    }),
+  },
+};
+
+/** ₹ per day or month. Goes inside a ChartCard. Started from the Watermelon UI charts (MIT, see THIRD-PARTY.md). */
+export function BarChart({ name, step, data }: Props) {
+  const growth = useGrowOnce();
+  const ticks = axisTicks(Math.max(...data.map((row) => row.value)));
+
+  if (use(TableView)) {
+    return (
+      <ChartTable
+        head={[step, name]}
+        rows={data.map((row) => [
+          row.unfinished ? `${row.label} (not finished yet)` : row.label,
+          formatMoney(row.value),
+        ])}
+      />
+    );
+  }
+  return (
+    <>
+      <ChartLegend
+        items={[
+          { name, mark: "size-3 bg-chart-1" },
+          ...(data.some((row) => row.unfinished)
+            ? [
+                {
+                  name: "Not finished yet",
+                  mark: "size-3 border border-chart-1 bg-[repeating-linear-gradient(135deg,var(--color-chart-1)_0_2px,transparent_2px_4px)]",
+                },
+              ]
+            : []),
+        ]}
+      />
+      <Recharts
+        responsive
+        style={CHART_STYLE}
+        margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+        data={data.map((row) => (row.unfinished ? { ...row, ...HATCHED } : row))}
+        barCategoryGap="15%"
+        aria-label={`${name}. The left and right arrow keys read the values.`}
+      >
+        <CartesianGrid vertical={false} stroke="var(--color-border)" />
+        <XAxis dataKey="label" {...AXIS} interval="equidistantPreserveEnd" minTickGap={12} />
+        <YAxis
+          {...AXIS}
+          width="auto"
+          ticks={ticks}
+          domain={[0, ticks[ticks.length - 1]]}
+          tickFormatter={formatMoneyShort}
+        />
+        <Tooltip
+          animationDuration={200}
+          cursor={{ fill: "var(--color-bg-muted)", stroke: "none" }}
+          content={({ active, payload }) => {
+            const row: Row | undefined = payload[0]?.payload;
+            return (
+              <ChartTip
+                active={active && row !== undefined}
+                rows={row ? [{ value: formatMoney(row.value), name }] : []}
+                heading={row && (row.unfinished ? `${row.label}, not finished yet` : row.label)}
+              />
+            );
+          }}
+        />
+        <Bar dataKey="value" fill="var(--color-chart-1)" maxBarSize={24} radius={[6, 6, 0, 0]} {...growth} />
+      </Recharts>
+    </>
+  );
+}

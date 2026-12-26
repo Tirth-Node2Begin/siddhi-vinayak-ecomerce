@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "./color-theme.css";
+@import "./crm-theme.css" layer(base); /* in a layer, so a class such as hover:bg-bg-subtle still wins on a charcoal card */
+
+/* `dark:` follows the CRM's theme switch, not the computer's setting. The store is always light. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* What can't be pressed doesn't react to the pointer. :where() adds no specificity. */
+@custom-variant hover {
+  &:hover:not(:where(:disabled, [aria-disabled="true"])) {
+    @media (hover: hover) {
+      @slot;
+    }
+  }
+}
+@custom-variant active (&:active:not(:where(:disabled, [aria-disabled="true"])));
+
+/* Meaning → colour (docs/color-theme.md §5). Components use these names, never the --sv-* scale.
+   `static` keeps every name as a real CSS variable, so crm-theme.css can change it. */
+@theme static {
+  --color-canvas: var(--sv-grey-0); /* behind the cards; grey in the CRM */
+  --color-bg: var(--sv-grey-0);
+  --color-bg-subtle: var(--sv-grey-25);
+  --color-bg-muted: var(--sv-grey-50);
+  --color-bg-selected: var(--sv-grey-100);
+  --color-bg-inverse: var(--sv-grey-950);
+  --color-border: var(--sv-grey-200);
+  --color-border-input: var(--sv-grey-400);
+  --color-text: var(--sv-grey-900);
+  --color-text-secondary: var(--sv-grey-600);
+  --color-text-muted: var(--sv-grey-500);
+  --color-text-on-inverse: var(--sv-grey-300);
+  --color-brand: var(--sv-red-600);
+  --color-focus: var(--sv-grey-900);
+  --color-focus-inverse: var(--sv-grey-0); /* on charcoal */
+  --color-action: var(--sv-red-600); /* store main button */
+  --color-action-hover: var(--sv-red-700);
+  --color-action-pressed: var(--sv-red-800);
+  --color-crm-action: var(--sv-grey-900); /* CRM main button (charcoal) */
+  --color-crm-action-hover: var(--sv-grey-800);
+  --color-danger: var(--sv-red-700);
+  --color-danger-hover: var(--sv-red-800);
+  --color-danger-bg: var(--sv-red-50);
+  --color-success: #17683a;
+  --color-success-bg: #eaf5ee;
+  --color-warning: #8a4b00;
+  --color-warning-bg: #fff3dc;
+  --color-info: #1d4f91;
+  --color-info-bg: #eaf1fa;
+  --color-neutral: var(--sv-grey-700);
+  --color-neutral-bg: var(--sv-grey-100);
+  --color-whatsapp: #0e7a3e;
+
+  /* charts, darkest first (docs/crm-style.md §7.8) */
+  --color-chart-1: var(--sv-grey-900);
+  --color-chart-2: var(--sv-grey-700);
+  --color-chart-3: var(--sv-grey-500);
+  --color-chart-4: var(--sv-grey-400);
+
+  /* store shapes; the CRM is rounder (crm-theme.css) */
+  --radius-control: 6px; /* buttons */
+  --radius-field: 4px;
+  --radius-badge: 4px;
+  --radius-card: 6px;
+  --radius-dialog: 10px;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: var(--ease-standard);
+
+  --shadow-float: 0 8px 24px rgb(22 22 22 / 0.12); /* only for things that float above the page */
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace; /* SKUs, order numbers, GSTIN */
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* The theme switch draws its own circle, so the browser's crossfade is off */
+  .crm::view-transition-old(root),
+  .crm::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+}
+
+/* Whatever floats above the page fades and travels at most 8 px, away from the button it belongs to.
+   A sheet sets --float-from and --float-time itself. Radix waits for the closing animation. */
+@utility animate-float {
+  animation: float-in var(--float-time, 200ms) var(--ease-standard);
+
+  &[data-state="closed"] {
+    animation: float-out var(--float-time, 200ms) var(--ease-standard) forwards;
+  }
+  &[data-side="bottom"] {
+    --float-from: 0, -8px;
+  }
+  &[data-side="right"] {
+    --float-from: -8px, 0;
+  }
+  &[data-side="left"] {
+    --float-from: 8px, 0;
+  }
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--float-from, 0, 8px));
+  }
+}
+@keyframes float-out {
+  to {
+    opacity: 0;
+    transform: translate(var(--float-from, 0, 8px));
+  }
+}
+
+/* Sonner slides a toast in over its full height in 400 ms */
+[data-sonner-toast] {
+  transition-duration: 200ms !important;
+  transition-timing-function: var(--ease-standard) !important;
+}
+[data-sonner-toast][data-y-position="bottom"][data-mounted="false"],
+[data-sonner-toast][data-y-position="bottom"][data-removed="true"][data-front="true"][data-swipe-out="false"] {
+  --y: translateY(8px);
+}
+
+/* Reduced motion: nothing travels or grows. Fades stay (docs/crm-style.md §9). */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    --float-from: 0, 0 !important;
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+}

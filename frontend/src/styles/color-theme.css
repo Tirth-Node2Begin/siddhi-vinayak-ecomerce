@@ -1,0 +1,27 @@
+/* The two colour scales from docs/color-theme.md §5. Change that document first, then this file. */
+:root {
+  --sv-red-50: #fff2f1;
+  --sv-red-100: #ffe2df;
+  --sv-red-200: #ffcbc5;
+  --sv-red-300: #fea69e;
+  --sv-red-400: #f9746c;
+  --sv-red-500: #e43035;
+  --sv-red-600: #be1622;
+  --sv-red-700: #a0171e;
+  --sv-red-800: #7e1417;
+  --sv-red-900: #5d1112;
+  --sv-red-950: #3b0909;
+  --sv-grey-0: #ffffff;
+  --sv-grey-25: #fafaf9;
+  --sv-grey-50: #f5f5f4;
+  --sv-grey-100: #ededeb;
+  --sv-grey-200: #e1e1de;
+  --sv-grey-300: #c9c9c6;
+  --sv-grey-400: #8a8a87;
+  --sv-grey-500: #707070;
+  --sv-grey-600: #595958;
+  --sv-grey-700: #434342;
+  --sv-grey-800: #2d2d2c;
+  --sv-grey-900: #1c1c1c;
+  --sv-grey-950: #161616;
+}
