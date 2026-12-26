@@ -10,11 +10,13 @@ use App\Support\Db;
 use App\Support\Gst;
 use App\Support\Gstin;
 use DemoData;
+use DemoExtras;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\TestDatabase;
 
 require_once dirname(__DIR__, 2) . '/database/demo/DemoData.php';
+require_once dirname(__DIR__, 2) . '/database/demo/DemoExtras.php';
 
 /**
  * Checks the whole demo shop, not single examples. It is made in a transaction that is taken back at the end, and its
@@ -429,6 +431,25 @@ final class DemoDataTest extends TestCase
 
         self::assertNull(self::demo()->fill());
         self::assertSame($before, self::tables());
+    }
+
+    public function testExtrasFillTheEmptyTablesOnceAndAreAllOver(): void
+    {
+        self::$db->run('SAVEPOINT before_extras');
+        try {
+            $added = (new DemoExtras(self::$db))->fill();
+            self::assertCount(8, $added);
+            self::assertGreaterThan(0, min($added));
+            $this->testNothingIsStillToCome(); // so every login, code and key has expired
+            self::assertSame(0, self::$db->value('SELECT COUNT(*) FROM payment_webhook_events WHERE processedAt IS NULL'));
+            self::assertSame(0, self::$db->value('SELECT COUNT(*) FROM cart_items WHERE seenUnitPricePaise IS NULL'));
+
+            $before = self::tables();
+            self::assertSame([], (new DemoExtras(self::$db))->fill());
+            self::assertSame($before, self::tables());
+        } finally {
+            self::$db->run('ROLLBACK TO SAVEPOINT before_extras');
+        }
     }
 
     public function testStaysOutOfTheRealShop(): void

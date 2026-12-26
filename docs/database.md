@@ -1234,7 +1234,7 @@ It must be safe to run again: permission labels are updated and Owner gets new p
    - Panels & Distribution
 7. **Starter brands:** Finolex, Polycab, Crompton, Philips, Schneider Electric, Almonard, Bharat Bijlee, Yaskawa, 3M, Secure and Siddhi Vinayak (the client confirms the list, info.md Q11).
 
-**Demo data:** `backend/database/seed-demo.php` is for this PC, staging and the E2E tests. It refuses to run in production, and in any shop that already has products, orders, purchases, vendors, customers or a second staff member. Running it again changes nothing. It adds a year of a made-up shop:
+**Demo data:** `backend/database/seed-demo.php` is for this PC, staging and the E2E tests. It refuses to run in production, and in any shop that already has products, orders, purchases, vendors, customers or a second staff member. Running it again doesn't change that shop. It adds a year of a made-up shop:
 
 | What | How much |
 |---|---|
@@ -1243,7 +1243,11 @@ It must be safe to run again: permission labels are updated and Owner gets new p
 | Buyers | 17, 9 of them retailers: approved, waiting, rejected and suspended |
 | Orders | 312 in every status, with payments, refunds, returns and invoices; the newest are from today |
 | Staff | One per role |
+| Carts | 6, for customers and approved retailers |
+| Old addresses, payment webhooks | A few renamed products, a category and a brand; one handled event per online payment |
+| Logins, one-time codes, request keys | Made up and already expired. Nobody can log in with them. |
 
+- The last three rows of the table come from `demo/DemoExtras.php`. It fills only tables that have no rows, so a shop made by an older version gets them the next time `seed-demo.php` or `start.bat` runs.
 - The script prints the logins and their shared password. One of them is an Owner, so a staging site with demo data must stay password-protected.
 - The company GSTIN, PAN and bank details are made up and only fill empty settings. The HSN codes and GST rates are examples; the accountant decides the real ones.
 - SMS is switched off in the demo settings, because somebody may own the made-up mobile numbers.
