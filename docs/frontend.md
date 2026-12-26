@@ -770,6 +770,8 @@ E2E must include one check that a **customer session's HTML and API responses ne
 
 ## 18. Frontend build order
 
+CRM work follows the order in [crm-plan.md](crm-plan.md) instead.
+
 Each step follows the team loop: build → lint/type-check → check in the browser → fix → review → next.
 
 1. **Foundation:** tokens, fonts, `components/ui` primitives, `MotionProvider`, Lenis wrapper, `api-client`, formatters, shared schemas.

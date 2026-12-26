@@ -1132,6 +1132,8 @@ CI (GitHub Actions) runs lint, type-check, unit, integration, the permission mat
 
 ## 17. Backend build order
 
+CRM work follows the order in [crm-plan.md](crm-plan.md) instead.
+
 Each step follows the team loop: build → lint/type-check → check in the browser with the matching screen → fix → architecture and security review → next.
 
 1. **Foundation:** env schema, Prisma + migrations + hand-written SQL + seed, `route()` wrapper, errors, request ID, origin check, rate limits, idempotency, logging, `/health`.
