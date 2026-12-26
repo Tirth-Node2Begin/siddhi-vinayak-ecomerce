@@ -44,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <div className="md:flex">
+        <div className="lg:flex">
           <Sidebar />
           <div className="relative mx-auto max-w-[1440px] min-w-0 flex-1 px-4 pb-6 md:px-6 lg:[--tools:33rem] min-[90rem]:[--tools:38.5rem]">
             <TopBar />

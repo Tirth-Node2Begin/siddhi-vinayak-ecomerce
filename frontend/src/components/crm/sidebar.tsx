@@ -1,39 +1,33 @@
 "use client";
 
-import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LogOut, Pin, PinOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useSyncExternalStore } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip } from "@/components/ui/tooltip";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useMe } from "@/hooks/use-permissions";
 import { cn } from "@/lib/cn";
 import { Logo } from "./logo";
-import { isOpen, menuFor, minimizeMenu, NARROW_CLASS } from "./menu";
+import { isOpen, menuFor, PINNED_CLASS, pinMenu } from "./menu";
 
-// The name stays in one line and the narrow menu cuts it off, so the icons don't move and screen readers still get it
-// The red edge of the open entry is a border every entry has, so nothing shifts when another one opens
+// The closed rail is as wide as the icon with its padding, so the icons don't move when it opens and screen readers always get the names
 const ENTRY =
-  "relative flex min-h-9 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md border-l-3 border-transparent pr-3 pl-2.25 text-sm whitespace-nowrap text-text-secondary transition hover:bg-bg-muted hover:text-text pointer-coarse:min-h-11 @max-[10rem]:min-h-11 @max-[10rem]:gap-4 @max-[10rem]:pl-2.75";
+  "relative flex min-h-10 w-full cursor-pointer items-center gap-4 overflow-hidden rounded-xl px-4 text-sm whitespace-nowrap text-text transition-colors hover:bg-bg-muted pointer-coarse:min-h-11";
 
-const FULL_WIDTH = "(min-width: 80rem)";
+/** For the words of the menu: they fade out while the rail is closed. */
+const WORDS = "transition-opacity duration-180 @max-[10rem]:opacity-0";
 
 function subscribe(changed: () => void) {
-  const fullWidth = matchMedia(FULL_WIDTH);
   const observer = new MutationObserver(changed);
   observer.observe(document.documentElement, { attributeFilter: ["class"] });
-  fullWidth.addEventListener("change", changed);
-  return () => {
-    observer.disconnect();
-    fullWidth.removeEventListener("change", changed);
-  };
+  return () => observer.disconnect();
 }
 
-const isNarrow = () => !matchMedia(FULL_WIDTH).matches || document.documentElement.classList.contains(NARROW_CLASS);
+const isPinned = () => document.documentElement.classList.contains(PINNED_CLASS);
 
-/** The entries this person may use. `narrow` adds the names as tooltips. */
-export function MainMenu({ narrow = false, onChoose }: { narrow?: boolean; onChoose?: () => void }) {
+/** The entries this person may use. */
+export function MainMenu({ onChoose }: { onChoose?: () => void }) {
   const id = useId();
   const pathname = usePathname();
   const { data: me } = useMe();
@@ -55,45 +49,46 @@ export function MainMenu({ narrow = false, onChoose }: { narrow?: boolean; onCho
   return (
     <nav aria-label="Main menu" className="@container">
       {menuFor(me.permissions).map((group, index) => (
-        // the narrow menu has a line from edge to edge where the full one has the name of the group
-        <div
-          key={group.label ?? "top"}
-          className={cn(
-            index > 0 &&
-              "border-border @max-[10rem]:-mx-3 @max-[10rem]:mt-1 @max-[10rem]:border-t @max-[10rem]:px-3 @max-[10rem]:pt-3",
-          )}
-        >
+        <div key={group.label ?? "top"}>
           {group.label && (
-            <p
-              id={`${id}-${index}`}
-              className="px-3 pt-4 pb-2 text-xs font-semibold tracking-[0.06em] text-text-muted uppercase @max-[10rem]:hidden"
-            >
-              {group.label}
-            </p>
+            <div className="relative mt-2 flex h-8 items-center px-4">
+              <p
+                id={`${id}-${index}`}
+                className={cn(
+                  "text-xs font-semibold tracking-[0.06em] whitespace-nowrap text-text-muted uppercase",
+                  WORDS,
+                )}
+              >
+                {group.label}
+              </p>
+              {/* the closed rail has a short dash where the open one has the name of the group */}
+              <span
+                aria-hidden
+                className="absolute left-3.5 h-0.5 w-6 rounded-full bg-border opacity-0 transition-opacity duration-180 @max-[10rem]:opacity-100"
+              />
+            </div>
           )}
-          <ul aria-labelledby={group.label && `${id}-${index}`} className="flex flex-col gap-0.5 @max-[10rem]:gap-1">
+          <ul aria-labelledby={group.label && `${id}-${index}`} className="flex flex-col gap-0.5">
             {group.entries.map((entry) => {
               const open = isOpen(entry, pathname);
               const [count, words] = waiting[entry.href] ?? [0];
               return (
                 <li key={entry.href}>
-                  <Tooltip label={narrow ? entry.label : ""} side="right">
-                    <Link
-                      href={entry.href}
-                      onClick={onChoose}
-                      aria-current={open ? "page" : undefined}
-                      className={cn(ENTRY, open && "border-danger bg-bg-muted font-semibold text-text")}
-                    >
-                      <entry.icon aria-hidden className={cn("size-5 shrink-0", open && "text-danger")} />
-                      {entry.label}
-                      {count > 0 && (
-                        <span className="ml-auto min-w-5 rounded-sm bg-danger px-1 text-center text-xs/5 font-semibold text-bg @max-[10rem]:absolute @max-[10rem]:top-0 @max-[10rem]:right-0 @max-[10rem]:min-w-4 @max-[10rem]:text-xs/4">
-                          {count}
-                          <span className="sr-only"> {words}</span>
-                        </span>
-                      )}
-                    </Link>
-                  </Tooltip>
+                  <Link
+                    href={entry.href}
+                    onClick={onChoose}
+                    aria-current={open ? "page" : undefined}
+                    className={cn(ENTRY, open && "bg-focus-inverse font-semibold text-action hover:bg-focus-inverse")}
+                  >
+                    <entry.icon aria-hidden className="size-5 shrink-0" />
+                    <span className={WORDS}>{entry.label}</span>
+                    {count > 0 && (
+                      <span className="ml-auto min-w-5 rounded-full bg-danger px-1 text-center text-xs/5 font-semibold text-bg @max-[10rem]:absolute @max-[10rem]:top-0.5 @max-[10rem]:right-1.5 @max-[10rem]:min-w-4 @max-[10rem]:text-xs/4">
+                        {count}
+                        <span className="sr-only"> {words}</span>
+                      </span>
+                    )}
+                  </Link>
                 </li>
               );
             })}
@@ -104,42 +99,44 @@ export function MainMenu({ narrow = false, onChoose }: { narrow?: boolean; onCho
   );
 }
 
-export function LogOutLink({ narrow = false }: { narrow?: boolean }) {
+export function LogOutLink() {
   return (
-    <Tooltip label={narrow ? "Log out" : ""} side="right">
-      <Link href="/crm/login/" className={ENTRY}>
-        <LogOut aria-hidden className="size-5 shrink-0" />
-        Log out
-      </Link>
-    </Tooltip>
+    <Link href="/crm/login/" className={ENTRY}>
+      <LogOut aria-hidden className="size-5 shrink-0" />
+      <span className={WORDS}>Log out</span>
+    </Link>
   );
 }
 
-/** The charcoal column from 768 px, in both themes. Its width comes from the styles alone, so it is right before React starts. */
+/**
+ * The charcoal rail from 1024 px, in both themes. It opens over the page while the mouse or the keyboard is in it.
+ * From 1280 px it can be pinned, and then the page makes room. The width comes from the styles alone, so it is right before React starts.
+ */
 export function Sidebar() {
-  const narrow = useSyncExternalStore(subscribe, isNarrow, () => false);
-  const Icon = narrow ? PanelLeftOpen : PanelLeftClose;
+  const pinned = useSyncExternalStore(subscribe, isPinned, () => false);
+  const Icon = pinned ? PinOff : Pin;
   return (
-    <div className="inverse sticky top-0 hidden h-dvh w-18 shrink-0 flex-col overflow-hidden bg-bg-inverse transition-[width] duration-240 md:flex xl:w-62 xl:in-[.menu-narrow]:w-18">
-      <Link
-        href="/crm/"
-        aria-label="Siddhi Vinayak Power Solutions, dashboard"
-        className="mx-4.5 mt-4.5 mb-4 shrink-0 xl:mx-5 xl:in-[.menu-narrow]:mx-4.5 overflow-hidden rounded-md"
-      >
-        <Logo />
-      </Link>
-      {/* a visible scrollbar takes its room from the icons of the narrow menu */}
-      <div className="min-h-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto py-1 px-3 xl:px-4 xl:in-[.menu-narrow]:px-3 transition-[padding] duration-240">
-        <MainMenu narrow={narrow} />
-      </div>
-      <div className="@container border-t border-border py-3 px-3 xl:px-4 xl:in-[.menu-narrow]:px-3 transition-[padding] duration-240">
-        <Tooltip label={narrow ? "Expand menu" : ""} side="right">
-          <button type="button" onClick={minimizeMenu} className={cn(ENTRY, "hidden xl:flex")}>
+    <div className="group sticky top-0 z-20 hidden h-dvh w-21 shrink-0 transition-[width] duration-240 lg:block xl:in-[.menu-pinned]:w-64">
+      {/* the delays keep it from opening when the mouse only crosses it, and from closing when it slips out */}
+      <div className="inverse absolute inset-y-0 left-0 flex w-21 flex-col overflow-hidden bg-bg-inverse rounded-r-[2rem] transition-[width,box-shadow] delay-160 duration-240 group-hover:w-64 group-hover:shadow-float group-hover:delay-90 group-has-focus-visible:w-64 group-has-focus-visible:shadow-float group-has-focus-visible:delay-0 xl:in-[.menu-pinned]:w-64 xl:in-[.menu-pinned]:shadow-none xl:in-[.menu-pinned]:delay-0">
+        <Link
+          href="/crm/"
+          aria-label="Siddhi Vinayak Power Solutions, dashboard"
+          className="@container mx-4 my-4 shrink-0 overflow-hidden rounded-xl"
+        >
+          <Logo large />
+        </Link>
+        {/* a visible scrollbar takes its room from the icons of the closed rail */}
+        <div className="min-h-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto px-4 py-1">
+          <MainMenu />
+        </div>
+        <div className="@container mx-4 border-t border-border py-3">
+          <LogOutLink />
+          <button type="button" onClick={pinMenu} className={cn(ENTRY, "hidden xl:flex")}>
             <Icon aria-hidden className="size-5 shrink-0" />
-            {narrow ? "Expand menu" : "Collapse menu"}
+            <span className={WORDS}>{pinned ? "Unpin menu" : "Keep menu open"}</span>
           </button>
-        </Tooltip>
-        <LogOutLink narrow={narrow} />
+        </div>
       </div>
     </div>
   );

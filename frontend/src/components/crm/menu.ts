@@ -150,17 +150,17 @@ export const menuFor = (permissions: readonly PermissionKey[]) =>
 export const isOpen = (entry: MenuEntry, pathname: string) =>
   entry.href === "/crm/" ? pathname === "/crm/" : pathname.startsWith(entry.href);
 
-const NARROW_KEY = "sv_crm_menu";
-export const NARROW_CLASS = "menu-narrow";
+const PINNED_KEY = "sv_crm_menu";
+export const PINNED_CLASS = "menu-pinned";
 
-/** Runs in <head> before the first paint, so a collapsed menu doesn't fold up again on every page load. */
-export const menuScript = `try{if(localStorage.getItem("${NARROW_KEY}")==="narrow")document.documentElement.classList.add("${NARROW_CLASS}")}catch{}`;
+/** Runs in <head> before the first paint, so a pinned menu doesn't slide open again on every page load. */
+export const menuScript = `try{if(localStorage.getItem("${PINNED_KEY}")==="pinned")document.documentElement.classList.add("${PINNED_CLASS}")}catch{}`;
 
-/** Remembers the choice on this device. */
-export function minimizeMenu() {
-  const narrow = document.documentElement.classList.toggle(NARROW_CLASS);
+/** Pins the menu open or lets it go, and remembers the choice on this device. */
+export function pinMenu() {
+  const pinned = document.documentElement.classList.toggle(PINNED_CLASS);
   try {
-    localStorage.setItem(NARROW_KEY, narrow ? "narrow" : "full");
+    localStorage.setItem(PINNED_KEY, pinned ? "pinned" : "rail");
   } catch {
     // private window or storage turned off: it works until the page is reloaded
   }

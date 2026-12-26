@@ -31,7 +31,7 @@ function MenuDrawer() {
           size="icon"
           aria-label="Menu"
           aria-haspopup="dialog"
-          className="md:hidden"
+          className="lg:hidden"
           onClick={() => setOpen(true)}
         >
           <MenuIcon aria-hidden className="size-5" />
@@ -45,14 +45,14 @@ function MenuDrawer() {
             <Logo />
           </>
         }
-        className="inverse rounded-r-none bg-bg-inverse"
+        className="inverse bg-bg-inverse"
         open={open}
         onOpenChange={setOpen}
       >
         <div className="-mx-2">
           <MainMenu onChoose={() => setOpen(false)} />
           <div className="mt-4 border-t border-border pt-3">
-            <div className="flex items-center justify-between px-3 text-sm text-text-secondary">
+            <div className="flex items-center justify-between px-4 text-sm md:hidden">
               Dark theme
               <ThemeSwitch />
             </div>
@@ -203,7 +203,7 @@ export function TopBar() {
       <Link
         href="/crm/"
         aria-label="Dashboard"
-        className="relative rounded-field after:absolute after:-inset-1 max-[23rem]:hidden md:hidden"
+        className="relative rounded-field after:absolute after:-inset-1 max-[23rem]:hidden lg:hidden"
       >
         <LogoTile />
       </Link>

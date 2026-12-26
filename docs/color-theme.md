@@ -94,7 +94,7 @@ WhatsApp button (not used: the store has none, frontend.md §6): #0E7A3E with wh
 |---|---|
 | Main button | **Charcoal (grey 900)**: Approve, Mark as dispatched, Receive purchase, Save. Hover 800. |
 | Red means | Danger or a problem only. Buttons: Reject, Cancel order, Delete, Deactivate, always followed by a confirmation step. Statuses: Rejected, "Out of stock", failed states. |
-| Brand | Logo. The open entry of the charcoal menu has a light red (`danger`) edge and icon ([crm-style.md §5](crm-style.md)). |
+| Brand | Logo. The open entry of the charcoal menu is a white pill with red (`action`) text and icon ([crm-style.md §5](crm-style.md)). |
 | Selected row | Grey 100, never red (a red-tinted row reads as an error). |
 | Why charcoal | If the main button were red, "Approve" and "Reject" would look the same. Staff shouldn't have to read twice to tell them apart. |
 

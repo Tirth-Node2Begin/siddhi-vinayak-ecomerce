@@ -34,7 +34,7 @@ Three dashboard designs supplied on 26 Dec 2026. The images aren't kept in this 
 
 | Reference | What we take | What we leave out |
 |---|---|---|
-| **Deskboard** (dark navy sidebar, sales dashboard) | Menu groups with small capital labels; a count badge on a menu item; the collapse control; icon tiles on the number cards; the ring chart with its total in the middle and counts beside it; the line chart with a tooltip; the table card with a Filter button and status pills; greeting on the left, search, bell and profile on the right | The navy, indigo, teal and pink. Four accent colours would hide the one that matters. |
+| **Deskboard** (dark navy sidebar, sales dashboard) | Menu groups with small capital labels; a count badge on a menu item; the control that keeps the menu open; icon tiles on the number cards; the ring chart with its total in the middle and counts beside it; the line chart with a tooltip; the table card with a Filter button and status pills; greeting on the left, search, bell and profile on the right | The navy, indigo, teal and pink. Four accent colours would hide the one that matters. |
 | **iDraft** (black, white and grey) | One charcoal card among white ones; the charcoal "Create" pill; round white icon buttons; the dashed "add" card; the charcoal menu; the grid / list switch | Glass blur, tilted cards, and pale grey text that can't be read in daylight |
 | **Skillset** (light grey ground, white cards) | The grey ground; four number cards with the first one charcoal; Week / Month / Year pills beside the date range; charcoal bars with one bar that looks different; the table card; Settings and Log out at the bottom of the menu | Grey text on the active menu item (it looks switched off), the upgrade box, and "Paid" in mid-grey (a status needs its colour) |
 
@@ -141,12 +141,12 @@ Put the class `inverse` on a card to make it charcoal. Everything inside it swit
 
 Steps of 4 px. Card padding 20 px (16 on phones); 16 px between cards; 24 px around the content (16 on phones); 32 px between groups of cards; 20 px between form fields.
 
-**From 1280 px: full menu**
+**From 1280 px, with the menu pinned**
 
 ```mermaid
 block-beta
   columns 5
-  side["Sidebar, 248 px<br/>charcoal, full height, at the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Collapse menu · Log out"]:1
+  side["Sidebar, 256 px<br/>charcoal, full height, at the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
   block:page:4
     columns 1
     top["Top bar: page title or greeting — search, theme, bell, profile"]
@@ -156,11 +156,12 @@ block-beta
 
 | Window | Menu |
 |---|---|
-| From 1280 px | Full sidebar. **Collapse menu** turns it into the narrow one, **Expand menu** brings it back, and this device remembers it. |
-| 768 to 1279 px | Narrow sidebar, 72 px: icons only, name in a tooltip and for screen readers |
-| Below 768 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
+| From 1280 px | The same rail, plus **Keep menu open**: it stays at 256 px and the page makes room. **Unpin menu** lets it go. This device remembers it. |
+| 1024 to 1279 px | Rail, 84 px: icons only, names for screen readers. It opens to 256 px over the page while the mouse or the keyboard is in it. |
+| Below 1024 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
 
-- **Look (from the Figma design, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside. Entries are 36 px high (44 px in the narrow sidebar and on touch screens), 14 px text, `text-secondary`. The open entry has a `bg-muted` fill, a 3 px `danger` edge on the left and a `danger` icon; hover has the fill only. Counts are small `danger` squares. The logo tile is brand red with "SV" until the client sends the logo.
+- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, and round right corners. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white pill with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
+- **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. While it is open without the pin it lies over the page, which doesn't move.
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
 - Menu order and permissions: [frontend.md §7.1](frontend.md).
@@ -173,13 +174,15 @@ block-beta
 |---|---|
 | Buttons, pills, badges, round icon buttons | Fully round |
 | Fields, menus, tooltips, icon tiles, checkbox rows | 10 px |
-| Menu entries, logo tile | 6 px |
+| Menu entries, logo tile of the sidebar | 12 px |
+| Sidebar (right corners) | 32 px |
+| Small logo tile (top bar, drawer) | 6 px |
 | Cards | 16 px |
-| Dialogs, drawers (inner corners; the phone menu is square) | 20 px |
+| Dialogs, drawers (inner corners) | 20 px |
 
-- Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
+- Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar, the sidebar while it lies over the page.
 - A card inside a card is never white on white: use `bg-muted`, or just a divider.
-- Layer order: page 0, phone top bar and save bar 10, drawer and dialog shade 40, dialog and menu 50, toast 60.
+- Layer order: page 0, phone top bar and save bar 10, sidebar 20, drawer and dialog shade 40, dialog and menu 50, toast 60.
 
 ---
 
@@ -344,7 +347,8 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 |---|---|
 | Hover, press, focus | 120 ms |
 | Menu, tooltip, dialog, toast, faded chart | 200 ms, fade and at most 8 px of travel |
-| Drawer, sidebar collapse and expand | 240 ms |
+| Drawer, sidebar opening and closing | 240 ms |
+| Names in the sidebar | 180 ms, fade |
 | Chart marks growing | 400 ms, once, when the page opens. Not when the period changes. |
 | Theme change | 500 ms: the new theme opens as a circle from the switch |
 | Success button burst | 600 ms, once |
@@ -401,9 +405,9 @@ Design at 390 px, then give it more room.
 |---|---|
 | 0 | One column, drawer menu, tables as cards, main button at the bottom of the screen |
 | 640 px | Dialog buttons side by side |
-| 768 px | Narrow sidebar, real tables. In the orders table the date stands under the order number. |
-| 1024 px | Four number cards in a row (2 × 2 below that). Dashboard and detail pages in two columns |
-| 1280 px | Full sidebar |
+| 768 px | Real tables. In the orders table the date stands under the order number. |
+| 1024 px | Sidebar rail instead of the drawer menu. Four number cards in a row (2 × 2 below that). Dashboard and detail pages in two columns |
+| 1280 px | The sidebar can be pinned open |
 
 - Everything that can be tapped is at least 44 × 44 px, with 8 px between neighbours.
 - Fields use 16 px text; anything smaller makes an iPhone zoom in.
@@ -417,7 +421,7 @@ Design at 390 px, then give it more room.
 - The rules in [frontend.md §14](frontend.md) apply. For the CRM they also mean:
 - **Focus ring:** 2 px, 2 px away: charcoal in the light theme, white in the dark theme and on the charcoal card. When the whole charcoal card is the link, the ring goes inside its edge, because a white ring can't be seen on the light ground.
 - **Landmarks:** a "Skip to content" link first, then the menu as `nav`, then `main`. One `h1` per page.
-- **Active menu item:** `aria-current="page"`, not just the red edge.
+- **Active menu item:** `aria-current="page"`, not just the white pill.
 - **Charts:** a sentence for screen readers with the main message, arrow keys to read the values, and the table view.
 - **Lamps:** the dot is hidden from screen readers; the sentence is what they read.
 - **Period pills:** a radio group, not separate buttons.
