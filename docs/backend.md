@@ -337,7 +337,7 @@ The two cookies are separate: a store session can never open a CRM page or endpo
 - **DLT requirement:** Indian SMS rules (TRAI DLT) require a registered sender ID and pre-approved templates. Register them **before launch**; approval can take several days.
 
 ### 5.4 Passwords
-- At least 8 characters, at most 72 bytes (bcrypt ignores anything longer), and not in a list of the 10,000 most common passwords. There is no forced-complexity rule.
+- Use at least 8 characters and reject the 10,000 most common passwords. The bcrypt helper rejects null bytes and passwords longer than 72 bytes during hashing and verification.
 - **Changing your own password** needs the current one and revokes all other sessions.
 - **Staff passwords:**
   - The Owner can reset a staff password. That makes a temporary password, shown once, and sets `mustChangePassword`.
@@ -661,9 +661,9 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
 7. When a record links the file (product images, a retailer submission, a purchase), the row turns `ATTACHED` in that same transaction.
 
 **Private files:** opened through `GET /crm/files/{uploadId}` (or the buyer's invoice endpoint).
-1. Check the permission for the file's purpose (table above).
+1. Check the permission for the file's purpose (table above). A private draft is visible only to its staff uploader until it expires. Other staff with the view permission can open it once attached. Expired drafts return `404` even before cleanup.
 2. PHP sends the file itself, with `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and the right `Content-Type`. The path comes from the database, never from the request.
-3. Staff previews are sent `inline`, so the CRM can show a document next to the retailer's details. With `?download=1`, and for buyers' invoices, it is an `attachment`.
+3. Staff previews are sent `inline`, so the CRM can show a document next to the retailer's details. With `?download=1`, and for buyers' invoices, it is an `attachment`. Both filename variants use a cleaned name and the extension of the verified MIME type.
 
 Private files have no address of their own, so a copied link is useless without a login.
 
@@ -1157,7 +1157,7 @@ The last run time and failure count of each job are kept in a small file in `sto
   - `'unsafe-inline'` is needed because a static Next.js build puts small scripts in the page and can't give them one-time codes. Escaping matters more because of it: never use `dangerouslySetInnerHTML` with data.
   - API answers get their own policy from PHP, not from `.htaccess`: two policies would both apply. File previews use `frame-ancestors 'self'` so the CRM can show a document in its own page.
   - Check the Razorpay addresses in test mode.
-- [ ] **Logs** never contain passwords, OTPs, tokens, full PAN or full GSTIN of individuals, or card/UPI details. PAN is masked (`ABCDE****F`). MySQL repeats values in some messages ("Duplicate entry '…'"), so of those only the error number and the key's name are logged.
+- [ ] **Logs** never contain passwords, OTPs, tokens, full PAN or full GSTIN of individuals, or card/UPI details. PAN is masked (`ABCDE****F`). For MySQL errors, log only the error number because messages can repeat submitted values.
 - [ ] **Secrets:**
   - [ ] they live only in `config.php`, outside `public_html` and not in the repo;
   - [ ] each environment has its own;
@@ -1169,7 +1169,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 
 ## 13. Logs and monitoring
 
-- **JSON lines** in `public_html-app/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error logs its code and stack.
+- **JSON lines** in `public_html-app/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error records its class, code, location and stack without arguments. Omit raw exception text and SQL values. The activity log removes credential fields from nested before and after snapshots.
 - An uptime check on `/api/v1/health` every minute, with alerts to the owner's email and phone.
 - The staff alert email (`settings.notifications.staffAlertEmails`) receives job failures, payments needing a refund, and reconcile mismatches.
 
@@ -1182,9 +1182,9 @@ The last run time and failure count of each job are kept in a small file in `sto
 | Key | Example / note |
 |---|---|
 | `APP_ENV` | `local`, `staging` or `production` |
-| `APP_ORIGIN` | `https://siddhivinayak.cloud` (origin check, links in emails) |
+| `APP_ORIGIN` | `https://siddhivinayak.cloud` (origin check, links in emails). Staging and production require HTTPS. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The `sv_app` user. The port is 3306 if left out. cPanel adds the account name in front of database and user names. |
-| `OTP_SECRET` | 32+ random bytes (OTP HMAC) |
+| `OTP_SECRET` | 32+ random bytes (OTP HMAC). Use a different value in each environment. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Test or live keys per environment. Only the key ID reaches the browser, in the order answer (7.4). |
 | `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_IDS` | DLT sender and template IDs |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Mailbox that sends |
@@ -1234,7 +1234,7 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.
 
 **Environments:**
-- **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8080 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used.
+- **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8080 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used. The project generates a password for the local MariaDB administrator and uses a separate phpMyAdmin configuration with cookie login. Apache access logs omit query strings.
 - **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own two folders, database and `config.php`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
 - **Production.**
 

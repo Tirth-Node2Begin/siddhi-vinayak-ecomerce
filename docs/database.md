@@ -222,7 +222,7 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 - `roles.version` increases on every save (optimistic locking).
 - `roles.isSystem = true` marks the Owner role, which can't be edited or deleted.
 
-**audit_logs:** append-only history of sensitive actions (who, what, before/after, when). Triggers refuse every UPDATE and DELETE (§7). Don't put buyers' names, mobiles or emails in `before`/`after`, because they could never be removed.
+**audit_logs:** append-only history of sensitive actions (who, what, before/after, when). Triggers refuse every UPDATE and DELETE (§7). Don't put buyers' names, mobiles or emails in `before`/`after`, because they could never be removed. The audit writer strips credential fields from nested snapshots before comparing them. Pass only the business fields needed for the event.
 
 **notifications:** an outbox.
 - Rows are written in the same transaction as the business change (e.g. order dispatched).

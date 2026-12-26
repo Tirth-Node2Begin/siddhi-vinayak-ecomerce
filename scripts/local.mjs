@@ -70,6 +70,7 @@ function writeSettings() {
 ${["mbstring", "curl", "exif", "fileinfo", "gd", "intl", "mysqli", "openssl", "pdo_mysql", "zip"].map((e) => `extension=${e}`).join("\n")}
 date.timezone=UTC
 display_errors=Off
+zend.exception_ignore_args=On
 log_errors=On
 error_log="${LOCAL}/logs/php.log"
 memory_limit=256M
@@ -80,10 +81,29 @@ sys_temp_dir="${LOCAL}/tmp"
 session.save_path="${LOCAL}/tmp"
 curl.cainfo="${xampp}/apache/bin/curl-ca-bundle.crt"
 openssl.cafile="${xampp}/apache/bin/curl-ca-bundle.crt"
-; lets XAMPP's phpMyAdmin open this project's database instead of XAMPP's
+; without a port in the settings, mysqli opens this project's database, not XAMPP's
 mysqli.default_port=${PORTS.db}
 `,
   );
+  // Use a separate cookie login without changing XAMPP's global phpMyAdmin settings.
+  const admin = `${LOCAL}/phpMyAdmin`;
+  if (!existsSync(`${admin}/config.inc.php`)) {
+    cpSync(`${xampp}/phpMyAdmin`, admin, {
+      recursive: true,
+      filter: (file) => !["config.inc.php", "setup", "tmp"].includes(path.basename(file)),
+    });
+    writeFileSync(
+      `${admin}/config.inc.php`,
+      `<?php
+$cfg['blowfish_secret'] = '${randomBytes(24).toString("base64url")}';
+$cfg['Servers'][1]['auth_type'] = 'cookie';
+$cfg['Servers'][1]['host'] = '127.0.0.1';
+$cfg['Servers'][1]['port'] = '${PORTS.db}';
+$cfg['Servers'][1]['AllowNoPassword'] = false;
+$cfg['TempDir'] = '${LOCAL}/tmp';
+`,
+    );
+  }
   const modules = "alias authz_core authz_host deflate dir env expires filter headers log_config mime rewrite setenvif";
   const dlls = ["php8ts", "libpq", "libsqlite3", "brotlidec"].filter((d) => existsSync(`${xampp}/php/${d}.dll`));
   const site = (port, root, extra = "") => `
@@ -109,7 +129,7 @@ ${dlls.map((d) => `LoadFile "${xampp}/php/${d}.dll"`).join("\n")}
 LoadModule php_module "${xampp}/php/php8apache2_4.dll"
 PHPIniDir "${LOCAL}"
 TypesConfig conf/mime.types
-LogFormat "%h %t \\"%r\\" %>s %b" common
+LogFormat "%h %t \\"%m %U %H\\" %>s %b" common
 CustomLog "${LOCAL}/logs/access.log" common
 DirectoryIndex index.html index.php
 <FilesMatch "\\.php$">
@@ -124,8 +144,8 @@ ${site(
   PORTS.dev,
   `${ROOT}/backend/public`,
   `
-  Alias /phpmyadmin "${xampp}/phpMyAdmin"
-  <Directory "${xampp}/phpMyAdmin">
+  Alias /phpmyadmin "${admin}"
+  <Directory "${admin}">
     Require all granted
   </Directory>`,
 )}
@@ -141,17 +161,19 @@ ${site(PORTS.test, `${ROOT}/backend/public`, "\n  SetEnv SV_DB_NAME sv_test")}
 
 const data = `${LOCAL}/mariadb`;
 const passwordFile = `${LOCAL}/db-passwords.json`;
-const sql = (query) => {
-  const args = ["--no-defaults", "-h127.0.0.1", `-P${PORTS.db}`, "-uroot", "--batch", "--skip-column-names"];
-  const result = run(`${xampp}/mysql/bin/mysql.exe`, args, { input: query });
-  if (result.status !== 0) fail(`The database refused a command:\n${result.stderr}`);
+const credentials = () => (existsSync(passwordFile) ? JSON.parse(readFileSync(passwordFile, "utf8")) : {});
+const rootEnv = (password = credentials().root) => ({ ...env, MYSQL_PWD: password ?? "" });
+
+const sql = (query, password) => {
+  const args = ["--no-defaults", "-h127.0.0.1", `-P${PORTS.db}`, "-uroot", "--batch", "--raw", "--skip-column-names"];
+  const result = run(`${xampp}/mysql/bin/mysql.exe`, args, { input: query, env: rootEnv(password) });
+  if (result.status !== 0) fail("Local database command failed. Check the project database settings.");
   return result.stdout.trim();
 };
 
 async function startDatabase() {
   if (!existsSync(`${data}/mysql`)) {
     console.log("Creating the local database (first time only)...");
-    // root without a password: the server listens on this PC only
     const result = run(`${xampp}/mysql/bin/mysql_install_db.exe`, [`--datadir=${data}`, `--port=${PORTS.db}`]);
     if (result.status !== 0) fail(`The database could not be created:\n${result.stdout}${result.stderr}`);
   }
@@ -166,9 +188,35 @@ async function startDatabase() {
     ]);
     await waitFor(() => isUp(PORTS.db), "The database did not start.");
   }
-  if (!existsSync(passwordFile)) {
-    const password = () => randomBytes(24).toString("base64url");
-    const passwords = { owner: password(), app: password() };
+  // Refuse to change a different MariaDB instance using the same port.
+  const directory = sql("SELECT @@datadir");
+  if (path.resolve(directory).toLowerCase() !== path.resolve(data).toLowerCase()) {
+    fail("The database port belongs to another MariaDB instance.");
+  }
+  const passwords = credentials();
+  const password = () => randomBytes(24).toString("base64url");
+  if (!passwords.root) {
+    // Each loopback account is independent. Save the new password before changing the active one.
+    const hosts = sql("SELECT Host FROM mysql.user WHERE User = 'root' AND Password = ''").split(/\r?\n/);
+    const current = sql("SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', -1)");
+    if (!hosts.includes(current) || hosts.some((host) => !/^[a-zA-Z0-9.:_-]+$/.test(host))) {
+      fail("Check the local database administrator settings.");
+    }
+    passwords.root = password();
+    // Update the account used by the launcher last.
+    const changes = [...hosts.filter((host) => host !== current), current].map(
+      (host) => `SET PASSWORD FOR 'root'@'${host}' = PASSWORD('${passwords.root}');`,
+    );
+    writeFileSync(passwordFile, JSON.stringify(passwords));
+    sql(changes.join("\n"), "");
+    sql("SELECT 1");
+  }
+  if (Boolean(passwords.owner) !== Boolean(passwords.app)) {
+    fail("Local database credentials are incomplete. Restore .local/db-passwords.json before starting.");
+  }
+  if (!passwords.owner) {
+    passwords.owner = password();
+    passwords.app = password();
     // users and rights: database.md §7.1
     sql(
       ["sv_dev", "sv_test"]
@@ -233,7 +281,7 @@ async function stop() {
   if (existsSync(`${data}/mysql`) && (await isUp(PORTS.db))) {
     const pid = Number(readFileSync(`${data}/${readdirSync(data).find((name) => name.endsWith(".pid"))}`, "utf8"));
     const args = ["--no-defaults", "-h127.0.0.1", `-P${PORTS.db}`, "-uroot", "shutdown"];
-    run(`${xampp}/mysql/bin/mysqladmin.exe`, args);
+    run(`${xampp}/mysql/bin/mysqladmin.exe`, args, { env: rootEnv() });
     // not only until the port closes: it still writes for a second, and a new start must not get in between
     await waitFor(() => !isRunning(pid), "The database did not stop.");
   }

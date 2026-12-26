@@ -65,11 +65,16 @@ final class StoreSessions
             return null;
         }
         $approved = $row['type'] === 'RETAILER' && $row['retailerStatus'] === 'APPROVED';
-        $full = $row['scope'] === 'FULL';
-        // a full login needs an active customer or an approved retailer
-        if ($full && $row['type'] === 'RETAILER' && !$approved) {
+        $applicant = $row['type'] === 'RETAILER' && in_array($row['retailerStatus'], ['PENDING', 'REJECTED'], true);
+        $valid = match ($row['scope']) {
+            'FULL' => $row['type'] === 'CUSTOMER' || $approved,
+            'RETAILER_APPLICATION' => $applicant,
+            default => false,
+        };
+        if (!$valid) {
             return null;
         }
+        $full = $row['scope'] === 'FULL';
         if ($full && $row['lastSeenAt'] < Clock::forDb($now->modify(self::TOUCH))) {
             $limit = (new \DateTimeImmutable($row['createdAt'] . ' UTC'))->modify(self::HARD_LIMIT);
             $this->db->run(

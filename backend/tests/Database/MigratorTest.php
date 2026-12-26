@@ -124,7 +124,7 @@ final class MigratorTest extends TestCase
     public function testFreshWorksOnlyOnAPc(): void
     {
         foreach (['staging', 'production'] as $env) {
-            $config = new Config(['APP_ENV' => $env, 'DB_NAME' => 'sv_test'] + require dirname(__DIR__, 2) . '/config.php');
+            $config = new Config(['APP_ENV' => $env, 'APP_ORIGIN' => 'https://store.example', 'DB_NAME' => 'sv_test'] + require dirname(__DIR__, 2) . '/config.php');
             try {
                 (new Migrator($this->db, $config))->dropEverything();
                 self::fail("It deleted everything with APP_ENV $env.");

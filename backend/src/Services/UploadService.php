@@ -127,7 +127,11 @@ final class UploadService
     /** Sends a private file to a staff member who may see that kind. */
     public function open(StaffActor $actor, string $uploadId, bool $download): Response
     {
-        $row = $this->db->one("SELECT * FROM uploads WHERE id = ? AND isPrivate = 1 AND status <> 'DELETED'", [$uploadId]);
+        $row = $this->db->one(
+            "SELECT * FROM uploads WHERE id = ? AND isPrivate = 1
+                AND (status = 'ATTACHED' OR (status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?))",
+            [$uploadId, $actor->id, Clock::now()],
+        );
         if ($row === null) {
             throw AppError::notFound();
         }
@@ -138,7 +142,16 @@ final class UploadService
             throw AppError::notFound();
         }
 
-        return Response::file($path, $row['mimeType'], $row['originalName'], $download);
+        // Only the verified type decides the extension in both filename variants.
+        $type = $row['mimeType'];
+        if (!isset(self::EXTENSIONS[$type])) {
+            throw AppError::notFound();
+        }
+        $stem = pathinfo($row['originalName'], PATHINFO_FILENAME);
+        $stem = trim(preg_replace('~[\p{C}<>:"/|?*\\\\]~u', '_', $stem) ?? '', ' .');
+        $name = ($stem === '' ? 'file' : mb_strcut($stem, 0, 180)) . '.' . self::EXTENSIONS[$type];
+
+        return Response::file($path, $type, $name, $download);
     }
 
     private function path(string $key, bool $private): string

@@ -100,10 +100,28 @@ final class SessionTest extends ApiTestCase
         self::assertNull($sessions->find($second));
     }
 
+    public function testProductionNeedsHttps(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('APP_ORIGIN');
+        new \App\Config(['APP_ENV' => 'production', 'APP_ORIGIN' => 'http://store.example'] + $this->settings());
+    }
+
+    public function testPasswordsCannotBeTruncated(): void
+    {
+        $limit = str_repeat('x', 72);
+        $hash = \App\Auth\Passwords::hash($limit);
+        self::assertTrue(\App\Auth\Passwords::verify($limit, $hash));
+        self::assertFalse(\App\Auth\Passwords::verify($limit . 'y', $hash));
+        self::assertFalse(\App\Auth\Passwords::verify("foo\0bar", $hash));
+        $this->expectException(\InvalidArgumentException::class);
+        \App\Auth\Passwords::hash($limit . 'y');
+    }
+
     public function testLoginCookies(): void
     {
         $cookie = function (string $env): string {
-            return (new \App\Auth\Cookies(new \App\Config(['APP_ENV' => $env] + $this->settings())))->set('sv_staff', 'abc', 60);
+            return (new \App\Auth\Cookies(new \App\Config(['APP_ENV' => $env, 'APP_ORIGIN' => 'https://store.example'] + $this->settings())))->set('sv_staff', 'abc', 60);
         };
         self::assertSame('sv_staff=abc; Path=/; Max-Age=60; HttpOnly; SameSite=Lax', $cookie('local'));
         foreach (['staging', 'production'] as $env) {

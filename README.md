@@ -21,8 +21,10 @@ If the phone can't open it: it must be on the same Wi-Fi, and Windows must treat
 | Address | |
 |---|---|
 | `http://localhost:3030/` | Website and CRM, in development |
-| `http://localhost:8080/phpmyadmin/` | The database, on this PC only. It opens without a login. |
+| `http://localhost:8080/phpmyadmin/` | Sign in with the local database account described below. |
 | `http://localhost:8081/` | The finished build, laid out as on the server |
+
+For phpMyAdmin, use the database account in `backend/config.php` for everyday queries. Database administration uses `root` and the `root` entry in `.local/db-passwords.json`. These settings belong to this project. Keep both files private. On the first start after upgrading an existing setup, restart the local services with `node scripts/local.mjs stop` followed by `node scripts/local.mjs start` to load the new Apache settings.
 
 ```sh
 node scripts/local.mjs start      # Apache and the database, without the website

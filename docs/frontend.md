@@ -134,7 +134,7 @@ Rules:
 | Address | What |
 |---|---|
 | `http://localhost:3030` | `next dev`: the pages, with changes shown at once |
-| `http://localhost:8080` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only) |
+| `http://localhost:8080` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
 | `http://localhost:8081` | The built site, put together as on the server: `npm run build`, then `node scripts/local.mjs site` |
 
 In development only, `next.config.ts` forwards `/api` and `/media` to Apache and shows the one built page for `/product/…`, `/category/…` and `/brand/…`, so everything still looks like one site. It also sets `skipTrailingSlashRedirect`; without it every API call is answered with a redirect first. The production build sets `output: "export"` and has no forwarding.

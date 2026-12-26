@@ -31,9 +31,13 @@ final class RouterTest extends ApiTestCase
             'customer' => [$this->buyer()['cookies'], '200', '200', $no, '200', $no, $login, $login, $login],
             'approved retailer' => [$this->buyer('APPROVED')['cookies'], '200', '200', $no, '200', '200', $login, $login, $login],
             'waiting retailer' => [$this->buyer('PENDING', full: false)['cookies'], '200', '200', '200', $no, $no, $login, $login, $login],
+            'rejected retailer' => [$this->buyer('REJECTED', full: false)['cookies'], '200', '200', '200', $no, $no, $login, $login, $login],
             // these two can't normally have a full login; if one is left over, it is worth nothing
             'waiting retailer, full login' => [$this->buyer('PENDING')['cookies'], '200', '200', $login, $login, $login, $login, $login, $login],
             'suspended retailer' => [$this->buyer('SUSPENDED')['cookies'], '200', '200', $login, $login, $login, $login, $login, $login],
+            'SUSPENDED application session' => [$this->buyer('SUSPENDED', full: false)['cookies'], '200', '200', $login, $login, $login, $login, $login, $login],
+            'APPROVED application session' => [$this->buyer('APPROVED', full: false)['cookies'], '200', '200', $login, $login, $login, $login, $login, $login],
+            'customer application session' => [$this->buyer(full: false)['cookies'], '200', '200', $login, $login, $login, $login, $login, $login],
             'staff with the permission' => [$this->staff(['orders.view'])['cookies'], '200', '200', $login, $login, $login, '200', '200', '200'],
             'staff without it' => [$this->staff(['catalog.view'])['cookies'], '200', '200', $login, $login, $login, '200', '200', $no],
             'staff with a temporary password' => [
@@ -59,7 +63,6 @@ final class RouterTest extends ApiTestCase
             'DELETE /x' => ['access' => 'public', 'handler' => fn () => []],
             'POST /hook' => ['access' => 'signature', 'handler' => fn () => []],
         ];
-        $origin = $this->config->get('APP_ORIGIN');
         $foreign = ['origin' => 'https://evil.example'];
         self::assertSame('200', self::code($this->send('GET /x', $routes, $foreign)));
         self::assertSame('FORBIDDEN', self::code($this->send('DELETE /x', $routes, $foreign)));
@@ -71,8 +74,8 @@ final class RouterTest extends ApiTestCase
         $phone = ['origin' => 'http://192.168.1.5:3000', 'x-forwarded-host' => '192.168.1.5:3000'];
         self::assertSame('200', self::code($this->send('DELETE /x', $routes, $phone)));
         foreach (['staging', 'production'] as $env) {
-            $live = new \App\App(new \App\Config(['APP_ENV' => $env] + $this->settings()), $this->db);
-            foreach ([[$phone, 'FORBIDDEN'], [['origin' => $origin], '200']] as [$headers, $expected]) {
+            $live = new \App\App(new \App\Config(['APP_ENV' => $env, 'APP_ORIGIN' => 'https://store.example'] + $this->settings()), $this->db);
+            foreach ([[$phone, 'FORBIDDEN'], [['origin' => 'https://store.example'], '200']] as [$headers, $expected]) {
                 $request = new Request('DELETE', '/x', new \App\Http\Context('req_test', $this->ip), $headers, [], '', '', [], null);
                 self::assertSame($expected, self::code((new \App\Http\Router($live, $routes))->handle($request)), $env);
             }
@@ -129,7 +132,8 @@ final class RouterTest extends ApiTestCase
         self::assertSame(500, $response->status);
         self::assertStringNotContainsString('secret', $response->body);
         $log = (string) file_get_contents(glob("$this->folder/storage/logs/*.log")[0]);
-        self::assertStringContainsString('secret detail', $log);
+        self::assertStringNotContainsString('secret detail', $log);
+        self::assertStringContainsString('RuntimeException', $log);
         self::assertStringContainsString('req_test', $log);
     }
 
@@ -151,7 +155,7 @@ final class RouterTest extends ApiTestCase
         }
         $log = (string) file_get_contents(glob("$this->folder/storage/logs/*.log")[0]);
         self::assertStringNotContainsString($email, $log);
-        self::assertStringContainsString('MySQL error 1062 for key', $log);
+        self::assertStringContainsString('MySQL error 1062', $log);
     }
 
     public function testHealthSaysWhenTheDatabaseIsDown(): void

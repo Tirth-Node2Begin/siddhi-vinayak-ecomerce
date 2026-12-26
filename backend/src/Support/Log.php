@@ -43,7 +43,7 @@ final class Log
         $this->write('error', [
             'requestId' => $requestId,
             'error' => $error::class,
-            'message' => $error instanceof \PDOException ? self::databaseMessage($error) : $error->getMessage(),
+            'message' => $error instanceof \PDOException ? self::databaseMessage($error) : 'Error code ' . $error->getCode(),
             'at' => $error->getFile() . ':' . $error->getLine(),
             // without arguments, because they can hold personal data
             'trace' => array_map(
@@ -53,14 +53,11 @@ final class Log
         ]);
     }
 
-    /** MySQL repeats the value in some messages, such as "Duplicate entry '<GSTIN>' for key…". Only these numbers never do. */
+    /** Keep only the driver number. SQL errors can include input values. */
     private static function databaseMessage(\PDOException $error): string
     {
         $number = (int) ($error->errorInfo[1] ?? $error->getCode());
-        if (in_array($number, [1045, 1054, 1064, 1142, 1146, 1205, 1213, 2002, 2006], true)) {
-            return $error->getMessage();
-        }
 
-        return "MySQL error $number" . (preg_match("/for key '([\w.]+)'$/", $error->getMessage(), $match) ? " for key $match[1]" : '');
+        return "MySQL error $number";
     }
 }

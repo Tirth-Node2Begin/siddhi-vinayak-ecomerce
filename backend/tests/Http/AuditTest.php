@@ -9,6 +9,17 @@ use App\Support\Uuid;
 
 final class AuditTest extends ApiTestCase
 {
+    public function testAuditExcludesCredentialsInsideSnapshots(): void
+    {
+        $id = Uuid::v7();
+        $this->db->transaction(fn () => $this->app->audit()->write(null, null, 'test', 'test', $id, null, [
+            'passwordHash' => 'synthetic',
+            'settings' => ['OTP_SECRET' => 'synthetic', 'tokenHash' => 'synthetic', 'enabled' => true],
+        ]));
+        $json = $this->db->value('SELECT `after` FROM audit_logs WHERE entityId = ?', [$id]);
+        self::assertSame(['settings' => ['enabled' => true]], json_decode($json, true));
+    }
+
     public function testTheLogKeepsWhoDidWhatAndOnlyWhatChanged(): void
     {
         $staff = $this->staff(['prices.edit']);

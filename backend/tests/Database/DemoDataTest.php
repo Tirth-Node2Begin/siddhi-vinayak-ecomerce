@@ -454,6 +454,7 @@ final class DemoDataTest extends TestCase
         return new DemoData(self::$db, new Config([
             ...require dirname(__DIR__, 2) . '/config.php',
             'APP_ENV' => $environment,
+            'APP_ORIGIN' => 'https://store.example',
             'MEDIA_DIR' => self::$folder . '/media',
             'STORAGE_DIR' => self::$folder . '/storage',
         ]));

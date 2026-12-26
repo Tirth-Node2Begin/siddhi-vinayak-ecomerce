@@ -13,7 +13,7 @@ final class Config
     ];
 
     /** @param array<string, mixed> $values */
-    public function __construct(private readonly array $values)
+    public function __construct(#[\SensitiveParameter] private readonly array $values)
     {
         foreach (self::REQUIRED as $key) {
             if (!is_string($values[$key] ?? null) || $values[$key] === '') {
@@ -29,7 +29,9 @@ final class Config
                 throw new \RuntimeException("config.php: $key must be " . implode(', ', $options) . '.');
             }
         }
-        if (!preg_match('#^https?://[^/]+$#', $values['APP_ORIGIN'])) {
+        $origin = $values['APP_ORIGIN'];
+        if (!preg_match('#^https?://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?$#D', $origin)
+            || (!$this->isLocal() && !str_starts_with($origin, 'https://'))) {
             throw new \RuntimeException('config.php: APP_ORIGIN must look like https://example.com, without a slash at the end.');
         }
         if (strlen($values['OTP_SECRET']) < 32) {

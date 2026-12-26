@@ -93,6 +93,19 @@ final class UploadTest extends ApiTestCase
         self::assertSame(127, imagecolorat($saved, 5, 5) >> 24);
     }
 
+    public function testPrivateDraftExpiresAndUsesTheVerifiedExtension(): void
+    {
+        $cookies = $this->staff(['purchases.manage', 'purchases.view'])['cookies'];
+        $saved = $this->upload('PURCHASE_INVOICE', self::PDF, $cookies, "bill\u{202e}.exe");
+        $id = json_decode($saved->body, true)['uploadId'];
+        $url = "GET /crm/files/$id";
+        $file = $this->send($url, cookies: $cookies);
+        self::assertStringContainsString('filename="bill_.pdf"', $file->headers['Content-Disposition']);
+        self::assertStringEndsWith("UTF-8''bill_.pdf", $file->headers['Content-Disposition']);
+        $this->db->run("UPDATE uploads SET expiresAt = ? WHERE id = ?", [\App\Support\Clock::now(), $id]);
+        self::assertSame('NOT_FOUND', self::code($this->send($url, cookies: $cookies)));
+    }
+
     public function testOnlyTheRightKindsOfFileAreAccepted(): void
     {
         $cookies = $this->staff(['catalog.edit', 'purchases.manage'])['cookies'];
@@ -157,7 +170,7 @@ final class UploadTest extends ApiTestCase
         $download = $this->send("GET /crm/files/$id?download=1", cookies: $buyer);
         self::assertStringStartsWith('attachment;', $download->headers['Content-Disposition']);
 
-        self::assertSame('FORBIDDEN', self::code($this->send("GET /crm/files/$id", cookies: $sales)));
+        self::assertSame('NOT_FOUND', self::code($this->send("GET /crm/files/$id", cookies: $sales)));
         self::assertSame('UNAUTHENTICATED', self::code($this->send("GET /crm/files/$id")));
         self::assertSame('UNAUTHENTICATED', self::code($this->send("GET /crm/files/$id", cookies: $this->buyer()['cookies'])));
 
@@ -205,8 +218,12 @@ final class UploadTest extends ApiTestCase
             if ($private) {
                 self::assertFileExists("$this->folder/storage/private/{$row['storageKey']}");
                 self::assertFileDoesNotExist("$this->folder/media/{$row['storageKey']}");
+                $viewer = $this->staff([$view])['cookies'];
+                $url = "GET /crm/files/{$saved['uploadId']}";
+                self::assertSame('NOT_FOUND', self::code($this->send($url, cookies: $viewer)), $purpose);
+                $this->db->run("UPDATE uploads SET status = 'ATTACHED', expiresAt = NULL WHERE id = ?", [$saved['uploadId']]);
                 self::assertSame('FORBIDDEN', self::code($this->send("GET /crm/files/{$saved['uploadId']}", cookies: $without($view))), $purpose);
-                self::assertSame('200', self::code($this->send("GET /crm/files/{$saved['uploadId']}", cookies: $this->staff([$view])['cookies'])), $purpose);
+                self::assertSame('200', self::code($this->send($url, cookies: $viewer)), $purpose);
             }
         }
     }

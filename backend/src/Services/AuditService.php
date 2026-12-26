@@ -17,6 +17,23 @@ final class AuditService
     {
     }
 
+    /** Strip credential fields before comparing snapshots or writing the append-only log. */
+    private static function withoutCredentials(?array $values): ?array
+    {
+        if ($values === null) {
+            return null;
+        }
+        foreach ($values as $key => $value) {
+            if (preg_match('/password|secret|token|^otp(_?(hash|code))?$|api_?key|^db_?pass$|^authorization$|^cookie$/i', (string) $key)) {
+                unset($values[$key]);
+            } elseif (is_array($value)) {
+                $values[$key] = self::withoutCredentials($value);
+            }
+        }
+
+        return $values;
+    }
+
     /**
      * Call it inside the transaction of the change, so the change and its record are saved together.
      *
@@ -37,6 +54,8 @@ final class AuditService
         if (!$this->db->inTransaction()) {
             throw new \LogicException("$action must be logged in the transaction that makes the change.");
         }
+        $before = self::withoutCredentials($before);
+        $after = self::withoutCredentials($after);
         if ($before !== null && $after !== null) {
             [$before, $after] = self::changed($before, $after);
         }
