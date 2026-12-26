@@ -1,0 +1,272 @@
+@import "tailwindcss";
+@import "./color-theme.css";
+
+/*
+ * Design tokens for the store and the CRM.
+ * Colour source of truth: docs/color-theme.md. Visual source of truth: the
+ * approved home-page prototype (26 Dec 2026). Only brand colours exist as
+ * utilities — Tailwind's default palette is switched off on purpose.
+ */
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 35rem; /* 560px  — large phones */
+  --breakpoint-md: 60rem; /* 960px  — tablets / small laptops */
+  --breakpoint-lg: 73.75rem; /* 1180px — desktop */
+  --breakpoint-xl: 82.5rem; /* 1320px — page max width */
+
+  /* Radius: controls 10px, cards 16px, large bands 20px */
+  --radius-chip: 6px;
+  --radius-tag: 8px;
+  --radius-control: 10px;
+  --radius-tile: 14px;
+  --radius-card: 16px;
+  --radius-band: 20px;
+
+  /* Elevation: only things that float above the page */
+  --shadow-float: 0 24px 60px -24px rgb(22 22 22 / 0.28);
+  --shadow-card: 0 22px 44px -24px rgb(22 22 22 / 0.28);
+  --shadow-sticky: 0 6px 24px -14px rgb(22 22 22 / 0.28);
+  --shadow-cta: 0 10px 24px -12px rgb(190 22 34 / 0.7);
+  --shadow-badge: 0 2px 8px -4px rgb(22 22 22 / 0.3);
+
+  /* Motion */
+  --ease-brand: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-bump: bump 0.45s var(--ease-brand);
+  --animate-blink: blink 1s steps(1) infinite;
+  --animate-overlay-in: overlay-in 0.32s var(--ease-brand);
+  --animate-overlay-out: overlay-out 0.24s var(--ease-standard);
+  --animate-sheet-in-right: sheet-in-right 0.32s var(--ease-brand);
+  --animate-sheet-out-right: sheet-out-right 0.24s var(--ease-standard);
+  --animate-sheet-in-left: sheet-in-left 0.32s var(--ease-brand);
+  --animate-sheet-out-left: sheet-out-left 0.24s var(--ease-standard);
+  --animate-sheet-in-bottom: sheet-in-bottom 0.32s var(--ease-brand);
+  --animate-sheet-out-bottom: sheet-out-bottom 0.24s var(--ease-standard);
+  --animate-menu-in: menu-in 0.22s var(--ease-brand);
+  --animate-ken-burns: ken-burns 9s linear forwards;
+  --animate-progress: progress var(--progress-duration, 7s) linear forwards;
+
+  @keyframes bump {
+    40% {
+      transform: scale(1.35);
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes sheet-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes sheet-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes sheet-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes sheet-in-bottom {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out-bottom {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes ken-burns {
+    from {
+      transform: scale(1.06);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @keyframes progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+
+/* Brand scales and semantic names → utilities (bg-action, text-muted, red-600…) */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, "Segoe UI", Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Mono", monospace;
+
+  --color-red-50: var(--sv-red-50);
+  --color-red-100: var(--sv-red-100);
+  --color-red-200: var(--sv-red-200);
+  --color-red-300: var(--sv-red-300);
+  --color-red-400: var(--sv-red-400);
+  --color-red-500: var(--sv-red-500);
+  --color-red-600: var(--sv-red-600);
+  --color-red-700: var(--sv-red-700);
+  --color-red-800: var(--sv-red-800);
+  --color-red-900: var(--sv-red-900);
+  --color-red-950: var(--sv-red-950);
+
+  --color-grey-0: var(--sv-grey-0);
+  --color-grey-25: var(--sv-grey-25);
+  --color-grey-50: var(--sv-grey-50);
+  --color-grey-100: var(--sv-grey-100);
+  --color-grey-200: var(--sv-grey-200);
+  --color-grey-300: var(--sv-grey-300);
+  --color-grey-400: var(--sv-grey-400);
+  --color-grey-500: var(--sv-grey-500);
+  --color-grey-600: var(--sv-grey-600);
+  --color-grey-700: var(--sv-grey-700);
+  --color-grey-800: var(--sv-grey-800);
+  --color-grey-900: var(--sv-grey-900);
+  --color-grey-950: var(--sv-grey-950);
+
+  --color-bg: var(--sv-grey-0);
+  --color-bg-subtle: var(--sv-grey-25);
+  --color-bg-muted: var(--sv-grey-50);
+  --color-bg-selected: var(--sv-grey-100);
+  --color-bg-inverse: var(--sv-grey-950);
+  --color-border: var(--sv-grey-200);
+  --color-border-soft: var(--sv-grey-100);
+  --color-border-input: var(--sv-grey-400);
+  --color-text: var(--sv-grey-900);
+  --color-text-secondary: var(--sv-grey-600);
+  --color-text-muted: var(--sv-grey-500);
+  --color-text-on-inverse: var(--sv-grey-300);
+  --color-brand: var(--sv-red-600);
+  --color-focus: var(--sv-grey-900);
+
+  --color-action: var(--sv-red-600);
+  --color-action-hover: var(--sv-red-700);
+  --color-action-pressed: var(--sv-red-800);
+  --color-crm-action: var(--sv-grey-900);
+  --color-crm-action-hover: var(--sv-grey-800);
+
+  --color-danger: var(--sv-red-700);
+  --color-danger-bg: var(--sv-red-50);
+  --color-success: var(--sv-green-700);
+  --color-success-bg: var(--sv-green-50);
+  --color-warning: var(--sv-amber-700);
+  --color-warning-bg: var(--sv-amber-50);
+  --color-info: var(--sv-blue-700);
+  --color-info-bg: var(--sv-blue-50);
+  --color-neutral: var(--sv-grey-700);
+  --color-neutral-bg: var(--sv-grey-100);
+  --color-whatsapp: var(--sv-whatsapp);
+}
+
+/* Page container: 1320px max, 32px gutters (20px under 960px) */
+@utility page-wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: 20px;
+  @media (width >= 60rem) {
+    padding-inline: 32px;
+  }
+}
+
+/* Small uppercase label above a group, like a breaker label */
+@utility eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 104px;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--sv-red-100);
+    color: var(--sv-grey-900);
+  }
+  /* Visible focus ring everywhere; never removed (frontend.md §14) */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    outline-color: #ffffff;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

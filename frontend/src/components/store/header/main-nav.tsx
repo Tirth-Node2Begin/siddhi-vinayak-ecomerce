@@ -1,0 +1,114 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { NavigationMenu } from "radix-ui";
+import { ChevronDown } from "lucide-react";
+
+import { ArrowNudge } from "@/components/ui/button";
+import { PAGE_LINKS } from "@/components/store/header/nav-links";
+import type { CategoryNode } from "@/shared/types/catalog";
+
+const linkClass =
+  "flex h-10 items-center gap-1.5 rounded-control px-3.5 text-[15px] font-semibold whitespace-nowrap text-grey-700 transition-colors duration-200 hover:bg-grey-50 hover:text-grey-900 data-[state=open]:bg-grey-50 data-[state=open]:text-grey-900";
+
+export function NewTag() {
+  return <span className="ml-0.5 rounded-[4px] bg-red-50 px-1.5 py-0.5 text-[10.5px] font-bold text-red-700">New</span>;
+}
+
+function ProductsPanel({ categories }: { categories: CategoryNode[] }) {
+  return (
+    <div>
+      <ul className="grid grid-cols-5 gap-6 p-6">
+        {categories.map((cat) => (
+          <li key={cat.slug} className="min-w-0">
+            <NavigationMenu.Link asChild>
+              <Link href={`/category/${cat.slug}`} className="group/cat block rounded-tile">
+                <span className="relative block aspect-[16/10] overflow-hidden rounded-tile bg-grey-50">
+                  {cat.image && (
+                    <Image
+                      src={cat.image.src}
+                      alt=""
+                      fill
+                      sizes="230px"
+                      className="object-cover transition-transform duration-700 ease-brand group-hover/cat:scale-105"
+                      style={{ objectPosition: cat.image.position }}
+                    />
+                  )}
+                </span>
+                <span className="group/link mt-3 flex items-center gap-1.5 text-[15px] font-bold text-grey-900">
+                  {cat.name}
+                  <ArrowNudge className="size-4 transition-transform duration-300 ease-brand group-hover/cat:translate-x-1" />
+                </span>
+                <span className="block text-[13px] text-grey-500">{cat.blurb}</span>
+              </Link>
+            </NavigationMenu.Link>
+            <ul className="mt-2.5 grid">
+              {cat.children.map((child) => (
+                <li key={child.slug}>
+                  <NavigationMenu.Link asChild>
+                    <Link
+                      href={`/category/${child.slug}`}
+                      className="block py-1.5 text-[14px] text-grey-600 transition-colors hover:text-grey-900 hover:underline hover:underline-offset-2"
+                    >
+                      {child.name}
+                    </Link>
+                  </NavigationMenu.Link>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between gap-4 rounded-b-card border-t border-border-soft bg-grey-25 px-6 py-4">
+        <NavigationMenu.Link asChild>
+          <Link href="/products" className="group/link inline-flex items-center gap-2 text-[15px] font-bold text-grey-900">
+            Browse all products
+            <ArrowNudge className="size-[18px]" />
+          </Link>
+        </NavigationMenu.Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Desktop page links: a "Products" panel with every category (Radix
+ * Navigation Menu: hover or click, Esc to close, arrow keys), then pages.
+ */
+export function MainNav({ categories }: { categories: CategoryNode[] }) {
+  return (
+    <NavigationMenu.Root aria-label="Main" delayDuration={120} className="hidden lg:block">
+      <NavigationMenu.List className="flex items-center gap-1">
+        <NavigationMenu.Item>
+          <NavigationMenu.Trigger className={`${linkClass} group/trigger`}>
+            Products
+            <ChevronDown
+              className="size-4 transition-transform duration-300 ease-brand group-data-[state=open]/trigger:rotate-180"
+              strokeWidth={1.75}
+              aria-hidden
+            />
+          </NavigationMenu.Trigger>
+          <NavigationMenu.Content className="absolute top-0 left-0 w-full">
+            <ProductsPanel categories={categories} />
+          </NavigationMenu.Content>
+        </NavigationMenu.Item>
+        {PAGE_LINKS.map((page) => (
+          <NavigationMenu.Item key={page.href}>
+            <NavigationMenu.Link asChild>
+              <Link href={page.href} className={linkClass}>
+                {page.label}
+                {"isNew" in page && page.isNew && <NewTag />}
+              </Link>
+            </NavigationMenu.Link>
+          </NavigationMenu.Item>
+        ))}
+      </NavigationMenu.List>
+      {/* Radix wraps the list in a relatively positioned box, so the panel is
+          rendered in a viewport that spans the header's full width instead. */}
+      <div className="absolute inset-x-5 top-full z-50 md:inset-x-8">
+        <NavigationMenu.Viewport className="relative mt-px h-[var(--radix-navigation-menu-viewport-height)] w-full overflow-hidden rounded-card border border-border bg-white shadow-float transition-[height] duration-300 ease-brand data-[state=open]:animate-menu-in" />
+      </div>
+    </NavigationMenu.Root>
+  );
+}

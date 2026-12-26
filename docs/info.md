@@ -1,6 +1,6 @@
 # Siddhi Vinayak Power Solutions Pvt. Ltd. — Online Store + CRM
 
-Project brief. Read this before building anything. Last updated: 23 Dec 2026.
+Project brief. Read this before building anything. Last updated: 26 Dec 2026.
 
 ---
 
@@ -58,7 +58,7 @@ The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business
 
 ## 2. What we are building
 
-One web application in two parts:
+One website in two parts. Technically it is two programs on one domain: a Next.js frontend, and a core PHP backend with a MySQL database (section 10).
 
 1. **Online store (website).** Public. Visitors browse products and see prices; customers and retailers buy.
 2. **CRM.** Staff only, at `/crm`. There is no separate admin site: the owner and staff do everything here (products, stock, purchases, orders, delivery tracking, retailer approvals, staff and roles).
@@ -149,7 +149,7 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 
 | Page | What it does |
 |---|---|
-| Home | Short introduction, main categories, featured products, brands, and the call and WhatsApp buttons |
+| Home | Short introduction, main categories, featured products, brands and services |
 | Category listing | Products in a category. Filters: brand, price, key specs (wattage, sweep size, cable size). Sorting. |
 | Search | By product name, brand, model number or SKU |
 | Product page | Photos, brand, model, variant picker, the right price for this user, stock status ("In stock" / "Only 3 left" / "Out of stock"), spec table, datasheet download (optional), quantity, **Add to cart** |
@@ -160,7 +160,7 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 | Order detail / tracking | Status timeline, delivery details entered by staff, GST invoice download |
 | Log in / Sign up / Forgot password | As described in section 3 |
 | Retailer application status | For pending or rejected retailers |
-| About, Contact | Company details, map, phone, WhatsApp |
+| About, Contact | Company details, map, phone number and email, shown as text (no call or WhatsApp buttons) |
 | Policies | Terms, Privacy, Shipping, Returns & Refunds, Cancellation. Indian payment gateways require these pages before they activate an account. |
 
 Other rules:
@@ -302,7 +302,7 @@ Rules:
 | Area | Tables |
 |---|---|
 | Store accounts | `users` (type: customer / retailer, name, mobile, email, password hash, status) · `retailer_profiles` (business name and type, GSTIN, PAN, address, status, rejection reason, reviewed by / at) · `retailer_documents` (kind: GST certificate / PAN card / shop photo / other; private file key) · `addresses` |
-| Catalogue | `categories` · `brands` · `products` · `product_images` · `product_specs` · `product_variants` (SKU, label, MRP, customer price, retailer price, cost price, GST rate, HSN, unit, stock on hand, low-stock level, active) |
+| Catalogue | `categories` · `brands` · `products` (including HSN, GST rate, unit, and "sold from the cart" or "price on request") · `product_images` · `product_specs` · `product_variants` (SKU, label, MRP, customer price, retailer price, cost price, stock on hand, low-stock level, active) · `variant_options` (picker values such as Wattage = 70 W) |
 | Stock | `stock_movements` (variant, quantity change, reason, source type and id, note, staff, time) |
 | Buying from vendors | `vendors` · `purchases` · `purchase_items` |
 | Selling | `carts` · `cart_items` · `orders` (number, user, buyer-type copy, status, payment method and status, address copy, invoice GSTIN, totals) · `order_items` (name, SKU, price and tax copies) · `order_events` (status timeline + delivery details) · `payments` |
@@ -314,7 +314,7 @@ Rules:
 ## 8. Security and quality rules
 
 - **Passwords:** hashed with Argon2id or bcrypt. Login and OTP are rate-limited, and repeated failures lock the account for a while.
-- **Documents:** PAN and GST documents go in a **private** storage bucket and open only through short-lived signed links, for staff whose role allows it. They never get public URLs.
+- **Documents:** PAN and GST documents are stored in a **private** folder on the server, outside the website. They open only through a permission-checked download, for staff whose role allows it, and never have a public address.
 - **Prices:** the retailer price is decided and sent only by the server (see 3.3).
 - **No half-saved states:** each of these steps happens in **one database transaction**, so it either completes fully or not at all:
   - placing an order, deducting stock and recording payment;
@@ -323,7 +323,7 @@ Rules:
 - **Payments:** an order counts as paid only after the server verifies the payment gateway's signature or webhook. The browser redirect alone is not proof. Webhooks are handled so that receiving the same one twice changes nothing.
 - **Forms:** every form is validated on the server with the same rules the browser form uses, and errors appear next to the field in plain words.
 - **Audit:** sensitive actions are written to the activity log.
-- **Backups:** the database is backed up daily, and a restore must be tested before launch.
+- **Backups:** the database and the uploaded files are backed up every night to a separate place, and a restore must be tested before launch.
 
 ---
 
@@ -333,25 +333,29 @@ Rules:
 - **CRM screens:** a list that opens a detail page, one main action per screen, confirmation before anything is deleted or cancelled.
 - **Store, mobile first:** most buyers will arrive from Instagram or WhatsApp on a phone.
   - Price and stock are visible without scrolling on the product page.
-  - The call and WhatsApp buttons are always within reach.
+  - The phone number is shown as plain text in the top strip and footer. There are no WhatsApp or call buttons (decided 26 Dec 2026).
 - **Look:** industrial and dependable, using the brand's red, charcoal and white with real product photos on a light background and clear spec tables. No gimmicky effects.
 - **Research before building:** study Indian B2B electrical stores and industrial supply sites before designing any screen.
 
 ---
 
-## 10. Proposed tech stack (to confirm)
+## 10. Tech stack (decided 26 Dec 2026)
 
-| Need | Proposal |
+| Need | Decision |
 |---|---|
-| App | Next.js (App Router) + TypeScript, one app for the store and the CRM |
-| Database | PostgreSQL + Prisma |
-| Login | Session login with httpOnly cookies; OTP by SMS (e.g. MSG91) |
+| Store and CRM screens (frontend) | **Next.js** (App Router) + TypeScript, built with **npm**, in the `frontend/` folder |
+| API and business rules (backend) | **Core PHP 8.4+**: plain PHP with no framework, in the `backend/` folder |
+| Database | **MySQL 8.4 LTS**. Only the PHP backend connects to it. |
+| Login | Session login with httpOnly cookies set by the PHP API; OTP by SMS (e.g. MSG91) |
 | Payments | Razorpay (UPI, cards, net banking) |
-| Files | S3-compatible storage: a private bucket for retailer documents, public/CDN for product photos |
-| Email | Transactional email service or SMTP |
-| Invoices | PDF generated on the server |
-| Hosting | Hostinger VPS (the domain is already there) or Vercel + managed PostgreSQL |
-| Tests | Unit tests for price, tax and stock rules; Playwright end-to-end tests for the flows in section 12 |
+| Files | On the server's disk: a private folder for retailer documents and invoices; product photos served directly by the web server |
+| Email | SMTP from the domain's mail host (Hostinger) |
+| Invoices | PDF generated by PHP on the server |
+| Scheduled work | cron runs a PHP script every minute: unpaid-order expiry, notifications, invoice PDFs, clean-up |
+| Hosting | One Hostinger VPS (Ubuntu) with Nginx, PHP, MySQL and Node.js installed directly. **No Docker** and no other container tools. |
+| Tests | Unit tests for price, tax and stock rules (PHPUnit for the backend, Vitest for the frontend); Playwright end-to-end tests for the flows in section 12 |
+
+The details are in [frontend.md](frontend.md), [backend.md](backend.md) and [database.md](database.md).
 
 ---
 
