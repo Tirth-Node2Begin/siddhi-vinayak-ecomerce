@@ -203,7 +203,9 @@ ThemeData svTheme() {
 
 /// The phone's own strip at the very bottom (the swipe line or the three buttons) in the colour of what
 /// is above it. Without this it is black. [light] is for white marks in the status bar at the top.
+/// Nothing lies behind those marks: Android puts a grey strip there if nobody says so.
 SystemUiOverlayStyle phoneBars(Color strip, {bool light = false}) =>
     (light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
         systemNavigationBarColor: strip,
         systemNavigationBarIconBrightness: strip.computeLuminance() < .5 ? Brightness.light : Brightness.dark);

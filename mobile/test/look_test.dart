@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siddhi_vinayak/models.dart';
 import 'package:siddhi_vinayak/product_art.dart';
@@ -82,6 +83,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(ProductScreen), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  // Only a real phone has something up there, so the other tests do not see it.
+  testWidgets('on Home, nothing of the shop name is behind the clock after scrolling', (t) async {
+    t.view.padding = const FakeViewPadding(top: 30);
+    await show(t, await newState(), null);
+    final call = find.byTooltip('Call us').hitTestable(at: Alignment.topCenter);
+    expect(call, findsOneWidget);
+    await t.drag(find.byType(CustomScrollView).first, const Offset(0, -52));
+    await t.pumpAndSettle();
+    expect(call, findsNothing);
+    final bar = t.widget<AnnotatedRegion<SystemUiOverlayStyle>>(find
+        .descendant(of: find.byType(SliverPersistentHeader), matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>))
+        .first);
+    expect(bar.value.statusBarColor, Colors.transparent);
   });
 
   testWidgets('scrolling the product page leaves its name in the bar', (t) async {

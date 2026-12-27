@@ -68,24 +68,29 @@ class HomeStage extends SliverPersistentHeaderDelegate {
                   builder: (_, _) {
                     final at = pages.hasClients && pages.position.haveDimensions ? pages.page ?? 0.0 : 0.0;
                     final a = _tones(at.floor()), b = _tones(at.ceil()), v = at - at.floor();
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(center: const Alignment(0, .1), radius: 1, stops: const [
-                          0,
-                          .42,
-                          1
-                        ], colors: [
-                          Color.lerp(a.$1, b.$1, v)!,
-                          Color.lerp(a.$2, b.$2, v)!,
-                          Color.lerp(a.$3, b.$3, v)!,
-                        ]),
-                      ),
+                    return CustomPaint(
+                      painter: StageGlow((
+                        Color.lerp(a.$1, b.$1, v)!,
+                        Color.lerp(a.$2, b.$2, v)!,
+                        Color.lerp(a.$3, b.$3, v)!,
+                      ), const Alignment(0, .1), 1),
                     );
                   },
                 ),
               ),
             ),
-            Positioned(left: side, right: side - 12, top: top + 6 - gone, height: 48, child: const _Name()),
+            // It goes up and away under the clock, not behind it.
+            Positioned(
+              left: side,
+              right: side - 12,
+              top: top,
+              height: _name,
+              child: ClipRect(
+                child: Stack(children: [
+                  Positioned(left: 0, right: 0, top: 6 - gone, height: 48, child: const _Name()),
+                ]),
+              ),
+            ),
             // The slides go under the search field, not behind it.
             Positioned(
               left: 0,
