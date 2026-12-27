@@ -1,0 +1,37 @@
+name: siddhi_vinayak
+description: "Siddhi Vinayak Power Solutions: buyer app (customers and retailers)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  file_picker: 13.4.0
+  flutter:
+    sdk: flutter
+  intl: 0.20.2
+  shared_preferences: 2.5.5
+  url_launcher: 6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/products/
+  fonts:
+    # One typeface for everything. It has the rupee sign. Its figures are not of equal width.
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 700
