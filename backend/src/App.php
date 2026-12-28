@@ -10,6 +10,9 @@ use App\Auth\StoreSessions;
 use App\Http\Idempotency;
 use App\Http\RateLimit;
 use App\Services\AuditService;
+use App\Services\ProductQueryService;
+use App\Services\ProductService;
+use App\Services\StaffAuthService;
 use App\Services\UploadService;
 use App\Support\Db;
 use App\Support\Log;
@@ -58,8 +61,23 @@ final class App
         return new AuditService($this->db());
     }
 
+    public function staffAuth(): StaffAuthService
+    {
+        return new StaffAuthService($this->db(), $this->staffSessions(), $this->rateLimit(), $this->audit());
+    }
+
     public function uploads(): UploadService
     {
         return new UploadService($this->db(), $this->config);
+    }
+
+    public function products(): ProductService
+    {
+        return new ProductService($this->db(), $this->audit());
+    }
+
+    public function productQueries(): ProductQueryService
+    {
+        return new ProductQueryService($this->db());
     }
 }

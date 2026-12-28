@@ -110,7 +110,7 @@ frontend/src/
   hooks/         # useCart, useViewer, useDebounce, usePermissions…
   lib/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
-    crm-api.ts         # the CRM's API calls and their types; sample data until the endpoints exist
+    crm-api.ts         # the CRM's API calls and their types; login and products are real, the rest is sample data
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # the CRM: money (₹, en-IN), dates (IST), phone, units
     store-format.ts    # the store: money without ".00" on whole rupees, percent off, phone
@@ -128,7 +128,7 @@ The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
 
 Rules:
 - **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
-- Data comes only from `/api/v1`, through `api-client.ts`. Until a CRM endpoint exists, `crm-api.ts` answers from `sample-data.json`, a copy of the demo database, and the page shows a "Sample data" tag.
+- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login and Products use PHP. Until the dashboard, orders and vendors have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in.
 - The store and the CRM have separate root layouts, so going from one to the other is a full page load. That is wanted: they have separate logins. The 404 page is `global-not-found.tsx`, a complete document of its own.
 - Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
 
@@ -228,7 +228,7 @@ The PHP API checks the permission on every request; that is the security check. 
 
 | Route | Permission |
 |---|---|
-| `/crm/login` | none |
+| `/crm/login` | none (`?next=` is the page to open afterwards, `?logout=1` logs out) |
 | `/crm` (dashboard) | `dashboard.view` |
 | `/crm/orders`, `/crm/orders/view/?id=…` | `orders.view` (actions: `orders.update_status`, `orders.cancel`, `payments.record`) |
 | `/crm/products`, `/crm/products/view/?id=…` | `catalog.view` (edit: `catalog.edit`; prices: `prices.edit`; cost: `cost_price.view`) |
@@ -383,9 +383,9 @@ The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and 
   - **Stock:** Inventory, Purchases, Vendors.
   - **Admin:** Staff, Roles, Settings, Activity log.
 - Badge counts on Orders (waiting to confirm) and Retailers (pending).
-- **Active menu item:** a white pill with red text and icon on the charcoal sidebar. Apart from that and the counts, the logo is the only red in the CRM shell.
+- **Active menu item:** a white tile with red text and icon on the charcoal sidebar. Apart from that and the counts, the logo is the only red in the CRM shell.
 - **Selected table rows:** grey 100, never red.
-- **Top bar:** page title area, search (Ctrl K), theme switch, the bell with what needs attention, and the staff menu (name, role, Change password, Log out).
+- **Top bar:** page title area, dashboard search (Ctrl+K) and the account button. The account dropdown follows the current theme and shows the name, role, Change password and Log out. Opening it reveals the theme switch and the bell with what needs attention. While they are hidden, the bell's dot is on the account button.
 - From 1024 px the sidebar is a rail of icons that opens on hover or keyboard focus and can be pinned open. The page makes room for it. On tablets and phones it is a drawer. The CRM must work on a phone for order status updates, but the main target is desktop.
 - **No Lenis in the CRM** (native scrolling), and only minimal motion (section 9).
 
@@ -393,16 +393,16 @@ The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and 
 ```mermaid
 flowchart TB
   header["PageHeader<br/>Title, count and primary action"]
-  filters["FilterBar<br/>Search · Status · Date · More filters · Clear"]
+  filters["Search on the left, one Filters button on the right"]
   table["DataTable<br/>Sortable columns · Open detail on row click · 25 rows per page"]
   footer["Footer<br/>1–25 of 312 · Previous · 1 2 3 … · Next"]
   header ~~~ filters ~~~ table ~~~ footer
 ```
-- At most **3 visible filters**; the rest go under "More filters". Filters live in the URL (nuqs).
+- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Vendors filters by active status. Search and filters live in the URL (nuqs) and can be cleared independently.
 - **Status** is always a `StatusBadge` with text, never colour alone.
 - **Empty state:** one sentence and one action ("No purchases yet. **Add purchase**").
 - **Loading:** skeleton rows the same height as real rows (no layout jump).
-- **Shortcut:** `/` or Ctrl K opens the search panel of the top bar ([crm-style.md §10](crm-style.md)); the list's own search box is reached with Tab.
+- **Shortcut:** `/` or Ctrl K opens the shared search below the title ([crm-style.md §10](crm-style.md)); on Orders, Products and Vendors, type a query and press Enter to filter the current list. This keeps other filters and resets the page. Clear the query above the table.
 
 ### 7.3 Detail page pattern
 ```mermaid
@@ -419,7 +419,7 @@ flowchart TB
 - Destructive actions (Cancel order, Reject, Deactivate) use the red `danger` style. They always open a `ConfirmDialog` that says what will happen ("Stock for 3 items will be put back"). Because the main button is charcoal and danger is red, Approve and Reject never look alike.
 
 ### 7.4 Forms
-- **Layout:** one column, labels above fields, helper text below the label, error text below the field in red with an icon.
+- **Layout:** one column for a short form, two for a long one ([crm-style.md §8.4](crm-style.md)). Labels above fields, helper text below the label, error text below the field in red with an icon.
 - **Long forms** (product, purchase) are split into titled sections. A `StickySaveBar` appears when there are unsaved changes: "Unsaved changes · **Discard** · **Save**". Leaving the page with unsaved changes asks for confirmation.
 - **Saving:** the Save button shows progress and fields are locked while saving.
   - On success: a toast and fresh data.
@@ -431,13 +431,25 @@ flowchart TB
 |---|---|
 | **Dashboard** | Four `StatTile`s (New orders today, To dispatch, Retailers waiting, Low stock), each with an indicator lamp and a link to the filtered list. Then "Needs attention" (the 5 oldest items to act on), open orders by step, sales and orders for a week, month or year, and the latest orders. Layout: [crm-style.md §8.1](crm-style.md). |
 | **Order detail** | The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. If the company GSTIN is still blank in Settings, dispatch is refused with a message saying so. Dispatched and Out for delivery orders also have **Came back undelivered** (`orders.cancel`), with a reason: stock goes back and a paid order is marked for refund. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
-| **Product editor** | Sections in this order:<br>• Basic info<br>• Photos (drag to reorder; the first is the main photo)<br>• Specifications (add/remove rows)<br>• Variants (inline table)<br>• Tax (HSN, GST rate)<br>• Visibility<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
+| **Product editor** | Main column: Basic info, Variants, Specifications (add/remove rows).<br>Side column: Visibility, Photos (drag to reorder; the first is the main photo), Tax (HSN, GST rate). On phones it follows the main column.<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
 | **Inventory** | Table of variant, SKU, stock and low-stock level, with an **Adjust** button per row. Adjust opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note. **History** opens the movement list. |
 | **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. Buttons: **Save draft** and **Receive stock**. Receive asks for confirmation: "This adds 120 items to stock. You can't edit this purchase afterwards." |
 | **Retailer review** | Split view:<br>• **Left:** details with automatic checks (GSTIN format ✓, PAN matches GSTIN ✓, GSTIN state matches address state ✓/✗).<br>• **Right:** `DocumentViewer`, with tabs per document, image zoom and the PDF inline.<br>• **Bottom bar:** **Reject** (dialog with common reasons to pick plus free text) and **Approve**. |
 | **Roles** | Permissions grouped by module, each with a one-line plain explanation. The Owner role is locked. Saving shows how many staff are affected. |
 | **Activity** | Read-only feed: who · what · when, with a filter by person, type and date. Rows expand to show before/after values. |
+
+**How the product editor saves** (`products/editor/save-product.ts`). One press on Save is several requests, in this order:
+
+```mermaid
+flowchart LR
+    A[Product details] --> B[New variants] --> C[Changed variants<br>active ones first] --> D[Photos] --> E[Specifications] --> F[Publish<br>only if asked]
+```
+
+- Only what changed is sent. It stops at the first step that fails, says what is already saved and keeps the rest in the form. Saving again sends only the rest.
+- A variant that goes on gets its prices first, and variants that go on are saved before those that go off. So a published product is complete after every request.
+- **A creation whose answer got lost** is sent again first, unchanged and with the same `Idempotency-Key`. What was typed since then follows as a change, so nothing is created twice.
+- **A change whose answer got lost:** the next save first asks the server what it has. If the change arrived, saving goes on from there. If someone else changed the product, it is the usual `VERSION_CONFLICT`.
 
 ---
 
@@ -525,7 +537,7 @@ The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §
 
 **Spacing:** 4 px base (Tailwind default). Sections on store pages use 64–96 px vertical space on desktop and 40–56 px on mobile. The gap between form fields is 20 px.
 
-**Layout:** store max width 1320 px with 32 px gutters (20 px under 960 px); 12-column grid on desktop, 4 on mobile. The CRM content area is fluid with forms capped at 720 px wide.
+**Layout:** store max width 1320 px with 32 px gutters (20 px under 960 px); 12-column grid on desktop, 4 on mobile. The CRM content area is fluid with short forms capped at 720 px wide.
 
 **Elevation:** no shadows on cards. Shadows only on things that float above the page (menus, popovers, dialogs, sheets): `0 8px 24px rgb(22 22 22 / 0.12)` (grey 950 at 12%).
 
@@ -538,10 +550,10 @@ The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §
 
 ### 8.4 Component inventory (build these first, in `components/ui`)
 
-- **Ready:** Button (action, crm-action, secondary, ghost, danger; sizes md, sm and icon; loading state) · SuccessButton · Field (label + hint + error) with Input · Select · Checkbox · Segmented (period pills) · QuantityStepper · AmountPad · Badge · Lamp · Card · Dialog, ConfirmDialog · Sheet (side + bottom) · Popover · Menu · Tooltip · Skeleton · Loader · EmptyState, StackedEmptyState, LoadError · Toaster (Sonner).
-- **Made with the first screen that needs it:** Textarea · Combobox (searchable) · Radio cards · Switch · MoneyInput · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · FileDrop · Tabs · Breadcrumbs.
+- **Ready:** Button (action, crm-action, secondary, ghost, danger; sizes md, sm and icon; loading state) · SuccessButton · Field (label + hint + error) with Input · Select · Checkbox · Segmented (period switch) · QuantityStepper · AmountPad · Badge · Lamp · Card · Dialog, ConfirmDialog · Sheet (menu drawer) · Popover · Menu · Tooltip · Textarea · Switch · MoneyInput · FileDrop · Skeleton · Loader · EmptyState, StackedEmptyState, LoadError · Toaster (Sonner).
+- **Made with the first screen that needs it:** Combobox (searchable) · Radio cards · PhoneInput (+91 fixed) · OtpInput (6 boxes, paste support) · Tabs · Breadcrumbs.
 
-`npm run dev` shows every finished one in all its states on `/crm/gallery/`. That page is not part of the build. Which ones started as open-source parts: `frontend/THIRD-PARTY.md`.
+`npm run dev` shows the finished ones in all their states on `/crm/gallery/`. Textarea, Switch, MoneyInput and FileDrop are not on it yet: see them in the product editor. That page is not part of the build. Which ones started as open-source parts: `frontend/THIRD-PARTY.md`.
 
 Button variants follow the colour rules:
 - **`action`** (store main button): red 600, one per view.
@@ -649,6 +661,9 @@ Field rules (in `frontend/src/shared/schemas/common.ts`):
 | GSTIN | `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$` + check digit + valid state code | Auto upper-case; the hint says "15 letters and digits" |
 | PAN | `^[A-Z]{5}[0-9]{4}[A-Z]$`; must equal GSTIN characters 3–12 | Pre-filled from GSTIN |
 | Pincode | 6 digits, first digit 1–9 | Numeric keypad |
+| SKU | Up to 40 letters, digits and `- . _ /`, no spaces; stored in capitals | Auto upper-case |
+| Slug | Small letters, digits and single hyphens, at most 220 | Follows the name of a new product |
+| HSN | 4, 6 or 8 digits | Numeric keypad |
 | State | One of the Indian states/UTs in `constants.ts` | Select |
 | Money | ₹0.01 – ₹21,00,000 per unit; up to 2 decimals | `MoneyInput` |
 | Quantity | Whole number 1–9,999 | `QuantityStepper` |
@@ -660,7 +675,7 @@ Field rules (in `frontend/src/shared/schemas/common.ts`):
 
 ### 11.1 `api-client.ts`
 - Base path `/api/v1`, JSON in and out, `credentials: "same-origin"`.
-- Adds `Idempotency-Key` (a UUID made once per user action and reused on retries) on every endpoint marked 🔁 in [backend.md §8](backend.md): place order, payment verify, stock adjustment, receive purchase, record payment, record refund, record return.
+- Adds `Idempotency-Key` (a UUID made once per user action and reused on retries) on every endpoint marked 🔁 in [backend.md §8](backend.md): place order, payment verify, add product, add variant, stock adjustment, receive purchase, record payment, record refund, record return.
 - Throws an `ApiError { status, code, message, fields?, requestId }`.
 - Shows the `requestId` in error toasts ("Something went wrong. Reference: req_8F2K…") so staff can report it.
 - **On `401`:**
@@ -709,10 +724,10 @@ export const qk = {
 - **Page guards run in the browser.** A guard component calls `/auth/me` (store) or `/crm/auth/me` (CRM), shows a skeleton while it waits, and then shows the page or redirects:
   - `/account/*` and `/checkout` without a store login go to `/login`;
   - `/crm/*` (except `/crm/login`) without a staff login goes to `/crm/login`;
-  - staff with `mustChangePassword` go to `/crm/account/`;
+  - staff with `mustChangePassword` go to `/crm/account/`. That page isn't built yet, so the CRM only says that the password must be changed;
   - `/retailer/application` is guarded by `GET /retailer-application`.
 - **Guards are only convenience.** Anyone can download the CRM's HTML and JavaScript, but they contain no data. The PHP API checks the login and permission on every request.
-- `usePermissions()` reads `permissions: string[]` from `/crm/auth/me` through TanStack Query. Its cache is shared by all components, so no provider of our own is needed.
+- `usePermissions()` reads `permissions: string[]` from `/crm/auth/me` through TanStack Query. Its cache is shared by all components, so no provider of our own is needed. It asks again when the window gets the focus. If another person has logged in, or a right to view something was taken away, everything else in the cache is thrown away and loaded again. After any other change of permissions it is loaded again while the page, and what is typed in it, stays.
   - `usePermissions().can("prices.edit")` decides what to show or disable, and `<PermissionGate permission="…">` hides blocks.
   - Disabled controls carry a tooltip: "Needs permission: Change prices".
 - Store and CRM sessions use different cookies. Being logged in to one never logs you in to the other.

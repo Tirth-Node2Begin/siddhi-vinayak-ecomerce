@@ -17,7 +17,7 @@ export default function LoginPage() {
           <div className="mb-8 md:hidden">
             <Logo />
           </div>
-          <h1 className="mb-6 text-2xl/7.5 font-semibold md:text-[28px]/8.5">Log in</h1>
+          <h1 className="mb-6 text-2xl/7.5 md:text-[28px]/8.5">Log in</h1>
           <LoginForm />
           <p className="mt-4 text-sm text-text-secondary md:hidden">Forgot your password? Ask the owner to reset it.</p>
         </div>

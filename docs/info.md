@@ -173,6 +173,8 @@ Other rules:
 
 The CRM lives at `/crm` and has its own staff login. Staff accounts are kept apart from customer accounts, so a customer or retailer login can never see or change CRM data. The CRM's page files are public, like the rest of the static site, but they contain no data: the server checks the staff login before sending any.
 
+Ctrl+K opens the CRM search. The dashboard has search in its top bar. Other staff pages place it below the title. On list pages, one Filters button to the right opens all available filters.
+
 ### 5.1 Dashboard
 Tiles for new orders today, orders waiting to be dispatched, retailer applications waiting and low-stock items. Each tile opens the matching list. Below them: sales and orders over time (the last 7 days, 30 days or 12 months, today included), open orders by step, the oldest items that need attention, and the latest orders. Staff see only the parts their role allows.
 

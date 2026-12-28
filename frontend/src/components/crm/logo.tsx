@@ -9,7 +9,7 @@ export function LogoTile({ large = false }: { large?: boolean }) {
       aria-hidden
       className={cn(
         "grid shrink-0 place-items-center bg-action font-semibold text-focus-inverse",
-        large ? "size-13 rounded-xl text-lg" : "size-9 rounded-md text-sm",
+        large ? "size-13 rounded-field text-lg" : "size-9 rounded-md text-sm",
       )}
     >
       SV

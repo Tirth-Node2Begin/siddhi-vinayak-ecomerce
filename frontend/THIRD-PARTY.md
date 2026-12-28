@@ -51,6 +51,7 @@ SOFTWARE.
 | `src/components/charts/chart-parts.tsx` | `chart.tsx` |
 | `src/components/charts/chart-card.tsx`, `bar-chart.tsx`, `line-chart.tsx` | `circulation-chart.tsx`, `charts.tsx` |
 | `src/components/charts/ring-chart.tsx` | `collection-donut-chart.tsx` |
+| `src/components/crm/filter-bar.tsx` | `popover-9.tsx` |
 
 ```text
 MIT License

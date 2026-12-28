@@ -96,7 +96,7 @@ const SEARCH: SearchGroup[] = [
 function TopBar() {
   return (
     <div className="flex items-center gap-2">
-      <h1 className="mr-auto text-2xl/7.5 font-semibold md:text-[28px]/8.5">Gallery</h1>
+      <h1 className="mr-auto text-2xl/7.5 md:text-[28px]/8.5">Gallery</h1>
       <CommandSearch groups={SEARCH} />
       <ThemeSwitch />
       <Popover
@@ -107,7 +107,7 @@ function TopBar() {
               <Bell aria-hidden className="size-5" />
               <span
                 aria-hidden
-                className="absolute top-2.5 right-2.5 size-2.5 rounded-badge bg-warning ring-2 ring-bg"
+                className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-warning ring-2 ring-bg"
               />
             </Button>
           </Tooltip>
@@ -122,7 +122,7 @@ function TopBar() {
       <Menu
         trigger={
           <Tooltip label="Kiran Patel" side="bottom">
-            <Button size="icon" aria-label="Kiran Patel">
+            <Button size="icon" aria-label="Kiran Patel" className="rounded-full">
               KP
             </Button>
           </Tooltip>
@@ -395,7 +395,7 @@ function Numbers() {
 }
 
 function Overlays() {
-  const [open, setOpen] = useState<"dialog" | "confirm" | "left" | "right" | "bottom" | null>(null);
+  const [open, setOpen] = useState<"dialog" | "confirm" | "menu" | "filters" | null>(null);
   const show = (which: typeof open) => ({
     open: open === which,
     onOpenChange: (next: boolean) => setOpen(next ? which : null),
@@ -407,27 +407,23 @@ function Overlays() {
           {label}
         </Checkbox>
       ))}
-    </div>
-  );
-  const apply = (
-    <>
-      <Button onClick={() => setOpen(null)}>Clear</Button>
-      <Button variant="crm-action" onClick={() => setOpen(null)}>
+      <Button variant="crm-action" onClick={() => setOpen(null)} className="mt-2">
         Show 48 orders
       </Button>
-    </>
+    </div>
   );
   return (
     <Section title="Dialogs, drawers, menus and toasts">
       <Row>
         <Button onClick={() => setOpen("dialog")}>Dialog</Button>
         <Button onClick={() => setOpen("confirm")}>Confirmation</Button>
-        <Button onClick={() => setOpen("left")}>
+        <Button onClick={() => setOpen("menu")}>
           <MenuIcon aria-hidden className="size-4" />
           Menu drawer
         </Button>
-        <Button onClick={() => setOpen("right")}>Filters, right</Button>
-        <Button onClick={() => setOpen("bottom")}>Filters, bottom</Button>
+        <Popover {...show("filters")} label="Filters" trigger={<Button>Filters</Button>}>
+          {filters}
+        </Popover>
         <Menu
           align="start"
           trigger={
@@ -482,7 +478,7 @@ function Overlays() {
         danger
         onConfirm={() => setOpen(null)}
       />
-      <Sheet {...show("left")} side="left" title="Menu">
+      <Sheet {...show("menu")} title="Menu">
         <nav className="flex flex-col text-[15px]/5">
           {["Dashboard", "Orders", "Customers", "Retailers"].map((label) => (
             <Link key={label} href="/crm/gallery/" className="flex min-h-11 items-center">
@@ -490,12 +486,6 @@ function Overlays() {
             </Link>
           ))}
         </nav>
-      </Sheet>
-      <Sheet {...show("right")} side="right" title="Filters" footer={apply}>
-        {filters}
-      </Sheet>
-      <Sheet {...show("bottom")} side="bottom" title="Filters" footer={apply}>
-        {filters}
       </Sheet>
     </Section>
   );

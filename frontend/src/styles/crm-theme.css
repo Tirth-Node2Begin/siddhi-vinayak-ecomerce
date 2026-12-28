@@ -4,11 +4,24 @@
   --color-canvas: var(--sv-grey-100);
   --color-border-input: #7c7c7a; /* 3:1 on cards and on the canvas, in both themes */
 
-  --radius-control: 999px;
-  --radius-field: 10px;
-  --radius-badge: 999px;
-  --radius-card: 16px;
-  --radius-dialog: 20px;
+  --radius-control: 8px;
+  --radius-field: 8px;
+  --radius-badge: 6px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+}
+
+/* Page titles are extra-bold. IBM Plex Sans ends at 700, so a thin outline adds the rest. */
+.crm h1 {
+  font-weight: 800;
+  -webkit-text-stroke: 0.022em currentColor;
+}
+
+/* Below 768 px the top bar (60 px) stays on top: what gets the focus must not stop behind it */
+@media (width < 48rem) {
+  .crm {
+    scroll-padding-top: 4.25rem;
+  }
 }
 
 /* The dark theme, and the one charcoal card of the light theme */

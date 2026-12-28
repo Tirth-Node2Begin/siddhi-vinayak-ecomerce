@@ -8,6 +8,7 @@ import { DataTable, type Column } from "@/components/crm/data-table";
 import { KeyValueList } from "@/components/crm/key-value-list";
 import { OrderTimeline } from "@/components/crm/order-timeline";
 import { PageHeader } from "@/components/crm/page-header";
+import { PhoneLink } from "@/components/crm/phone-link";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
 import { usePermissions } from "@/hooks/use-permissions";
 import { getOrder, type OrderDetail } from "@/lib/crm-api";
-import { formatDateInSentence, formatMoney, formatPhone, formatQuantity } from "@/lib/format";
+import { formatDateInSentence, formatMoney, formatQuantity } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { BUYER_TYPES, DELIVERY_METHODS, PAYMENT_METHODS, STATES, type OrderStatus } from "@/shared/constants";
 import { lastList } from "../last-list";
@@ -106,12 +107,7 @@ function SideCards({ order }: { order: OrderDetail }) {
             ["Name", order.buyerName],
             ["Contact", order.contactName !== order.buyerName && order.contactName],
             ["Buys as", BUYER_TYPES[order.buyerType]],
-            [
-              "Phone",
-              <a key="phone" href={`tel:${order.mobile}`} className="underline underline-offset-4">
-                {formatPhone(order.mobile)}
-              </a>,
-            ],
+            ["Phone", <PhoneLink key="phone" number={order.mobile} />],
             ["GSTIN", order.invoiceGstin && <span className="font-mono">{order.invoiceGstin}</span>],
           ]}
         />

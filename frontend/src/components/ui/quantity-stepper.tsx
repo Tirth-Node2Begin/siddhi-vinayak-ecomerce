@@ -15,7 +15,7 @@ type Props = Pick<ComponentProps<"input">, "id" | "aria-describedby" | "aria-inv
   limitText?: string;
 };
 
-// `after` lets a finger hit the edge of the pill too, which makes the button 44 px high
+// `after` lets a finger hit the edge of the box too, which makes the button 44 px high
 const BUTTON =
   "relative grid h-full w-11 cursor-pointer place-items-center rounded-control transition -outline-offset-2 after:absolute after:inset-x-0 after:-inset-y-px hover:bg-bg-muted active:bg-bg-selected aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 

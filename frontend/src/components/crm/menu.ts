@@ -55,13 +55,7 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
   {
     label: "Catalogue",
     entries: [
-      {
-        href: "/crm/products/",
-        label: "Products",
-        icon: Package,
-        permission: "catalog.view",
-        soon: "hold every product with its photos, sizes and prices",
-      },
+      { href: "/crm/products/", label: "Products", icon: Package, permission: "catalog.view" },
       {
         href: "/crm/categories/",
         label: "Categories",

@@ -48,7 +48,7 @@ export function Select({ value, onValueChange, options, placeholder, disabled, c
               <Radix.Item
                 key={option.value}
                 value={option.value}
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-field px-3 text-[15px]/5 -outline-offset-2 select-none data-highlighted:bg-bg-muted data-[state=checked]:font-semibold"
+                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-badge px-3 text-[15px]/5 -outline-offset-2 select-none data-highlighted:bg-bg-muted data-[state=checked]:font-semibold"
               >
                 <Radix.ItemText>{option.label}</Radix.ItemText>
                 <Radix.ItemIndicator>

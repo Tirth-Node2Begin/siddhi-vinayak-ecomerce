@@ -2,6 +2,7 @@
 
 import { CornerDownLeft, Search, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Dialog as Radix } from "radix-ui";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -14,6 +15,8 @@ export type SearchGroup = {
   label: string;
   /** The links are called by an order number or SKU, which is written in the code font. */
   codes?: boolean;
+  /** The server found these for the typed text. All of them are shown, because it also looks in what the link doesn't say. */
+  found?: boolean;
   /** `hint` stands behind the label and is searched too: a name, a phone number, a status. */
   links: { href: string; label: string; hint?: string }[];
 };
@@ -27,9 +30,20 @@ function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
 }
 
-/** The pill in the top bar and its panel. Ctrl K, ⌘ K and / open it from anywhere.
+type Props = {
+  groups: SearchGroup[];
+  page?: boolean;
+  query?: string;
+  onClear?: () => void;
+  /** Hears what is typed, "" when the panel closes. Must not change between renders. */
+  onType?: (query: string) => void;
+  /** In place of "Nothing found": the server is still searching, or it failed. */
+  status?: string;
+};
+
+/** Ctrl K, Command K and / open the single search panel.
     Adapted from Kokonut UI "command-button" (MIT, see THIRD-PARTY.md). */
-export function CommandSearch({ groups }: { groups: SearchGroup[] }) {
+export function CommandSearch({ groups, page, query, onClear, onType, status }: Props) {
   const [open, setOpen] = useState(false);
   const returnFocus = useReturnFocus();
 
@@ -46,21 +60,40 @@ export function CommandSearch({ groups }: { groups: SearchGroup[] }) {
 
   return (
     <Radix.Root open={open} onOpenChange={setOpen}>
-      <Radix.Trigger
-        aria-label={PROMPT}
-        aria-keyshortcuts="Control+K /"
-        className={cn(
-          buttonClass(),
-          "w-11 px-0 md:w-full md:max-w-90 md:min-w-0 md:shrink md:justify-start md:px-4 md:font-normal",
+      <div className={page ? "relative min-w-0 flex-1 md:max-w-[37rem]" : "ml-auto flex min-w-0 md:w-full md:max-w-90"}>
+        <Radix.Trigger
+          aria-label={query ? `Search: ${query}` : PROMPT}
+          aria-keyshortcuts="Control+K Meta+K /"
+          className={cn(
+            buttonClass(),
+            "min-w-0 font-normal",
+            page ? "w-full justify-start px-3" : "w-11 px-0 md:w-full md:justify-start md:px-4",
+            query && "pr-12",
+          )}
+        >
+          <Search aria-hidden className="size-5 shrink-0" />
+          <span className={cn("truncate", !page && "hidden md:inline", !query && "text-text-secondary")}>
+            {query || PROMPT}
+          </span>
+          {!query && (
+            <span className="ml-auto hidden gap-1 md:flex pointer-coarse:hidden">
+              <kbd className={KEYCAP}>Ctrl</kbd>
+              <kbd className={KEYCAP}>K</kbd>
+            </span>
+          )}
+        </Radix.Trigger>
+        {query && onClear && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Clear search"
+            onClick={onClear}
+            className="absolute top-0 right-0"
+          >
+            <X aria-hidden className="size-4" />
+          </Button>
         )}
-      >
-        <Search aria-hidden className="size-5 shrink-0" />
-        <span className="hidden truncate text-text-secondary md:inline">{PROMPT}</span>
-        <span className="ml-auto hidden gap-1 md:flex pointer-coarse:hidden">
-          <kbd className={KEYCAP}>Ctrl</kbd>
-          <kbd className={KEYCAP}>K</kbd>
-        </span>
-      </Radix.Trigger>
+      </div>
       <Radix.Portal>
         <Radix.Overlay className={SHADE} />
         <Radix.Content
@@ -69,19 +102,51 @@ export function CommandSearch({ groups }: { groups: SearchGroup[] }) {
           className="fixed top-[10dvh] left-1/2 z-50 flex max-h-[80dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 animate-float flex-col overflow-hidden rounded-dialog bg-bg text-text shadow-float"
         >
           <Radix.Title className="sr-only">Search</Radix.Title>
-          <Panel groups={groups} close={() => setOpen(false)} />
+          <Panel groups={groups} onType={onType} status={status} close={() => setOpen(false)} />
         </Radix.Content>
       </Radix.Portal>
     </Radix.Root>
   );
 }
 
-/** Its state is gone when the panel closes, so the next search starts empty. */
-function Panel({ groups, close }: { groups: SearchGroup[]; close: () => void }) {
+const LISTS: Record<string, { name: string; prompt: string }> = {
+  "/crm/orders": { name: "orders", prompt: "Search by order, buyer or phone" },
+  "/crm/products": { name: "products", prompt: "Search by product, brand, category or SKU" },
+  "/crm/vendors": { name: "vendors", prompt: "Search by vendor name" },
+};
+
+/** A list query uses the full API search, even when the record is outside the quick links. */
+function useListSearch() {
+  const path = usePathname().replace(/\/$/, "");
+  const params = useSearchParams();
+  const list = LISTS[path];
+  if (!list) return null;
+
+  return {
+    prompt: list.prompt,
+    query: params.get("q") ?? "",
+    link(query: string) {
+      const next = new URLSearchParams(params);
+      if (query) next.set("q", query);
+      else next.delete("q");
+      next.delete("page");
+      const label = query ? `Search ${list.name} for “${query}”` : `Show ${list.name} without a search`;
+      return { href: `${path}/${next.size ? `?${next}` : ""}`, label };
+    },
+  };
+}
+
+function Panel({ groups, onType, status, close }: Pick<Props, "groups" | "onType" | "status"> & { close: () => void }) {
   const id = useId();
-  const [query, setQuery] = useState("");
+  const scope = useListSearch();
+  const [query, setQuery] = useState(scope?.query ?? "");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onType?.(query);
+    return () => onType?.("");
+  }, [query, onType]);
 
   const words = query.toLowerCase().trim().split(/\s+/);
   const found = groups
@@ -89,11 +154,16 @@ function Panel({ groups, close }: { groups: SearchGroup[]; close: () => void }) 
       ...group,
       // without spaces, so 9998320254 finds +91 99983 20254
       links: group.links.filter((link) => {
+        if (group.found) return true;
         const text = withoutSpaces(link.label + (link.hint ?? ""));
         return words.every((word) => text.includes(word));
       }),
     }))
     .filter((group) => group.links.length > 0);
+
+  if (scope && (query.trim() || scope.query)) {
+    found.unshift({ label: "This list", links: [scope.link(query.trim())] });
+  }
 
   // the focus stays in the field; the arrows only move the marked link
   function onKeyDown(event: ReactKeyboardEvent) {
@@ -116,13 +186,13 @@ function Panel({ groups, close }: { groups: SearchGroup[]; close: () => void }) 
         <Search aria-hidden className="size-5 shrink-0 text-text-secondary" />
         <input
           role="combobox"
-          aria-label={PROMPT}
+          aria-label={scope?.prompt ?? PROMPT}
           aria-expanded={found.length > 0}
           aria-controls={`${id}-list`}
           aria-activedescendant={found.length > 0 ? `${id}-${active}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
-          placeholder={PROMPT}
+          placeholder={scope?.prompt ?? PROMPT}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -163,7 +233,7 @@ function Panel({ groups, close }: { groups: SearchGroup[]; close: () => void }) 
                   onMouseMove={() => setActive(position)}
                   className="flex min-h-11 scroll-mt-9 scroll-mb-2 items-center gap-3 rounded-field px-3 text-[15px]/5 aria-selected:bg-bg-muted"
                 >
-                  <span className={cn("shrink-0", group.codes && "font-mono text-sm")}>{link.label}</span>
+                  <span className={cn("truncate", group.codes && "font-mono text-sm")}>{link.label}</span>
                   <span className="truncate text-sm text-text-secondary">{link.hint}</span>
                   {selected && <CornerDownLeft aria-hidden className="ml-auto size-4 shrink-0" />}
                 </Link>
@@ -173,7 +243,7 @@ function Panel({ groups, close }: { groups: SearchGroup[]; close: () => void }) 
         ))}
       </div>
       <p role="status" className={cn(found.length === 0 && "px-5 pt-2 pb-8 text-center text-text-secondary")}>
-        {found.length === 0 && `Nothing found for “${query.trim()}”.`}
+        {found.length === 0 && (status ?? `Nothing found for “${query.trim()}”.`)}
       </p>
     </>
   );

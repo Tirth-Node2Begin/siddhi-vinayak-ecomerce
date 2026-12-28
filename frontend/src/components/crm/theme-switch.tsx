@@ -45,6 +45,7 @@ export function ThemeSwitch() {
     <Tooltip label="Dark theme" side="bottom">
       <Button
         size="icon"
+        className="rounded-full"
         role="switch"
         aria-checked={dark}
         aria-label="Dark theme"

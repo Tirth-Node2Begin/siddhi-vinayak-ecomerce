@@ -32,3 +32,16 @@ export const gstin = trimmed
   .refine(isValidGstin, "This GSTIN is not valid. Check it against the GST certificate.");
 
 export const pan = trimmed.toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "Enter a PAN like ABCDE1234F.");
+
+export const sku = trimmed
+  .toUpperCase()
+  .min(1, "Fill in this field.")
+  .regex(/^[A-Z0-9][A-Z0-9._/-]{0,39}$/, "Use up to 40 letters, digits and - . _ / without spaces.");
+
+/** The last part of a product's address: /product/led-street-light/ */
+export const slug = trimmed
+  .min(1, "Fill in this field.")
+  .max(220, "Use at most 220 characters.")
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use small letters, digits and single hyphens, like led-street-light.");
+
+export const hsn = trimmed.regex(/^[0-9]{4}([0-9]{2}){0,2}$/, "Enter an HSN code of 4, 6 or 8 digits.");

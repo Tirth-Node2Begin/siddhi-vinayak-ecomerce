@@ -6,6 +6,8 @@ For CRM work, this order replaces backend.md §17 and frontend.md §18. Those bu
 
 Status, 26 Dec 2026: step 1 is built on the new stack (static Next.js pages, core PHP, MySQL) and runs on this PC. The Bluehost half of step 1 waits for the cPanel login (section 6). Work happens on the `Keshav` branch.
 
+Status, 28 Dec 2026: Products (part of step 4) is built from the screens to MySQL. From step 2 it brought along the staff login, lockout, logout, the menu by permission and the "not allowed" page. Still open in step 2: changing a password, also the forced change, and telling the owner when an account is locked. Still open in step 4: the screens for categories and brands.
+
 ---
 
 ## 1. Approach
@@ -18,6 +20,10 @@ Status, 26 Dec 2026: step 1 is built on the new stack (static Next.js pages, cor
 ---
 
 ## 2. Steps
+
+Step 4 includes the [CRM Products implementation prompt](crm-products-prompt.md) and [instructions for running it with subagents](crm-products-subagents.md).
+
+Step 7 includes the [Customers and Retailers implementation prompt](crm-customers-retailers-prompt.md) with subagent assignments for both pages and the PHP API.
 
 | # | Step | What gets built | Done when |
 |---|---|---|---|

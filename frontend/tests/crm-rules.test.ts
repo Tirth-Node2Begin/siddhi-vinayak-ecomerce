@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { newOrdersLamp, stockLamp, waitingLamp } from "@/app/crm/(app)/lamps";
 import { compare } from "@/app/crm/(app)/sales";
-import { isOpen, menuFor } from "@/components/crm/menu";
+import { isOpen, menuFor, SOON } from "@/components/crm/menu";
 import { pageNumbers } from "@/components/crm/pagination";
 import { DEFAULT_ROLES } from "@/shared/permissions";
 import { orderStepSchema, type OrderStepForm } from "@/shared/schemas/order-step";
@@ -29,6 +29,12 @@ test("a page inside a section keeps the section marked, the dashboard only itsel
   const [dashboard, orders] = menuFor(["dashboard.view", "orders.view"]).flatMap((group) => group.entries);
   expect([isOpen(dashboard, "/crm/"), isOpen(dashboard, "/crm/orders/")]).toEqual([true, false]);
   expect([isOpen(orders, "/crm/orders/view/"), isOpen(orders, "/crm/")]).toEqual([true, false]);
+});
+
+test("a section with its own page gets no placeholder page", () => {
+  const soon = SOON.map((entry) => entry.href);
+  expect(soon).toContain("/crm/categories/");
+  for (const built of ["/crm/orders/", "/crm/products/", "/crm/vendors/"]) expect(soon).not.toContain(built);
 });
 
 const form = (delivery: Partial<OrderStepForm["delivery"]>): OrderStepForm => ({

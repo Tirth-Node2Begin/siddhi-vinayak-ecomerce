@@ -6,6 +6,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CommandSearch, type SearchGroup } from "@/components/crm/command-search";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => location.pathname,
+  useSearchParams: () => new URLSearchParams(location.search),
+}));
 
 const GROUPS: SearchGroup[] = [
   {
@@ -29,7 +33,32 @@ beforeEach(() => {
   location.hash = "";
   Element.prototype.scrollIntoView = () => {}; // jsdom has none
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, "", "/");
+});
+
+test.each([
+  ["/crm/orders/", "orders"],
+  ["/crm/products/", "products"],
+  ["/crm/vendors/", "vendors"],
+])("Ctrl K searches the full list at %s and keeps other filters", async (path, list) => {
+  history.replaceState(null, "", path + "?q=old&page=3&sort=name");
+  const user = userEvent.setup();
+  render(<CommandSearch page query="old" groups={GROUPS} />);
+  await user.keyboard("{Control>}k{/Control}");
+  const field = screen.getByRole<HTMLInputElement>("combobox");
+  expect(field.value).toBe("old");
+  await user.clear(field);
+  await user.keyboard("Ravi & Co");
+  const option = screen.getByRole("option", { selected: true });
+  expect(option.textContent).toContain(`Search ${list}`);
+  expect(option.getAttribute("href")).toBe(path + "?q=Ravi+%26+Co&sort=name");
+
+  // an emptied field shows the whole list, not the first page of the menu
+  await user.clear(field);
+  expect(screen.getByRole("option", { selected: true }).getAttribute("href")).toBe(path + "?sort=name");
+});
 
 const dialog = () => screen.queryByRole("dialog", { name: "Search" });
 const marked = () => screen.getByRole("option", { selected: true }).textContent;
@@ -96,6 +125,19 @@ test("nothing found", async () => {
   expect(screen.getByRole("status").textContent).toBe("Nothing found for “zzz”.");
   expect(screen.queryAllByRole("option")).toHaveLength(0);
   expect(dialog()).not.toBeNull();
+});
+
+test("what the server found stays, although the link doesn't contain the text", async () => {
+  const user = userEvent.setup();
+  const links = [{ href: "#light", label: "Test LED Street Light" }];
+  const onType = vi.fn();
+  render(<CommandSearch groups={[...GROUPS, { label: "Products", found: true, links }]} onType={onType} />);
+  await user.keyboard("{Meta>}k{/Meta}");
+  await user.keyboard("TSL-100");
+  expect(onType).toHaveBeenLastCalledWith("TSL-100");
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Test LED Street Light"]);
+  await user.keyboard("{Escape}");
+  expect(onType).toHaveBeenLastCalledWith("");
 });
 
 test("Escape gives the focus back, and the next search starts empty", async () => {

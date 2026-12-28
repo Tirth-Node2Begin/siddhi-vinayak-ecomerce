@@ -12,9 +12,10 @@ const COLUMNS: Column<OrderListItem>[] = [
     card: "1 left",
     cell: (order) => (
       <>
-        <span className="font-mono">{order.orderNumber}</span>
-        {/* on tablets it stands here, so the name of the buyer has room */}
-        <span className="hidden text-xs text-text-secondary tabular-nums md:max-lg:block">
+        {/* the code font has no 600, the browser would fake it */}
+        <span className="font-mono font-normal">{order.orderNumber}</span>
+        {/* in a narrow table it stands here, so the name of the buyer has room */}
+        <span className="hidden text-xs font-normal text-text-secondary tabular-nums md:@max-[52rem]:block">
           {formatDateTime(order.createdAt)}
         </span>
       </>
@@ -25,7 +26,7 @@ const COLUMNS: Column<OrderListItem>[] = [
     head: "Date",
     sortable: true,
     card: "3 left",
-    className: "md:max-lg:hidden",
+    className: "md:@max-[52rem]:hidden",
     cell: (order) => <span className="tabular-nums">{formatDateTime(order.createdAt)}</span>,
   },
   {
@@ -42,12 +43,18 @@ const COLUMNS: Column<OrderListItem>[] = [
       </>
     ),
   },
-  { key: "itemCount", head: "Items", right: true, className: "max-lg:hidden", cell: (order) => order.itemCount },
+  {
+    key: "itemCount",
+    head: "Items",
+    right: true,
+    className: "md:@max-[52rem]:hidden",
+    cell: (order) => order.itemCount,
+  },
   {
     key: "paymentStatus",
     head: "Payment",
     card: "3 right",
-    className: "md:text-center md:max-lg:hidden",
+    className: "md:text-center md:@max-[52rem]:hidden",
     cell: (order) => <StatusBadge status={order.paymentStatus} />,
   },
   {

@@ -1,41 +1,66 @@
 "use client";
 
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, fieldClass, Input } from "@/components/ui/field";
-import { Popover } from "@/components/ui/popover";
+import { Field, Input } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
-import { Sheet } from "@/components/ui/sheet";
-import { cn } from "@/lib/cn";
-import { dateHint } from "@/lib/format";
+import { Popover } from "@/components/ui/popover";
+import { dateHint, formatDateInSentence } from "@/lib/format";
+import { CrmSearch } from "./crm-search";
+import { PageActions } from "./page-header";
 
 type Option = { value: string; label: string };
 
 /** `key` is its name in the address. */
 export type Filter = { key: string; label: string } & (
-  { kind: "several" | "one"; /** "All statuses" */ all: string; options: Option[] } | { kind: "date" }
+  | { kind: "several"; /** "All statuses" */ all: string; options: Option[] }
+  | { kind: "one"; all: string; options: Option[]; hint?: string }
+  | { kind: "date" }
 );
 
 type Props<Query> = {
-  /** What can be typed in the search box: "Order, buyer or phone" */
-  search: string;
-  /** At most three; the others go into `more`. */
-  filters?: Filter[];
-  more?: Filter[];
+  onClearSearch: () => void;
+  filters: Filter[];
   /** What is chosen now, by key. `q` is the search. */
   value: Query;
   onChange: (change: Partial<Query>) => void;
   onClear: () => void;
-  /** The button that closes the drawer on phones: "Show 48 orders". Not needed without filters. */
-  showLabel?: string;
+  /** How many there are. Until `settled` it is the number from before the last change. */
+  total?: number;
+  settled: boolean;
+  /** One and many: ["product", "products"] */
+  noun: [string, string];
+  /** The main button of the page, such as "Add product" */
+  action?: ReactNode;
 };
 
 type Values = Record<string, string | string[] | null>;
 type FieldProps = { filter: Filter; values: Values; onChange: (change: Values) => void };
 
-const isActive = (value: string | string[] | null) => !!value?.length;
+/** The address may hold a day that doesn't exist, and formatting that throws. */
+const realDate = (day: string | null) => (day && !Number.isNaN(Date.parse(day)) ? day : null);
+
+/** One chip for each chosen value, with what is left of its filter without it. */
+const chipsOf = (filters: Filter[], values: Values) =>
+  filters.flatMap((filter) => {
+    const chosen = values[filter.key] || [];
+    return [chosen].flat().map((value) => {
+      const day = realDate(value);
+      return {
+        key: `${filter.key}=${value}`,
+        label: filter.label,
+        value:
+          filter.kind === "date"
+            ? day
+              ? formatDateInSentence(day)
+              : value
+            : (filter.options.find((option) => option.value === value)?.label ?? value),
+        without: { [filter.key]: Array.isArray(chosen) ? chosen.filter((other) => other !== value) : null },
+      };
+    });
+  });
 
 function Choices({ filter, values, onChange }: FieldProps) {
   if (filter.kind !== "several") return null;
@@ -55,11 +80,11 @@ function Choices({ filter, values, onChange }: FieldProps) {
   ));
 }
 
-function OneOf({ filter, values, onChange, ...props }: FieldProps & { id?: string; className?: string }) {
+function OneOf({ filter, values, onChange, id }: FieldProps & { id?: string }) {
   if (filter.kind !== "one") return null;
   return (
     <Select
-      {...props}
+      id={id}
       aria-label={filter.label}
       value={(values[filter.key] as string | null) ?? ""}
       onValueChange={(value) => onChange({ [filter.key]: value || null })}
@@ -69,20 +94,21 @@ function OneOf({ filter, values, onChange, ...props }: FieldProps & { id?: strin
   );
 }
 
-/** With its label above it: in the drawer and under "More filters". */
 function LabelledFilter({ filter, values, onChange }: FieldProps) {
   if (filter.kind === "several") {
     return (
       <fieldset>
         <legend className="text-sm font-semibold">{filter.label}</legend>
-        <Choices filter={filter} values={values} onChange={onChange} />
+        <div className="grid grid-cols-[auto_auto] justify-between gap-x-6">
+          <Choices filter={filter} values={values} onChange={onChange} />
+        </div>
       </fieldset>
     );
   }
   return (
     <Field
       label={filter.label}
-      hint={filter.kind === "date" ? dateHint(values[filter.key] as string | null) : undefined}
+      hint={filter.kind === "date" ? dateHint(realDate(values[filter.key] as string | null)) : filter.hint}
     >
       {(control) =>
         filter.kind === "one" ? (
@@ -101,120 +127,113 @@ function LabelledFilter({ filter, values, onChange }: FieldProps) {
   );
 }
 
-/** In the row above the table, without a label: it says what is chosen, or "All …". */
-function VisibleFilter({ filter, values, onChange }: FieldProps) {
-  if (filter.kind === "date") return <LabelledFilter filter={filter} values={values} onChange={onChange} />;
-  if (filter.kind === "one") {
-    return <OneOf filter={filter} values={values} onChange={onChange} className="w-44" />;
-  }
-  const chosen = values[filter.key] as string[];
-  const first = filter.options.find((option) => option.value === chosen[0])?.label ?? filter.all;
-  return (
-    <Popover
-      label={filter.label}
-      trigger={
-        <button
-          type="button"
-          aria-label={`${filter.label}: ${first}${chosen.length > 1 ? ` and ${chosen.length - 1} more` : ""}`}
-          className={cn(
-            fieldClass,
-            "flex w-52 cursor-pointer items-center justify-between gap-2",
-            chosen.length === 0 && "text-text-muted",
-          )}
-        >
-          <span className="truncate">{first}</span>
-          {chosen.length > 1 && <span className="mr-auto">+{chosen.length - 1}</span>}
-          <ChevronDown aria-hidden className="size-5 shrink-0 text-text-secondary" />
-        </button>
-      }
-    >
-      <Choices filter={filter} values={values} onChange={onChange} />
-    </Popover>
-  );
-}
-
-/** Search and filters above a list. On phones the filters open in a drawer. */
+/** One search and one filter dropdown with the active filters below, shared by list pages at every width.
+    The dropdown is adapted from Watermelon UI "popover-9" (MIT, see THIRD-PARTY.md). */
 export function FilterBar<Query extends { q: string }>(props: Props<Query>) {
-  const { search, filters = [], more = [], value, onChange, onClear, showLabel } = props;
-  const [drawer, setDrawer] = useState(false);
-  // the filters are data, so their keys and values can't be checked against Query here
+  const { filters, value, onChange, onClear, onClearSearch, total = 0, settled, noun, action } = props;
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const values = value as Values;
   const change = onChange as (change: Values) => void;
-  const count = (list: Filter[]) => list.filter((filter) => isActive(values[filter.key])).length;
-  const all = [...filters, ...more];
-  const active = count(all) + Number(isActive(value.q));
+  const chips = chipsOf(filters, values);
+  const count = `${total.toLocaleString("en-IN")} ${noun[total === 1 ? 0 : 1]}`;
 
-  const field = (filter: Filter) => (
-    <LabelledFilter key={filter.key} filter={filter} values={values} onChange={change} />
-  );
-  const moreLabel = (text: string, chosen: number) => (
-    <>
-      <SlidersHorizontal aria-hidden className="size-4" />
-      {text}
-      {chosen > 0 && (
-        <span className="min-w-5 rounded-badge bg-crm-action px-1.5 text-center text-xs/5 text-bg">
-          {chosen}
-          <span className="sr-only"> chosen</span>
-        </span>
-      )}
-    </>
-  );
+  // Screen readers hear the count once for each new search or filter: not on arrival, nor for sorting or another page
+  const asked = [value.q, ...chips.map((chip) => chip.key)].join("\n");
+  const [heard, setHeard] = useState({ asked, text: "" });
+  if (settled && heard.asked !== asked) {
+    setHeard({ asked, text: total === 0 ? `No ${noun[1]} found.` : `${count} found.` });
+  }
+
+  // a chip takes the focus with it when it goes, so a neighbour gets it first
+  function remove({ currentTarget: chip }: MouseEvent, index: number) {
+    const last = index === chips.length - 1;
+    const next = chips.length === 1 ? button.current : last ? chip.previousElementSibling : chip.nextElementSibling;
+    (next as HTMLElement | null)?.focus();
+    change(chips[index].without);
+  }
 
   return (
-    <div role="search" className="mb-4 flex flex-wrap items-center gap-2 md:gap-3">
-      <div className="relative min-w-0 flex-1 md:max-w-80 md:min-w-60">
-        <Search aria-hidden className="pointer-events-none absolute top-3 left-3 size-5 text-text-secondary" />
-        <Input
-          type="search"
-          aria-label={`Search: ${search}`}
-          placeholder={search}
-          value={value.q}
-          onChange={(event) => change({ q: event.target.value })}
-          className="pl-10"
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 max-md:hidden">
-        {filters.map((filter) => (
-          <VisibleFilter key={filter.key} filter={filter} values={values} onChange={change} />
-        ))}
-        {more.length > 0 && (
-          <Popover label="More filters" trigger={<Button>{moreLabel("More filters", count(more))}</Button>}>
-            <div className="flex flex-col gap-4">{more.map(field)}</div>
-          </Popover>
-        )}
-        {active > 0 && (
-          <Button variant="ghost" onClick={onClear} className="hover:bg-bg">
-            Clear
+    <>
+      <CrmSearch page query={value.q} onClear={onClearSearch} />
+      <Popover
+        label="Filters"
+        open={open}
+        onOpenChange={setOpen}
+        className="flex w-96 flex-col overflow-hidden p-0"
+        trigger={
+          <Button ref={button} className="px-3 sm:min-w-36 sm:px-5">
+            <SlidersHorizontal aria-hidden className="size-4" />
+            Filters
+            {chips.length > 0 && (
+              <span className="min-w-5 rounded-badge bg-crm-action px-1.5 text-center text-xs/5 text-bg">
+                {chips.length}
+                <span className="sr-only"> chosen</span>
+              </span>
+            )}
           </Button>
-        )}
-      </div>
-
-      {all.length > 0 && (
-        <>
-          <Button className="md:hidden" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
-            {moreLabel("Filters", count(all))}
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
+          {filters.map(
+            (filter) =>
+              filter.kind !== "date" && (
+                <LabelledFilter key={filter.key} filter={filter} values={values} onChange={change} />
+              ),
+          )}
+          {/* side by side where a whole date with its icon fits twice; at the bottom, because only a chosen one has a hint */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] items-end gap-x-3 gap-y-4 empty:hidden">
+            {filters.map(
+              (filter) =>
+                filter.kind === "date" && (
+                  <LabelledFilter key={filter.key} filter={filter} values={values} onChange={change} />
+                ),
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-border p-4 *:grow">
+          <Button onClick={onClear} aria-disabled={chips.length === 0}>
+            Clear filters
           </Button>
-          <Sheet
-            side="bottom"
-            title="Filters"
-            open={drawer}
-            onOpenChange={setDrawer}
-            footer={
-              <>
-                <Button onClick={onClear} aria-disabled={active === 0}>
-                  Clear
-                </Button>
-                <Button variant="crm-action" onClick={() => setDrawer(false)}>
-                  {showLabel}
-                </Button>
-              </>
-            }
+          <Button variant="crm-action" onClick={() => setOpen(false)}>
+            Show {count}
+          </Button>
+        </div>
+      </Popover>
+      {action && <PageActions>{action}</PageActions>}
+      {chips.length > 0 && (
+        <div role="group" aria-label="Active filters" className="flex w-full flex-wrap gap-2">
+          {chips.map((chip, index) => (
+            <Button
+              key={chip.key}
+              size="sm"
+              aria-label={`Remove filter ${chip.label}: ${chip.value}`}
+              onClick={(event) => remove(event, index)}
+              className="max-w-full px-3"
+            >
+              <span className="truncate">
+                <span className="font-normal text-text-secondary">{chip.label}:</span> {chip.value}
+              </span>
+              <X aria-hidden className="size-4 shrink-0" />
+            </Button>
+          ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              button.current?.focus();
+              onClear();
+            }}
+            className="px-3 hover:bg-bg"
           >
-            <div className="flex flex-col gap-5">{all.map(field)}</div>
-          </Sheet>
-        </>
+            Clear filters
+          </Button>
+        </div>
       )}
-    </div>
+      <p role="status" className="sr-only">
+        {/* a new element, so the same count is said again after another change */}
+        <span key={heard.asked}>{heard.text}</span>
+      </p>
+    </>
   );
 }

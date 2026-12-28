@@ -1,0 +1,23 @@
+{
+  "prices": [
+    { "mrpPaise": null, "customerPricePaise": null, "retailerPricePaise": null, "wrong": [] },
+    { "mrpPaise": 130000, "customerPricePaise": null, "retailerPricePaise": null, "wrong": [] },
+    { "mrpPaise": null, "customerPricePaise": 100000, "retailerPricePaise": 90000, "wrong": [] },
+    { "mrpPaise": 100000, "customerPricePaise": 100000, "retailerPricePaise": 100000, "wrong": [] },
+    { "mrpPaise": null, "customerPricePaise": 1, "retailerPricePaise": 1, "wrong": [] },
+    { "mrpPaise": 210000000, "customerPricePaise": 210000000, "retailerPricePaise": 210000000, "wrong": [] },
+    { "mrpPaise": null, "customerPricePaise": 100000, "retailerPricePaise": 100001, "wrong": ["retailerPricePaise"] },
+    { "mrpPaise": 99999, "customerPricePaise": 100000, "retailerPricePaise": 90000, "wrong": ["mrpPaise"] },
+    { "mrpPaise": null, "customerPricePaise": 100000, "retailerPricePaise": null, "wrong": ["retailerPricePaise"] },
+    { "mrpPaise": null, "customerPricePaise": null, "retailerPricePaise": 90000, "wrong": ["customerPricePaise"] },
+    { "mrpPaise": null, "customerPricePaise": 0, "retailerPricePaise": 0, "wrong": ["customerPricePaise", "retailerPricePaise"] },
+    { "mrpPaise": 0, "customerPricePaise": null, "retailerPricePaise": null, "wrong": ["mrpPaise"] },
+    { "mrpPaise": null, "customerPricePaise": -100, "retailerPricePaise": -200, "wrong": ["customerPricePaise", "retailerPricePaise"] },
+    { "mrpPaise": null, "customerPricePaise": 210000001, "retailerPricePaise": 100, "wrong": ["customerPricePaise"] }
+  ],
+  "gst": [
+    { "why": "₹1,180.00 with 18% GST", "inclPaise": 118000, "gstRateBp": 1800, "exPaise": 100000, "paidPaise": 118000 },
+    { "why": "₹1,000.00 without GST", "inclPaise": 100000, "gstRateBp": 0, "exPaise": 100000, "paidPaise": 100000 },
+    { "why": "no price gives exactly ₹999.03", "inclPaise": 99903, "gstRateBp": 1800, "exPaise": 84664, "paidPaise": 99904 }
+  ]
+}

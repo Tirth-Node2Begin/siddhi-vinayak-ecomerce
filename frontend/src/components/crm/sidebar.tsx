@@ -13,7 +13,7 @@ import { isOpen, menuFor, PINNED_CLASS, pinMenu } from "./menu";
 
 // The closed rail is as wide as the icon with its padding, so the icons don't move when it opens and screen readers always get the names
 const ENTRY =
-  "relative flex min-h-10 w-full cursor-pointer items-center gap-4 overflow-hidden rounded-xl px-4 text-sm whitespace-nowrap text-text transition-colors hover:bg-bg-muted pointer-coarse:min-h-11";
+  "relative flex min-h-10 w-full cursor-pointer items-center gap-4 overflow-hidden rounded-field px-4 text-sm whitespace-nowrap text-text transition-colors hover:bg-bg-muted pointer-coarse:min-h-11";
 
 /** For the words of the menu: they fade out while the rail is closed. */
 const WORDS = "transition-opacity duration-180 @max-[10rem]:opacity-0";
@@ -101,7 +101,7 @@ export function MainMenu({ onChoose }: { onChoose?: () => void }) {
 
 export function LogOutLink() {
   return (
-    <Link href="/crm/login/" className={ENTRY}>
+    <Link href="/crm/login/?logout=1" className={ENTRY}>
       <LogOut aria-hidden className="size-5 shrink-0" />
       <span className={WORDS}>Log out</span>
     </Link>
@@ -118,11 +118,11 @@ export function Sidebar() {
   return (
     // the delays keep it from opening when the mouse only crosses it, and from closing when it slips out
     <div className="sticky top-0 hidden h-dvh w-24 shrink-0 py-3 pl-3 transition-[width] delay-160 duration-240 hover:w-67 hover:delay-90 has-focus-visible:w-67 has-focus-visible:delay-0 lg:block in-[.menu-pinned]:w-67">
-      <div className="inverse flex h-full flex-col overflow-hidden rounded-[2rem] bg-bg-inverse">
+      <div className="inverse flex h-full flex-col overflow-hidden rounded-[20px] bg-bg-inverse">
         <Link
           href="/crm/"
           aria-label="Siddhi Vinayak Power Solutions, dashboard"
-          className="@container mx-4 my-4 shrink-0 overflow-hidden rounded-xl"
+          className="@container mx-4 my-4 shrink-0 overflow-hidden rounded-field"
         >
           <Logo large />
         </Link>

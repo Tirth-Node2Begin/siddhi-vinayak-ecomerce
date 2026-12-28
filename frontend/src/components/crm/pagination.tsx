@@ -43,12 +43,13 @@ export function Pagination({ page, pageSize, total, onPage }: Props) {
             ) : (
               <Button
                 key={n}
-                variant="ghost"
+                // filled and heavier, like the chosen period of a Segmented
+                variant={n === page ? "crm-action" : "ghost"}
                 size="icon"
                 aria-label={`Page ${n}`}
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => onPage(n)}
-                className={cn("tabular-nums max-md:hidden", n === page && "bg-bg")}
+                className={cn("tabular-nums max-md:hidden", n !== page && "font-normal")}
               >
                 {n}
               </Button>

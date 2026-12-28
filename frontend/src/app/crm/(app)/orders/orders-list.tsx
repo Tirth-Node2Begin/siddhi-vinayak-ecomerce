@@ -19,7 +19,6 @@ import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
 import { Button } from "@/components/ui/button";
 import { EmptyState, StackedEmptyState } from "@/components/ui/empty-state";
-import { useDebounce } from "@/hooks/use-debounce";
 import { getOrders } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
 import { BUYER_TYPES, ORDER_STATUSES, PAYMENT_STATUSES } from "@/shared/constants";
@@ -67,8 +66,6 @@ const FILTERS: Filter[] = [
       { value: "RETAILER", label: "Retailers" },
     ],
   },
-];
-const MORE_FILTERS: Filter[] = [
   {
     kind: "one",
     key: "paymentStatus",
@@ -83,7 +80,7 @@ const MORE_FILTERS: Filter[] = [
 export function OrdersList() {
   const [address, setAddress] = useQueryStates(ADDRESS);
   const page = Math.max(1, address.page); // someone may type 0
-  const query = { ...address, page, q: useDebounce(address.q) };
+  const query = { ...address, page };
   const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: qk.crm.orders(query),
     queryFn: () => getOrders(query),
@@ -95,7 +92,7 @@ export function OrdersList() {
 
   function change(next: Partial<Query>) {
     // typing doesn't fill the browser's history, every other choice can be undone with Back
-    const typing = "q" in next || "from" in next || "to" in next;
+    const typing = "from" in next || "to" in next;
     setAddress({ page: null, ...next }, { history: typing ? "replace" : "push" });
   }
   const clear = () => setAddress(NO_FILTERS, { history: "push" });
@@ -104,15 +101,21 @@ export function OrdersList() {
   const filtered = keysOf(NO_FILTERS).some((key) => key !== "page" && address[key]?.length);
   return (
     <>
-      <PageHeader title="Orders" badge={data && <span className="text-2xl text-text-secondary">{total}</span>} />
-      <FilterBar
-        search="Order, buyer, phone"
-        filters={FILTERS}
-        more={MORE_FILTERS}
-        value={address}
-        onChange={change}
-        onClear={clear}
-        showLabel={`Show ${total} ${total === 1 ? "order" : "orders"}`}
+      <PageHeader
+        title="Orders"
+        badge={data && <span className="text-2xl text-text-secondary">{total}</span>}
+        toolbar={
+          <FilterBar
+            onClearSearch={() => change({ q: "" })}
+            filters={FILTERS}
+            value={address}
+            onChange={change}
+            onClear={() => setAddress({ ...NO_FILTERS, q: address.q }, { history: "push" })}
+            total={data?.total}
+            settled={!!data && !isPlaceholderData && !isError}
+            noun={["order", "orders"]}
+          />
+        }
       />
       <OrdersTable
         rows={data?.items}
@@ -128,8 +131,8 @@ export function OrdersList() {
             />
           ) : filtered ? (
             <EmptyState
-              title="No orders match these filters."
-              action={<Button onClick={clear}>Clear filters</Button>}
+              title="No orders match this search or filter."
+              action={<Button onClick={clear}>Clear search and filters</Button>}
             />
           ) : (
             <StackedEmptyState

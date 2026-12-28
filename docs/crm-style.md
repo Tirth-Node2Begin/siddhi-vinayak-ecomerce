@@ -35,8 +35,8 @@ Three dashboard designs supplied on 26 Dec 2026. The images aren't kept in this 
 | Reference | What we take | What we leave out |
 |---|---|---|
 | **Deskboard** (dark navy sidebar, sales dashboard) | Menu groups with small capital labels; a count badge on a menu item; the control that keeps the menu open; icon tiles on the number cards; the ring chart with its total in the middle and counts beside it; the line chart with a tooltip; the table card with a Filter button and status pills; greeting on the left, search, bell and profile on the right | The navy, indigo, teal and pink. Four accent colours would hide the one that matters. |
-| **iDraft** (black, white and grey) | One charcoal card among white ones; the charcoal "Create" pill; round white icon buttons; the dashed "add" card; the charcoal menu; the grid / list switch | Glass blur, tilted cards, and pale grey text that can't be read in daylight |
-| **Skillset** (light grey ground, white cards) | The grey ground; four number cards with the first one charcoal; Week / Month / Year pills beside the date range; charcoal bars with one bar that looks different; the table card; Settings and Log out at the bottom of the menu | Grey text on the active menu item (it looks switched off), the upgrade box, and "Paid" in mid-grey (a status needs its colour) |
+| **iDraft** (black, white and grey) | One charcoal card among white ones; the charcoal "Create" button; white icon buttons; the dashed "add" card; the charcoal menu; the grid / list switch | Fully round buttons, glass blur, tilted cards, and pale grey text that can't be read in daylight |
+| **Skillset** (light grey ground, white cards) | The grey ground; four number cards with the first one charcoal; Week / Month / Year switch beside the date range; charcoal bars with one bar that looks different; the table card; Settings and Log out at the bottom of the menu | Grey text on the active menu item (it looks switched off), the upgrade box, and "Paid" in mid-grey (a status needs its colour) |
 
 ---
 
@@ -63,11 +63,11 @@ The scales, the light values and the status mapping are in [color-theme.md](colo
 |---|---|---|---|
 | `canvas` | #EDEDEB | #0F0F0F | Behind the cards |
 | `bg` | #FFFFFF | #1C1C1C | Cards, dialogs, menus, fields |
-| `bg-subtle` | #FAFAF9 | #232322 | Row hover |
-| `bg-muted` | #F5F5F4 | #2D2D2C | Table header, icon tiles, disabled fields, button hover |
+| `bg-subtle` | #FAFAF9 | #232322 | Hover on a card that is a link, and on Needs attention lines |
+| `bg-muted` | #F5F5F4 | #2D2D2C | Table header, icon tiles, disabled fields, button hover, table row hover |
 | `bg-selected` | #EDEDEB | #383837 | Selected row |
 | `border` | #E1E1DE | #333332 | Dividers, and the edge of floating panels in the dark theme (decoration, so no minimum contrast) |
-| `control` | `bg`; `bg-muted` on a card | same | Fill of fields, secondary buttons and period pills. They have no edge. Whatever has the card colour carries the class `on-card`, which switches the fill (and `control-hover`). |
+| `control` | `bg`; `bg-muted` on a card | same | Fill of fields, secondary buttons and the period switch. They have no edge. Whatever has the card colour carries the class `on-card`, which switches the fill (and `control-hover`). |
 | `border-input` | #7C7C7A | #7C7C7A | Edges of checkboxes. On a card 4.18 light and 4.07 dark; on the ground 3.57 and 4.58. The store's #8A8A87 gives only 2.95 on this ground. |
 
 ### 3.2 Text
@@ -120,11 +120,11 @@ Put the class `inverse` on a card to make it charcoal. Everything inside it swit
 
 ## 4. Type
 
-**IBM Plex Sans** (400 and 600) for everything and **IBM Plex Mono** (400) for codes. Both come through `next/font`, so nothing loads from Google in the browser. No third weight and no condensed headings: those belong to the store.
+**IBM Plex Sans** (400 and 600, page titles 700) for everything and **IBM Plex Mono** (400) for codes. Both come through `next/font`, so nothing loads from Google in the browser. No condensed headings: those belong to the store.
 
 | Use | Size / line height | Weight |
 |---|---|---|
-| Page title | 28 / 34 px; 24 / 30 on phones | 600 |
+| Page title, always the page's `<h1>` | 36 / 44 px from 1280 px; 32 / 38 from 768; 28 / 34 on phones (client request, 28-12-2026). The count beside it stays at its own size | Extra-bold (client request, 28-12-2026): 700, the heaviest Plex Sans has, with a thin outline that makes it 800. One `.crm h1` rule in `crm-theme.css` |
 | Number on a card | 36 / 40 px; 30 / 36 on phones; tracking −0.02em | 600 |
 | Card title, dialog title | 18 / 24 px | 600 |
 | Body, menu items, fields | 16 / 25 px; menu items 14 / 20 | 400, active item 600 |
@@ -149,8 +149,8 @@ block-beta
   side["Sidebar, 256 px<br/>charcoal, full height, 12 px from the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
   block:page:4
     columns 1
-    top["Top bar: page title or greeting — search, theme, bell, profile"]
-    content["Page content on the grey ground<br/>fluid width, up to 1440 px; forms up to 720 px"]
+    top["Top bar: page title or greeting — dashboard search, account (theme and bell roll out of it)"]
+    content["Page content on the grey ground<br/>fluid width, up to 1440 px; short forms up to 720 px"]
   end
 ```
 
@@ -159,7 +159,7 @@ block-beta
 | From 1024 px | Rail, 84 px: icons only, names for screen readers. It opens to 256 px while the mouse or the keyboard is in it. **Keep menu open** holds it open, **Unpin menu** lets it go, and this device remembers it. |
 | Below 1024 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
 
-- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four round corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white pill with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
+- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four rounded corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white tile with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
 - **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. The page always makes room for it; it never covers the page (client request, 26-12-2026).
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
@@ -171,14 +171,15 @@ block-beta
 
 | Element | Corner |
 |---|---|
-| Buttons, pills, badges, round icon buttons | Fully round |
-| Fields, menus, tooltips, icon tiles, checkbox rows | 10 px |
-| Menu entries, logo tile of the sidebar | 12 px |
-| Sidebar | 32 px |
-| Small logo tile (top bar, drawer) | 6 px |
-| Cards | 16 px |
-| Dialogs, drawers (inner corners) | 20 px |
+| Buttons, icon buttons, period control, fields, menus, tooltips, icon tiles, checkbox rows | 8 px |
+| Badges, chips, key caps, small logo tile, options inside a menu or period control | 6 px |
+| Menu entries and logo tile of the sidebar | 8 px |
+| Sidebar | 20 px |
+| Cards | 12 px |
+| Dialogs, drawers (inner corners) | 16 px |
+| The account button with the theme switch and the bell beside it, and what is round by nature: switch, lamp, spinner, notification dot, count on a menu icon, progress bar | Fully round |
 
+- One shape language (client request, 28-12-2026): a button has the same corners as the field beside it. No fully round buttons, except the three of the account in the top bar.
 - Cards and controls have no edge and no shadow (client request, 26-12-2026): the fill sets them apart. Only things that float have one: menus, dialogs, drawers, toasts, the save bar.
 - A card inside a card is never white on white: use `bg-muted`, or just a divider.
 - Layer order: page 0, phone top bar and save bar 10, drawer and dialog shade 40, dialog and menu 50, toast 60.
@@ -193,14 +194,15 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 
 | Kind | Look | Used for |
 |---|---|---|
-| Main (`crm-action`) | Charcoal pill | The one main action |
-| Secondary | White pill on the ground, `bg-muted` on a card, no edge | Other actions |
+| Main (`crm-action`) | Charcoal | The one main action |
+| Secondary | White on the ground, `bg-muted` on a card, no edge | Other actions |
 | Ghost | No fill until hover | Actions inside a card or row |
-| Danger | Red pill | Inside a confirmation dialog only |
-| Icon | 44 px circle, white on the ground, transparent on a card; always has an `aria-label` and a tooltip | Search, bell, close, more |
+| Danger | Red | Inside a confirmation dialog only |
+| Icon | 44 px square, white on the ground, transparent on a card; always has an `aria-label` and a tooltip | Search, bell, close, more |
 
 - **Size:** 44 px high. A small one of 36 px is for table rows and card headers; on touch screens it is 44.
 - **Hover:** one step of background, in 120 ms. **Pressed:** slightly darker, and the button doesn't move. **Focus:** 2 px ring, 2 px away from the button.
+- **Links** (client request, 28-12-2026): nothing gets an underline on hover. A table row changes its background, and its first column has weight 600, except codes in Plex Mono, which come in 400 only, and names in rows that open nothing (Vendors). A link that stands alone has an icon and changes its background or colour. Only a link inside a sentence is underlined, always.
 - **Disabled:** 60% opacity with the reason in a tooltip ("Needs permission: Change prices").
 - **Busy:** spinner before the label, same width, can't be pressed again.
 - **Success button** (Kokonut *particle-button*): a main button that lets off one short burst after the server says yes. Only for **Approve retailer**, **Mark as delivered** and **Record payment received**. The words change too ("Approved"), so nothing is lost with reduced motion.
@@ -235,12 +237,13 @@ Icon tile and label on top, the number, then the lamp line. The whole card is on
 
 ### 7.6 Table
 
-- Lives in a card. Header row `bg-muted`, 12 px label style. Rows 56 px high with a hairline between them. Hover `bg-subtle`, selected `bg-selected`.
+- Lives in a card. Header row `bg-muted`, 12 px label style. Rows 56 px high with a hairline between them. Hover `bg-muted`, the only sign that a row can be pressed; selected `bg-selected`.
 - The first column is the link (order number, SKU, name). A click anywhere on the row opens it too.
 - Text aligns left, numbers right, status pills centred under their heading. Money shows 2 decimals.
 - A sorted column shows an arrow and announces it. At most one action button per row; more go into a "⋯" menu.
 - **On phones each row becomes a card:** code and status on the first line, name and amount on the second, date on the third.
 - **Loading:** grey bars in rows of the real height.
+- **Page numbers:** the current page is charcoal with weight 600, like the chosen period; the others are plain. It marks a choice, so it doesn't count as the screen's one charcoal button.
 
 ### 7.7 Empty, loading and error
 
@@ -248,7 +251,7 @@ Icon tile and label on top, the number, then the lamp line. The whole card is on
 |---|---|
 | Nothing yet, and the first one is made here (vendors, purchases, categories) | Kokonut *empty-state*: icon, one sentence, one button. "No vendors yet. Add the companies you buy stock from." **Add vendor** |
 | Nothing yet, and it arrives from elsewhere (orders, customers, applications) | Kokonut *stacked-empty-state*: a small stack of blank cards and one sentence, no button. "No orders yet. They appear here as soon as someone buys." |
-| Filters match nothing | "No orders match these filters." **Clear filters**, inside the table card |
+| Filters match nothing | "No orders match this search or filter." **Clear search and filters**, inside the table card |
 | Loading a list or card | Skeleton in the final size. Nothing jumps when the data arrives. |
 | Loading a whole page or a file that takes a while | Kokonut *loader*, with words: "Preparing the invoice…" It appears only after 400 ms. |
 | It failed | "Couldn't load the orders." **Try again**, and the reference number in small text. The rest of the page keeps working, also when only the file of a chart doesn't arrive. Without internet a request fails at once instead of waiting. |
@@ -276,15 +279,16 @@ Built on Recharts, which the Watermelon UI charts use too. Loaded only on the pa
 
 ### 7.9 Top bar
 
-- **Search** (Kokonut *command-button*): a pill that says "Search orders, products, people", with Ctrl K. It opens a panel: type to find, arrows to move, Enter to open. On phones it is a round icon button.
+- **Search** (Kokonut *command-button*): the dashboard keeps its top-bar search and its icon on phones. Other CRM pages place one wide search control under the title. Ctrl+K opens the panel and focuses its input. Use arrows to move and Enter to choose.
+- **Account:** initials in a circle, alone in the corner. A click opens name, role, Change password and Log out, and rolls out the theme switch and the bell to its left (client request, 28-12-2026). A click elsewhere rolls them back in. Escape goes one step back: from the bell's list to the account, then closed.
 - **Theme** (Kokonut *switch-button*): sun or moon. Light is the default **(our choice)**. The choice is kept on this device.
-- **Bell:** the "Needs attention" list from the dashboard, on every page. A dot shows only when something is waiting.
-- **Profile:** initials in a circle, then name, role, Change password and Log out.
+- **Bell:** the "Needs attention" list from the dashboard, on every page. Its list takes the place of the account's. A dot shows only when something is waiting: on the account button while the bell is hidden, on the bell once it is rolled out.
 
 ### 7.10 Dialogs, drawers and toasts
 
 - **Dialog:** for a short task or a confirmation. The title is a question or the action ("Cancel this order?"). Buttons at the bottom right: the way back first, then the action. On phones they are full width, action on top.
-- **Drawer:** filters and the menu on phones.
+- **Dropdown** (*popover*): opens under its button and leaves the page visible, without a shade. The account and bell dropdowns use the same card colours in each theme. Filters and the date range also use popovers.
+- **Drawer** opens from the left for the mobile menu. Filters never use one.
 - **Toast:** bottom right, bottom centre on phones. 5 seconds; errors stay until closed. A dialog that opens clears the others, so they don't lie on its buttons.
 
 ---
@@ -324,7 +328,7 @@ block-beta
 
 ### 8.2 List
 
-Page title with the count and the main button; a filter row (search, up to 3 filters, More filters, Clear); the table card; pages at the bottom right. On phones the filters open in a drawer with **Show 48 orders**. Details: [frontend.md §7.2](frontend.md).
+Under the title and count, place a wide search bar on the left and one **Filters** button on the right, then the page's main button, such as **Add product** (client request, 28-12-2026). The button shows the active filter count and opens a dropdown, also on phones. A change applies at once. What is active stands as removable chips under the toolbar, with **Clear filters**. The search has its own clear button. On phones search and Filters stay side by side, and the main button stays at the bottom of the screen. See [frontend.md section 7.2](frontend.md).
 
 ### 8.3 Detail
 
@@ -332,7 +336,7 @@ Back link, title with its status pill, then the actions on the right: secondary 
 
 ### 8.4 Form
 
-One column, up to 720 px, sections as cards. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. Details: [frontend.md §7.4](frontend.md).
+Sections as cards. A short form is one column, up to 720 px. **A long one (the product) fills the width:** from about 900 px of room a main column and a side column of 352 px, below that one column. The side column starts with the state and what is missing. It stays in view: it scrolls up with the page until its end shows, then stays there while the longer main column goes on, so the right side is never empty. The room counts, not the window, because the pinned menu takes some of it. Short fields that belong together share a row. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. What gets the focus scrolls clear of that bar. Details: [frontend.md §7.4](frontend.md).
 
 ### 8.5 Log in
 
@@ -366,7 +370,7 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 - **After an action** the page shows the new state straight away and a toast says what happened: "Order SV-000318 marked as packed."
 - Filters, sorting and the page number are in the address, so Back works and a list can be shared.
 - Focus moves to a dialog when it opens and returns to the button that opened it.
-- `/` or Ctrl K opens search. Esc closes whatever is on top.
+- `/` or Ctrl+K opens the shared search. On Orders, Products and Vendors, the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
 
 ---
 
@@ -404,7 +408,7 @@ Design at 390 px, then give it more room.
 |---|---|
 | 0 | One column, drawer menu, tables as cards, main button at the bottom of the screen |
 | 640 px | Dialog buttons side by side |
-| 768 px | Real tables. In the orders table the date stands under the order number. |
+| 768 px | Real tables. A table narrower than 832 px (also with the pinned menu at 1024 px) drops the columns that matter least; in the orders table the date then stands under the order number. |
 | 1024 px | Sidebar rail instead of the drawer menu. Four number cards in a row (2 × 2 below that). Dashboard and detail pages in two columns |
 
 - Everything that can be tapped is at least 44 × 44 px, with 8 px between neighbours.
@@ -419,10 +423,12 @@ Design at 390 px, then give it more room.
 - The rules in [frontend.md §14](frontend.md) apply. For the CRM they also mean:
 - **Focus ring:** 2 px, 2 px away: charcoal in the light theme, white in the dark theme and on the charcoal card. When the whole charcoal card is the link, the ring goes inside its edge, because a white ring can't be seen on the light ground.
 - **Landmarks:** a "Skip to content" link first, then the menu as `nav`, then `main`. One `h1` per page.
-- **Active menu item:** `aria-current="page"`, not just the white pill.
+- **Active menu item:** `aria-current="page"`, not just the white tile.
 - **Charts:** a sentence for screen readers with the main message, arrow keys to read the values, and the table view.
 - **Lamps:** the dot is hidden from screen readers; the sentence is what they read.
-- **Period pills:** a radio group, not separate buttons.
+- **Period switch:** a radio group, not separate buttons.
+- **Result count:** after a search or filter change, a list says once how many it found ("3 products found."). It stays silent on arrival, sorting and paging.
+- **Phone top bar:** `scroll-padding-top` keeps whatever gets the focus from stopping behind it.
 
 ---
 
@@ -435,11 +441,18 @@ The shared names and light values are in `frontend/src/styles/globals.css` ([col
   --color-canvas: var(--sv-grey-100);
   --color-border-input: #7c7c7a;
 
-  --radius-control: 999px;
-  --radius-field: 10px;
-  --radius-badge: 999px;
-  --radius-card: 16px;
-  --radius-dialog: 20px;
+  --radius-control: 8px;
+  --radius-field: 8px;
+  --radius-badge: 6px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+}
+
+/* Below 768 px the top bar (60 px) stays on top: what gets the focus must not stop behind it */
+@media (width < 48rem) {
+  .crm {
+    scroll-padding-top: 4.25rem;
+  }
 }
 
 /* The dark theme, and the one charcoal card of the light theme */

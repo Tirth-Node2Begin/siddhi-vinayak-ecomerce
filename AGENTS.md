@@ -1,3 +1,8 @@
+## Project scope and search
+
+- Read [AGENTS.local.md](AGENTS.local.md) when present for the current working scope.
+- Each page may have at most one search bar. Ctrl+K opens it. In the CRM, place search below the title and group all list filters under one Filters button to its right. The dashboard keeps its top-bar search.
+
 ## Handling credentials
 
 - Keep credentials out of tool output, transcripts and logs. Use tracked source files for searches. Exclude local settings, `.env*`, `.local/`, uploads and logs from content searches.

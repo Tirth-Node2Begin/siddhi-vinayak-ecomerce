@@ -24,7 +24,7 @@ export type Column<T> = {
   right?: boolean;
   /** Line and side in the card that a row is on phones. Without it the column isn't shown there. */
   card?: keyof typeof CARD_PLACES;
-  /** Width, and from which window it is shown: "w-32 max-lg:hidden". Long text needs "whitespace-normal". */
+  /** Width, and from which width of the table it is shown: "w-32 md:@max-[52rem]:hidden". Long text needs "whitespace-normal". */
   className?: string;
 };
 
@@ -86,7 +86,10 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
     );
 
   return (
-    <div aria-busy={!error && (!rows || refetching)} className="md:on-card md:overflow-hidden md:rounded-card md:bg-bg">
+    <div
+      aria-busy={!error && (!rows || refetching)}
+      className="@container md:on-card md:overflow-hidden md:rounded-card md:bg-bg"
+    >
       {heading && <div className="flex items-center justify-between gap-3 pb-3 md:px-5 md:py-4">{heading}</div>}
       {error ? (
         <div className={BOX}>
@@ -104,7 +107,8 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
             <tr
               className={cn(
                 "max-md:hidden",
-                onSort && "max-md:flex max-md:items-center max-md:gap-6 max-md:before:content-['Sort_by']",
+                onSort &&
+                  "max-md:flex max-md:items-center max-md:gap-6 max-md:before:whitespace-nowrap max-md:before:content-['Sort_by']",
               )}
             >
               {columns.map((column) => {
@@ -142,7 +146,7 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
                 className={cn(
                   BOX,
                   "transition max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-4 max-md:gap-y-1 max-md:p-4",
-                  href && "cursor-pointer hover:bg-bg-subtle",
+                  href && "cursor-pointer hover:bg-bg-muted",
                 )}
               >
                 {columns.map((column, position) => (
@@ -150,7 +154,7 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
                     {!row ? (
                       <Skeleton className={cn("my-0.5 inline-block h-4", column.right ? "w-16" : "w-20")} />
                     ) : href && position === 0 ? (
-                      <Link href={href(row)} className="rounded-field underline-offset-4 hover:underline">
+                      <Link href={href(row)} className="block rounded-field font-semibold">
                         {column.cell(row)}
                       </Link>
                     ) : (

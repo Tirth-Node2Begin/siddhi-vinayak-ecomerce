@@ -25,6 +25,8 @@ If the phone can't open it: it must be on the same Wi-Fi, and Windows must treat
 | `http://localhost:8080/phpmyadmin/` | Sign in with the local database account described below. |
 | `http://localhost:8081/` | The finished build, laid out as on the server |
 
+The CRM asks for a login. Use one of the demo accounts that `start.bat` prints, such as `demo.manager@example.com`. The first Owner from the starting data has a temporary password and can't work in the CRM until the page to change it is built.
+
 For phpMyAdmin, use the database account in `backend/config.php` for everyday queries. Database administration uses `root` and the `root` entry in `.local/db-passwords.json`. These settings belong to this project. Keep both files private. On the first start after upgrading an existing setup, restart the local services with `node scripts/local.mjs stop` followed by `node scripts/local.mjs start` to load the new Apache settings.
 
 ```sh

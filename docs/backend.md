@@ -182,7 +182,7 @@ Every error has the same shape:
 | `INVALID_STATUS_TRANSITION` | 409 | Order, purchase or retailer is no longer in the expected status |
 | `OUT_OF_STOCK` | 409 | Not enough stock; `items: [{ variantId, available }]` included |
 | `PRICE_CHANGED` | 409 | The order total differs from `expectedTotalPaise`; a fresh `quote` is included |
-| `PUBLISH_CHECK_FAILED` | 422 | Product can't go live; `missing: ["photo", "prices:SKU-123"]` included |
+| `PUBLISH_CHECK_FAILED` | 422 | Product can't go live, or a change would leave a published one incomplete. `missing` lists `photo`, `variants` (no active one) and `prices:<SKU>`. |
 | `REQUEST_IN_PROGRESS` | 409 | The same `Idempotency-Key` is still being processed |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Same key sent with a different body |
 | `OTP_INVALID` / `OTP_EXPIRED` | 422 | Wrong or expired code, or too many attempts |
@@ -733,7 +733,7 @@ Written in the same transaction as the change, with `before` and `after` showing
 | Area | Actions |
 |---|---|
 | Prices | `variant.prices_changed` |
-| Products | `product.created`, `product.updated`, `product.published`, `product.unpublished`, `product.archived` |
+| Products | `product.created`, `product.updated` (also photos, specifications and datasheet), `product.published`, `product.unpublished`, `product.archived`, `product.restored`, `variant.created`, `variant.updated` |
 | Stock | `stock.adjusted`, `purchase.received`, `purchase.cancelled` |
 | Retailers | `retailer.approved`, `retailer.rejected`, `retailer.suspended`, `retailer.reactivated` |
 | Orders | `order.cancelled_by_staff`, `order.refund_recorded`, `order.payment_recorded` |
@@ -877,8 +877,8 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/products` | `staff:catalog.view` | `q`, `category`, `brand`, `state` (`published` \| `draft` \| `archived`), `page`, `sort` | Product list |
-| POST | `/crm/products` | `staff:catalog.edit` | name, brand, category, model, descriptions, HSN, GST rate, unit | Creates a draft product |
+| GET | `/crm/products` | `staff:catalog.view` | `q`, `category`, `brand` (IDs), `state` (`published` \| `draft` \| `archived`), `page`, `pageSize`, `sort` (`updatedAt` or `name`) | Product list. Without `state`, archived products are left out. |
+| POST | `/crm/products` 🔁 | `staff:catalog.edit` | `{ name, slug?, brandId, categoryId, modelNumber?, shortDescription?, description?, hsnCode, gstRateBp, unit, datasheetUploadId? }` | Creates a draft product |
 | GET | `/crm/products/{id}` | `staff:catalog.view` | — | Full product with variants. `costPricePaise` only with `cost_price.view`. |
 | PATCH | `/crm/products/{id}` | `staff:catalog.edit` | `{ version, …fields }` | Edits product fields |
 | PUT | `/crm/products/{id}/images` | `staff:catalog.edit` | `{ version, images: [{ uploadId, alt?, variantId? }] }` in display order | Replaces the image list |
@@ -887,7 +887,7 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | POST | `/crm/products/{id}/unpublish` | `staff:catalog.edit` | `{ version }` | Hides it from the website |
 | POST | `/crm/products/{id}/archive` | `staff:catalog.edit` | `{ version }` | Hides it everywhere (also unpublishes) |
 | POST | `/crm/products/{id}/restore` | `staff:catalog.edit` | `{ version }` | Undoes archive (stays unpublished) |
-| POST | `/crm/products/{id}/variants` | `staff:catalog.edit` (+ `prices.edit` if prices are sent) | `{ sku, label, options, lowStockLevel, mrpPaise?, customerPricePaise?, retailerPricePaise? }` | Adds a variant (prices can be set later) |
+| POST | `/crm/products/{id}/variants` 🔁 | `staff:catalog.edit` (+ `prices.edit` if prices are sent) | `{ sku, label, options: [{ name, value }], lowStockLevel, sortOrder?, isActive?, mrpPaise?, customerPricePaise?, retailerPricePaise? }` | Adds a variant (prices can be set later) |
 | PATCH | `/crm/variants/{id}` | `staff:catalog.edit` | `{ version, sku?, label?, options?, lowStockLevel?, isActive?, sortOrder? }` | Edits a variant (not prices) |
 | PATCH | `/crm/variants/{id}/prices` | `staff:prices.edit` | `{ version, mrpPaise, customerPricePaise, retailerPricePaise }` | Sets prices (retailer ≤ customer ≤ MRP) |
 | GET | `/crm/categories` | `staff:catalog.view` | — | Category tree |
@@ -895,10 +895,24 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | PATCH | `/crm/categories/{id}` | `staff:catalog.edit` | fields | Edits; an old slug is kept as a redirect |
 | DELETE | `/crm/categories/{id}` | `staff:catalog.edit` | — | Only if it has no products and no subcategories |
 | GET | `/crm/brands` | `staff:catalog.view` | — | Brand list |
+| GET | `/crm/gst-rates` | `staff:catalog.view` | — | The GST rates from `settings.pricing.allowedGstRatesBp` |
 | POST | `/crm/brands` | `staff:catalog.edit` | `{ name, slug?, logoUploadId? }` | Adds a brand |
 | PATCH | `/crm/brands/{id}` | `staff:catalog.edit` | fields, `isActive` | Edits or deactivates a brand |
 | POST | `/crm/uploads` | staff with the upload permission for `purpose` (7.10) | multipart `{ file, purpose }` | Uploads a file and returns `{ uploadId, url? }` (`url` only for public files) |
 | GET | `/crm/files/{uploadId}` | staff with the view permission for the file's purpose (7.10) | `download` | Sends the file |
+
+**Built so far:** everything above for products and variants, the `GET` of categories, brands and GST rates, and the files. Adding and editing categories and brands comes with their own screens.
+
+How the product endpoints behave:
+- **Answers:** a change answers `{ id, version }` of the row it wrote. The categories, brands and GST rates come as `{ items: […] }`.
+- **Versions:** product changes raise the product's `version`; variant changes raise the variant's. Every variant change also sets the product's `updatedAt`, `updatedById` and `searchText`. `VERSION_CONFLICT` always names the product's last change.
+- **One at a time:** every change locks the product row first, so publishing and switching off a variant at the same moment can't leave an incomplete product on the website.
+- **Published products** go through the publish check after every change. If it fails, nothing is saved.
+- **Archived products** can only be restored. Any other change, and any state step that doesn't fit, answers `409 INVALID_STATUS_TRANSITION`.
+- **Fields that belong elsewhere** (prices on a general edit, cost, stock, publication) are refused with `422`, not dropped.
+- **Slugs:** an address that another product had before is refused. Taking back a product's own old address removes its redirect.
+- **Files:** a photo or datasheet must already belong to the product, or be a fresh upload of the same staff member with the right purpose. One that is removed becomes `TEMP` and expires at once, for the clean-up job.
+- `publishedAt` is the first publication and stays when the product is hidden.
 
 ### 8.9 CRM: inventory, vendors and purchases
 

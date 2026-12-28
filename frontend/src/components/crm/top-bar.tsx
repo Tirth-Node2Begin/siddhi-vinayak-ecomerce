@@ -1,24 +1,19 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { Bell, KeyRound, LogOut, MenuIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useRef, useState } from "react";
+import { Button, buttonClass } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { Sheet } from "@/components/ui/sheet";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { useMe, usePermissions } from "@/hooks/use-permissions";
-import { getOrders, getVendors } from "@/lib/crm-api";
-import { qk } from "@/lib/query-keys";
-import { ORDER_STATUSES } from "@/shared/constants";
+import { useMe } from "@/hooks/use-permissions";
+import { cn } from "@/lib/cn";
 import { AttentionList } from "./attention-list";
-import { CommandSearch } from "./command-search";
+import { CrmSearch } from "./crm-search";
 import { Logo, LogoTile } from "./logo";
-import { menuFor } from "./menu";
 import { LogOutLink, MainMenu } from "./sidebar";
 import { ThemeSwitch } from "./theme-switch";
 
@@ -38,7 +33,6 @@ function MenuDrawer() {
         </Button>
       </Tooltip>
       <Sheet
-        side="left"
         title={
           <>
             <span className="sr-only">Menu</span>
@@ -52,10 +46,6 @@ function MenuDrawer() {
         <div className="-mx-2">
           <MainMenu onChoose={() => setOpen(false)} />
           <div className="mt-4 border-t border-border pt-3">
-            <div className="flex items-center justify-between px-4 text-sm md:hidden">
-              Dark theme
-              <ThemeSwitch />
-            </div>
             <LogOutLink />
           </div>
         </div>
@@ -64,156 +54,119 @@ function MenuDrawer() {
   );
 }
 
-function SampleTag() {
-  // a finger can't hover, so a tap shows the sentence too
-  const [open, setOpen] = useState(false);
-  return (
-    <Tooltip
-      label="These are made-up orders. Changes last until you reload the page."
-      side="bottom"
-      open={open}
-      onClick={() => setOpen(!open)}
-      onBlur={() => setOpen(false)}
-    >
-      <button type="button" className="mr-auto flex min-h-11 shrink-0 cursor-pointer items-center lg:mr-0">
-        <span className="rounded-badge bg-bg px-2.5 text-xs/6.5 font-semibold text-text-secondary">
-          Sample<span className="max-[23rem]:sr-only"> data</span>
-        </span>
-      </button>
-    </Tooltip>
-  );
-}
+const Dot = ({ className }: { className: string }) => (
+  <span aria-hidden className={cn("absolute size-2.5 rounded-full bg-warning ring-2 ring-bg", className)} />
+);
 
-function Search() {
+const LINK = cn(buttonClass({ variant: "ghost" }), "justify-start gap-3 rounded-badge px-3 text-[15px]/5 font-normal");
+
+/** The initials. A click opens the account and rolls out the theme switch and the bell beside it; until then the dot is here. */
+function Account() {
   const { data: me } = useMe();
-  const { can } = usePermissions();
-  // shortcut: finds the latest 100 orders and the first 25 vendors, ask the API while typing when there are more
-  const { data: orders } = useQuery({
-    queryKey: qk.crm.orders({ pageSize: 100 }),
-    queryFn: () => getOrders({ pageSize: 100 }),
-    enabled: can("orders.view"),
-  });
-  const { data: vendors } = useQuery({
-    queryKey: qk.crm.vendors({}),
-    queryFn: () => getVendors({}),
-    enabled: can("purchases.view"),
-  });
-  return (
-    <CommandSearch
-      groups={[
-        { label: "Pages", links: menuFor(me?.permissions ?? []).flatMap((group) => group.entries) },
-        {
-          label: "Orders",
-          codes: true,
-          links: (orders?.items ?? []).map((order) => ({
-            href: `/crm/orders/view/?id=${order.id}`,
-            label: order.orderNumber,
-            hint: `${order.buyerName} · ${order.city} · ${ORDER_STATUSES[order.status].label}`,
-          })),
-        },
-        {
-          label: "Vendors",
-          links: (vendors?.items ?? []).map((vendor) => ({
-            href: `/crm/vendors/?q=${encodeURIComponent(vendor.name)}`,
-            label: vendor.name,
-            hint: [vendor.city, vendor.contactPerson].filter(Boolean).join(" · "),
-          })),
-        },
-      ]}
-    />
-  );
-}
-
-function NeedsAttention() {
-  const [open, setOpen] = useState(false);
   const { data } = useDashboard();
   const waiting = !!data?.attention.length;
-  return (
-    <Popover
-      label="Needs attention"
-      open={open}
-      onOpenChange={setOpen}
-      trigger={
-        <Tooltip label="Needs attention" side="bottom">
-          <Button
-            size="icon"
-            aria-label={waiting ? "Needs attention: work is waiting" : "Needs attention"}
-            className="relative"
-          >
-            <Bell aria-hidden className="size-5" />
-            {waiting && (
-              <span
-                aria-hidden
-                className="absolute top-2.5 right-2.5 size-2.5 rounded-badge bg-warning ring-2 ring-bg"
-              />
-            )}
-          </Button>
-        </Tooltip>
-      }
-    >
-      <CardTitle className="mb-1">Needs attention</CardTitle>
-      <AttentionList onChoose={() => setOpen(false)} />
-    </Popover>
-  );
-}
+  // the bell's list takes the place of the account's; closing it leads back there
+  const [panel, setPanel] = useState<"account" | "bell" | null>(null);
+  const open = panel !== null;
+  const close = () => setPanel(null);
+  const group = useRef<HTMLDivElement>(null);
+  // the buttons, the other of the two lists, or <html>, which gets every click while the theme changes
+  const isOurs = (target: EventTarget | null) =>
+    target === document.documentElement ||
+    (target instanceof Element && (!!group.current?.contains(target) || !!target.closest('[role="dialog"]')));
 
-function Profile() {
-  const { data: me } = useMe();
   const initials = me?.name
     .split(" ")
     .map((word) => word[0])
     .slice(0, 2)
     .join("");
+  const name = me ? `${me.name}, your account` : "Your account";
   return (
-    <Menu
-      trigger={
-        <Tooltip label={me?.name ?? ""} side="bottom">
-          <Button size="icon" aria-label={me ? `${me.name}, your account` : "Your account"}>
-            {initials}
-          </Button>
-        </Tooltip>
-      }
-    >
-      <MenuLabel>
-        <span className="block font-semibold text-text">{me?.name}</span>
-        {me?.role}
-      </MenuLabel>
-      <MenuSeparator />
-      <MenuItem asChild>
-        <Link href="/crm/account/">
+    <div ref={group} className="flex">
+      <div
+        className={cn(
+          "grid transition-all duration-240",
+          open ? "grid-cols-[1fr]" : "invisible translate-x-6 grid-cols-[0fr] opacity-0",
+        )}
+      >
+        <div className="flex min-w-0 justify-end gap-2 *:last:mr-2">
+          <ThemeSwitch />
+          <Popover
+            label="Needs attention"
+            open={panel === "bell"}
+            onOpenChange={(next) => setPanel((now) => (next ? "bell" : now && "account"))}
+            onInteractOutside={(event) => (isOurs(event.target) ? event.preventDefault() : close())}
+            trigger={
+              <Tooltip label="Needs attention" side="bottom">
+                <Button
+                  size="icon"
+                  aria-label={waiting ? "Needs attention: work is waiting" : "Needs attention"}
+                  className="relative rounded-full"
+                >
+                  <Bell aria-hidden className="size-5" />
+                  {waiting && <Dot className="top-2.5 right-2.5" />}
+                </Button>
+              </Tooltip>
+            }
+          >
+            <CardTitle className="mb-1">Needs attention</CardTitle>
+            <AttentionList onChoose={close} />
+          </Popover>
+        </div>
+      </div>
+      <Popover
+        label="Your account"
+        open={panel === "account"}
+        onOpenChange={(next) => setPanel(next ? "account" : null)}
+        onInteractOutside={(event) => isOurs(event.target) && event.preventDefault()}
+        className="flex w-52 flex-col rounded-field p-1.5"
+        trigger={
+          <Tooltip label={me?.name ?? ""} side="bottom">
+            <Button
+              size="icon"
+              aria-label={waiting && !open ? `${name}: work is waiting` : name}
+              className="relative rounded-full"
+            >
+              {initials}
+              {waiting && !open && <Dot className="top-0.5 right-0.5" />}
+            </Button>
+          </Tooltip>
+        }
+      >
+        <p className="px-3 py-2 text-sm text-text-secondary">
+          <span className="block font-semibold text-text">{me?.name}</span>
+          {me?.role}
+        </p>
+        <hr className="my-1.5 border-border" />
+        <Link href="/crm/account/" onClick={close} className={LINK}>
           <KeyRound aria-hidden className="size-5" />
           Change password
         </Link>
-      </MenuItem>
-      <MenuItem asChild>
-        <Link href="/crm/login/">
+        <Link href="/crm/login/?logout=1" onClick={close} className={LINK}>
           <LogOut aria-hidden className="size-5" />
           Log out
         </Link>
-      </MenuItem>
-    </Menu>
+      </Popover>
+    </div>
   );
 }
 
 /** Stays on top on phones. From 1024 px it stands beside the page title, which leaves `--tools` free for it (Shell). */
-export function TopBar() {
+export function TopBar({ dashboard }: { dashboard: boolean }) {
   return (
-    <header className="sticky top-0 z-10 flex items-center gap-2 bg-canvas py-2 md:static md:pt-4 md:pb-0 lg:absolute lg:top-0 lg:right-6 lg:w-(--tools) lg:justify-end">
-      <MenuDrawer />
-      <Link
-        href="/crm/"
-        aria-label="Dashboard"
-        className="relative rounded-field after:absolute after:-inset-1 max-[23rem]:hidden lg:hidden"
-      >
-        <LogoTile />
-      </Link>
-      <SampleTag />
-      <Search />
-      <span className="max-md:hidden">
-        <ThemeSwitch />
-      </span>
-      <NeedsAttention />
-      <Profile />
+    <header className="sticky top-0 z-10 flex items-center justify-end gap-2 bg-canvas py-2 md:static md:pt-4 md:pb-0 lg:absolute lg:top-0 lg:right-6 lg:w-(--tools)">
+      <div className="mr-auto flex items-center gap-2 lg:hidden">
+        <MenuDrawer />
+        <Link
+          href="/crm/"
+          aria-label="Dashboard"
+          className="relative rounded-field after:absolute after:-inset-1 max-[23rem]:hidden"
+        >
+          <LogoTile />
+        </Link>
+      </div>
+      {dashboard && <CrmSearch />}
+      <Account />
     </header>
   );
 }

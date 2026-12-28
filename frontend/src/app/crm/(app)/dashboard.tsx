@@ -34,10 +34,11 @@ function Greeting() {
   if (!me) {
     return (
       <PageHeader
+        toolbar={null}
         title={
           <>
             <span className="sr-only">Dashboard</span>
-            <Skeleton className="my-0.5 h-6.5 w-60 md:h-7.5" />
+            <Skeleton className="my-0.5 h-7.5 w-60 md:h-8.5 xl:h-10" />
           </>
         }
         note={<Skeleton className="h-6 w-48" />}
@@ -48,7 +49,7 @@ function Greeting() {
   const now = new Date();
   const time = Number(hour.format(now));
   const greeting = time < 12 ? "Good morning" : time < 17 ? "Good afternoon" : "Good evening";
-  return <PageHeader title={`${greeting}, ${me.name.split(" ")[0]}`} note={formatFullDate(now)} />;
+  return <PageHeader toolbar={null} title={`${greeting}, ${me.name.split(" ")[0]}`} note={formatFullDate(now)} />;
 }
 
 export function Dashboard() {

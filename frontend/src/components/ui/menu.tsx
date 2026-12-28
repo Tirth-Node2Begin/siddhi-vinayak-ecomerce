@@ -33,7 +33,7 @@ export function MenuItem({ danger, className, ...props }: ItemProps) {
     <Radix.Item
       {...props}
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-3 rounded-field px-3 text-[15px]/5 -outline-offset-2 select-none",
+        "flex min-h-11 cursor-pointer items-center gap-3 rounded-badge px-3 text-[15px]/5 -outline-offset-2 select-none",
         "data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-bg-muted",
         danger && "text-danger",
         className,

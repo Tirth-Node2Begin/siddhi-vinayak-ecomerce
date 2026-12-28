@@ -60,5 +60,37 @@
     ["Gujarat", null],
     ["constructor", null],
     ["", null]
+  ],
+  "sku": [
+    ["TSL-70-57", "TSL-70-57"],
+    [" tsl-70-57 ", "TSL-70-57"],
+    ["A/1_2.B", "A/1_2.B"],
+    ["AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDD", "AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDD"],
+    ["AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDE", null],
+    ["TSL 70", null],
+    ["-70", null],
+    ["टी-70", null],
+    ["", null]
+  ],
+  "slug": [
+    ["test-led-street-light", "test-led-street-light"],
+    [" fan-450 ", "fan-450"],
+    ["Fan-450", null],
+    ["fan--450", null],
+    ["fan-", null],
+    ["fan 450", null],
+    ["fan/450", null],
+    ["", null]
+  ],
+  "hsn": [
+    ["9405", "9405"],
+    ["940542", "940542"],
+    [" 94054200 ", "94054200"],
+    ["940", null],
+    ["94054", null],
+    ["9405420", null],
+    ["940542001", null],
+    ["94O5", null],
+    ["", null]
   ]
 }

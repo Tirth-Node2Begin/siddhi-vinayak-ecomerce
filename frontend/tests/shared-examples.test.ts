@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
-import { isValidGstin } from "@/shared/gst";
+import { exFromIncl, inclGst, isValidGstin } from "@/shared/gst";
 import { DEFAULT_ROLES, PERMISSIONS } from "@/shared/permissions";
+import { priceErrors } from "@/shared/pricing";
 import * as rules from "@/shared/schemas/common";
 import fields from "../../shared-tests/fields.json";
 import gstins from "../../shared-tests/gstin.json";
 import access from "../../shared-tests/permissions.json";
+import money from "../../shared-tests/prices.json";
 
 // The same examples run against PHP in backend/tests/Unit/
 const schemas = { ...rules, state: rules.stateCode };
@@ -23,4 +25,18 @@ test("GSTIN check digit and state code", () => {
 test("permissions and starting roles are the ones in PHP", () => {
   expect(PERMISSIONS).toEqual(access.permissions);
   expect(DEFAULT_ROLES).toEqual(access.roles);
+});
+
+test("prices of a variant", () => {
+  for (const { wrong, ...prices } of money.prices) {
+    expect(Object.keys(priceErrors(prices)).sort(), JSON.stringify(prices)).toEqual([...wrong].sort());
+  }
+});
+
+test("prices typed with GST", () => {
+  for (const { why, inclPaise, gstRateBp, exPaise, paidPaise } of money.gst) {
+    const typed = exFromIncl(inclPaise, gstRateBp);
+    expect(typed, why).toEqual({ exPaise, exact: paidPaise === inclPaise });
+    expect(inclGst(typed.exPaise, gstRateBp), why).toBe(paidPaise);
+  }
 });
