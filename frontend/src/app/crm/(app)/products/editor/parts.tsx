@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, FileText, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ON_ROW } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -106,9 +106,6 @@ export function FileLink({ url, name }: { url: string; name: string }) {
     </a>
   );
 }
-
-/** For a ghost button on a `bg-muted` row, where its usual hover can't be seen */
-export const ON_ROW = "hover:bg-bg-selected";
 
 type RowButtonsProps = {
   /** "photo 2", for screen readers */

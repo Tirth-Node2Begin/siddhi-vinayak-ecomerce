@@ -36,40 +36,16 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
     label: "Sell",
     entries: [
       { href: "/crm/orders/", label: "Orders", icon: ShoppingCart, permission: "orders.view" },
-      {
-        href: "/crm/customers/",
-        label: "Customers",
-        icon: Users,
-        permission: "customers.view",
-        soon: "show every customer with their addresses and orders",
-      },
-      {
-        href: "/crm/retailers/",
-        label: "Retailers",
-        icon: Store,
-        permission: "customers.view",
-        soon: "show new retailers with their documents, so you can approve or reject them",
-      },
+      { href: "/crm/customers/", label: "Customers", icon: Users, permission: "customers.view" },
+      { href: "/crm/retailers/", label: "Retailers", icon: Store, permission: "customers.view" },
     ],
   },
   {
     label: "Catalogue",
     entries: [
       { href: "/crm/products/", label: "Products", icon: Package, permission: "catalog.view" },
-      {
-        href: "/crm/categories/",
-        label: "Categories",
-        icon: FolderTree,
-        permission: "catalog.view",
-        soon: "sort the products into groups, such as Lighting and Street lights",
-      },
-      {
-        href: "/crm/brands/",
-        label: "Brands",
-        icon: Tag,
-        permission: "catalog.view",
-        soon: "hold the brands you sell",
-      },
+      { href: "/crm/categories/", label: "Categories", icon: FolderTree, permission: "catalog.view" },
+      { href: "/crm/brands/", label: "Brands", icon: Tag, permission: "catalog.view" },
     ],
   },
   {

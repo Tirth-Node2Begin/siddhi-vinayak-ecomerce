@@ -128,9 +128,12 @@ final class UploadService
     public function open(StaffActor $actor, string $uploadId, bool $download): Response
     {
         $row = $this->db->one(
-            "SELECT * FROM uploads WHERE id = ? AND isPrivate = 1
-                AND (status = 'ATTACHED' OR (status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?))",
-            [$uploadId, $actor->id, Clock::now()],
+            // a retailer's document only as long as the application uses it
+            "SELECT * FROM uploads u WHERE id = ? AND isPrivate = 1
+                AND (status = 'ATTACHED' OR (status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?))
+                AND (purpose <> 'RETAILER_DOCUMENT' OR (status = 'ATTACHED' AND (expiresAt IS NULL OR expiresAt > ?)
+                    AND EXISTS (SELECT 1 FROM retailer_documents d WHERE d.uploadId = u.id AND d.supersededAt IS NULL)))",
+            [$uploadId, $actor->id, Clock::now(), Clock::now()],
         );
         if ($row === null) {
             throw AppError::notFound();

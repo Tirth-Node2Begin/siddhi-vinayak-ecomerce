@@ -18,6 +18,11 @@ final class PermissionMatrixTest extends ApiTestCase
         'GET /crm/categories' => 'catalog.view',
         'GET /crm/brands' => 'catalog.view',
         'GET /crm/gst-rates' => 'catalog.view',
+        'POST /crm/categories' => 'catalog.edit',
+        'PATCH /crm/categories/{id}' => 'catalog.edit',
+        'DELETE /crm/categories/{id}' => 'catalog.edit',
+        'POST /crm/brands' => 'catalog.edit',
+        'PATCH /crm/brands/{id}' => 'catalog.edit',
         'POST /crm/products' => 'catalog.edit',
         'PATCH /crm/products/{id}' => 'catalog.edit',
         'PUT /crm/products/{id}/images' => 'catalog.edit',
@@ -29,6 +34,15 @@ final class PermissionMatrixTest extends ApiTestCase
         'POST /crm/products/{id}/variants' => 'catalog.edit',
         'PATCH /crm/variants/{id}' => 'catalog.edit',
         'PATCH /crm/variants/{id}/prices' => 'prices.edit',
+        'GET /crm/orders/{id}' => 'orders.view',
+        'GET /crm/customers' => 'customers.view',
+        'GET /crm/customers/{id}' => 'customers.view',
+        'GET /crm/retailers' => 'customers.view',
+        'GET /crm/retailers/{id}' => 'customers.view',
+        'POST /crm/retailers/{id}/approve' => 'retailers.approve',
+        'POST /crm/retailers/{id}/reject' => 'retailers.approve',
+        'POST /crm/retailers/{id}/suspend' => 'retailers.approve',
+        'POST /crm/retailers/{id}/reactivate' => 'retailers.approve',
     ];
     /** They have tests of their own: login is public, the purpose of a file decides the permission, logout ends the login. */
     private const ELSEWHERE = ['POST /crm/auth/login', 'POST /crm/auth/logout', 'POST /crm/uploads', 'GET /crm/files/{id}'];

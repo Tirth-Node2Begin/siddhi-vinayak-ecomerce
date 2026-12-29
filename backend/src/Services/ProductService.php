@@ -21,8 +21,11 @@ use App\Validators\ProductFields;
  */
 final class ProductService
 {
+    private readonly CatalogueRecords $records;
+
     public function __construct(private readonly Db $db, private readonly AuditService $audit)
     {
+        $this->records = new CatalogueRecords($db);
     }
 
     /**
@@ -32,17 +35,14 @@ final class ProductService
     public function create(StaffActor $actor, Context $ctx, array $fields): array
     {
         $actor->assertCan('catalog.edit');
-        $fields['slug'] ??= trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($fields['name'])), '-');
-        if ($fields['slug'] === '') {
-            throw AppError::fields(['slug' => 'Fill in this field.']); // a name without any English letter
-        }
+        $fields['slug'] ??= CatalogueRecords::slugFrom($fields['name'], 220);
 
         return $this->db->transaction(function () use ($actor, $ctx, $fields): array {
             $id = Uuid::v7();
             $this->checkFields($actor, $fields, null);
-            $this->writeSlug($id, $fields['slug'], fn () => $this->db->insert('products', $fields + [
+            $this->records->writeSlug('PRODUCT', $id, null, $fields['slug'], fn () => $this->db->insert('products', $fields + [
                 'id' => $id,
-                'searchText' => $this->searchText(['id' => $id] + $fields),
+                'searchText' => $this->records->searchText(['id' => $id] + $fields),
                 'updatedById' => $actor->id,
                 'createdAt' => Clock::now(),
                 'updatedAt' => Clock::now(),
@@ -66,17 +66,15 @@ final class ProductService
             unset($fields['version']);
             $this->checkFields($actor, $fields, $product);
 
-            $newSlug = $fields['slug'] ?? $product['slug'];
-            $save = fn () => $this->saveProduct($actor, $product, $fields);
-            if ($newSlug === $product['slug']) {
-                $version = $save();
-            } else {
-                $version = $this->writeSlug($id, $newSlug, $save);
-                $this->db->run("DELETE FROM slug_redirects WHERE entity = 'PRODUCT' AND oldSlug = ?", [$newSlug]);
-                $this->db->insert('slug_redirects', ['id' => Uuid::v7(), 'entity' => 'PRODUCT', 'oldSlug' => $product['slug'], 'entityId' => $id]);
-            }
+            $version = $this->records->writeSlug(
+                'PRODUCT',
+                $id,
+                $product['slug'],
+                $fields['slug'] ?? $product['slug'],
+                fn () => $this->saveProduct($actor, $product, $fields),
+            );
             if (array_key_exists('datasheetUploadId', $fields) && $fields['datasheetUploadId'] !== $product['datasheetUploadId']) {
-                $this->release([$product['datasheetUploadId']]);
+                $this->records->release([$product['datasheetUploadId']]);
             }
             $this->audit->write($actor, $ctx, 'product.updated', 'product', $id, $product, $fields);
 
@@ -100,7 +98,7 @@ final class ProductService
 
             $errors = [];
             foreach ($body['images'] as $i => $image) {
-                if (!in_array($image['uploadId'], $attached, true) && !$this->attach($actor, $image['uploadId'], 'PRODUCT_IMAGE')) {
+                if (!in_array($image['uploadId'], $attached, true) && !$this->records->attach($actor, $image['uploadId'], 'PRODUCT_IMAGE')) {
                     $errors["images.$i.uploadId"] = 'This photo is no longer available. Upload it again.';
                 }
                 if ($image['variantId'] !== null && !in_array($image['variantId'], $variantIds, true)) {
@@ -115,7 +113,7 @@ final class ProductService
             foreach ($body['images'] as $i => $image) {
                 $this->db->insert('product_images', ['id' => Uuid::v7(), 'productId' => $id, 'sortOrder' => $i] + $image);
             }
-            $this->release(array_diff($attached, array_column($body['images'], 'uploadId')));
+            $this->records->release(array_diff($attached, array_column($body['images'], 'uploadId')));
             $version = $this->saveProduct($actor, $product);
             $this->audit->write($actor, $ctx, 'product.updated', 'product', $id, ['images' => $before], ['images' => $body['images']]);
 
@@ -251,7 +249,7 @@ final class ProductService
             if (isset($fields['options'])) {
                 $row['options'] = self::optionsJson($fields['options']);
             }
-            $this->writeSku(fn () => $this->change('product_variants', $id, $row));
+            $this->writeSku(fn () => $this->records->change('product_variants', $id, $row));
             $this->saveProduct($actor, $product, raiseVersion: false);
             $before = ['isActive' => (bool) $variant['isActive'], 'options' => ProductQueryService::options($variant['options'])] + $variant;
             if (isset($fields['options'])) {
@@ -313,38 +311,25 @@ final class ProductService
     {
         $isNew = fn (string $key): bool => isset($fields[$key]) && $fields[$key] !== ($product[$key] ?? null);
         $errors = [];
-        if ($isNew('brandId') && $this->db->value('SELECT 1 FROM brands WHERE id = ? AND isActive = 1', [$fields['brandId']]) === null) {
+        if ($isNew('brandId') && $this->db->value('SELECT isActive FROM brands WHERE id = ? LOCK IN SHARE MODE', [$fields['brandId']]) !== 1) {
             $errors['brandId'] = 'Choose one from the list.';
         }
-        if ($isNew('categoryId') && $this->db->value('SELECT 1 FROM categories WHERE id = ? AND isActive = 1', [$fields['categoryId']]) === null) {
+        // locked until the end: a category can't be deleted, moved or renamed between this check and the save
+        if ($isNew('categoryId') && $this->db->value(
+            'SELECT c.isActive AND COALESCE(parent.isActive, 1) FROM categories c LEFT JOIN categories parent ON parent.id = c.parentId
+             WHERE c.id = ? LOCK IN SHARE MODE',
+            [$fields['categoryId']],
+        ) !== 1) {
             $errors['categoryId'] = 'Choose one from the list.';
         }
         if ($isNew('gstRateBp') && !in_array($fields['gstRateBp'], ProductQueryService::allowedGstRates($this->db), true)) {
             $errors['gstRateBp'] = 'Choose one from the list.';
         }
-        if ($isNew('datasheetUploadId') && !$this->attach($actor, $fields['datasheetUploadId'], 'PRODUCT_DATASHEET')) {
+        if ($isNew('datasheetUploadId') && !$this->records->attach($actor, $fields['datasheetUploadId'], 'PRODUCT_DATASHEET')) {
             $errors['datasheetUploadId'] = 'This file is no longer available. Upload it again.';
         }
         if ($errors !== []) {
             throw AppError::fields($errors);
-        }
-    }
-
-    /** Links a file this staff member has just uploaded. false: it isn't theirs, is used elsewhere, or is too old. */
-    private function attach(StaffActor $actor, string $uploadId, string $purpose): bool
-    {
-        return $this->db->run(
-            "UPDATE uploads SET status = 'ATTACHED', expiresAt = NULL
-             WHERE id = ? AND purpose = ? AND status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?",
-            [$uploadId, $purpose, $actor->id, Clock::now()],
-        )->rowCount() === 1;
-    }
-
-    /** @param array<string|null> $uploadIds files nothing links to any more; the clean-up job deletes them */
-    private function release(array $uploadIds): void
-    {
-        foreach ($uploadIds as $uploadId) {
-            $this->db->run("UPDATE uploads SET status = 'TEMP', expiresAt = ? WHERE id = ?", [Clock::now(), $uploadId]);
         }
     }
 
@@ -358,8 +343,8 @@ final class ProductService
     {
         $after = $changes + $product;
         $version = $product['version'] + ($raiseVersion ? 1 : 0);
-        $this->change('products', $product['id'], $changes + [
-            'searchText' => $this->searchText($after),
+        $this->records->change('products', $product['id'], $changes + [
+            'searchText' => $this->records->searchText($after),
             'version' => $version,
             'updatedById' => $actor->id,
             'updatedAt' => Clock::now(),
@@ -396,43 +381,6 @@ final class ProductService
         return $missing;
     }
 
-    /** @param array<string, mixed> $product */
-    private function searchText(array $product): string
-    {
-        $names = $this->db->one(
-            'SELECT b.name AS brand, c.name AS category, parent.name AS parent
-             FROM brands b JOIN categories c LEFT JOIN categories parent ON parent.id = c.parentId WHERE b.id = ? AND c.id = ?',
-            [$product['brandId'], $product['categoryId']],
-        ) ?? [];
-        $words = [$product['name'], $product['modelNumber'], ...array_values($names)];
-        foreach ($this->db->all('SELECT sku, label FROM product_variants WHERE productId = ? ORDER BY sortOrder, sku', [$product['id']]) as $variant) {
-            array_push($words, $variant['sku'], $variant['label']);
-        }
-
-        return mb_strtolower(implode(' ', array_filter($words, is_string(...))));
-    }
-
-    /**
-     * The old addresses are read after the write: the unique index has then made us wait for anyone who is giving
-     * this address up.
-     *
-     * @template T
-     * @param callable(): T $write
-     * @return T
-     */
-    private function writeSlug(string $productId, string $slug, callable $write): mixed
-    {
-        $taken = fn () => new AppError('CONFLICT', 'Another product already uses this address.', ['fields' => ['slug' => 'Another product already uses this address.']]);
-        try {
-            $result = $write();
-        } catch (\PDOException $error) {
-            throw Db::isDuplicateKey($error) ? $taken() : $error;
-        }
-        $owner = $this->db->value("SELECT entityId FROM slug_redirects WHERE entity = 'PRODUCT' AND oldSlug = ?", [$slug]);
-
-        return $owner === null || $owner === $productId ? $result : throw $taken();
-    }
-
     private function writeSku(callable $write): void
     {
         try {
@@ -442,13 +390,6 @@ final class ProductService
                 ? new AppError('CONFLICT', 'Another variant already uses this SKU.', ['fields' => ['sku' => 'Another variant already uses this SKU.']])
                 : $error;
         }
-    }
-
-    /** @param array<string, mixed> $values column => value; the columns come from our validators */
-    private function change(string $table, string $id, array $values): void
-    {
-        $set = implode(', ', array_map(fn (string $column) => "`$column` = ?", array_keys($values)));
-        $this->db->run("UPDATE `$table` SET $set WHERE id = ?", [...array_values($values), $id]);
     }
 
     /** @param list<array{name: string, value: string}> $options */

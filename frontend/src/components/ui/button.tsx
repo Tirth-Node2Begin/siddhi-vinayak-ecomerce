@@ -30,6 +30,9 @@ export const buttonClass = ({ variant = "secondary", size = "md" }: Look = {}) =
     SIZES[size].button,
   );
 
+/** For a ghost button on a `bg-muted` row, where its usual hover can't be seen */
+export const ON_ROW = "hover:bg-bg-selected";
+
 type Props = ComponentProps<"button"> & Look & { loading?: boolean };
 
 function swallow(event: MouseEvent) {

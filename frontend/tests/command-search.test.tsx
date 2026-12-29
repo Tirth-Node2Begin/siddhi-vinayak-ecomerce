@@ -41,6 +41,8 @@ afterEach(() => {
 test.each([
   ["/crm/orders/", "orders"],
   ["/crm/products/", "products"],
+  ["/crm/customers/", "customers"],
+  ["/crm/retailers/", "retailers"],
   ["/crm/vendors/", "vendors"],
 ])("Ctrl K searches the full list at %s and keeps other filters", async (path, list) => {
   history.replaceState(null, "", path + "?q=old&page=3&sort=name");

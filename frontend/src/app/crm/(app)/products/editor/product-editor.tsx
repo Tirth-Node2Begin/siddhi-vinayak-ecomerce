@@ -23,7 +23,7 @@ import {
   type ProductState,
 } from "@/lib/crm-api";
 import { formatDateInSentence } from "@/lib/format";
-import { qk } from "@/lib/query-keys";
+import { qk, refreshProductLists } from "@/lib/query-keys";
 import { productPricesSchema, productSchema, type ProductForm } from "@/shared/schemas/product";
 import { lastProductList } from "../last-list";
 import { Basics } from "./basics";
@@ -212,7 +212,7 @@ export function ProductEditor({ product, brands, categories, gstRates }: Props) 
   /** Gets what the server has now. When that fails, what was saved is saved all the same. */
   async function refresh(id: string, after: { state?: ProductState; load: boolean }) {
     const queryKey = qk.crm.product(id);
-    void queryClient.invalidateQueries({ queryKey: qk.crm.products() });
+    void refreshProductLists(queryClient);
     await queryClient.cancelQueries({ queryKey });
     if (after.state) {
       queryClient.setQueryData<ProductDetail | null>(queryKey, (old) => old && { ...old, state: after.state! });
@@ -267,7 +267,7 @@ export function ProductEditor({ product, brands, categories, gstRates }: Props) 
       fail(error, form);
       const loggedOut = error instanceof SaveError && error.reason instanceof ApiError && error.reason.status === 401;
       if (base.id && base !== baseline) {
-        void queryClient.invalidateQueries({ queryKey: qk.crm.products() });
+        void refreshProductLists(queryClient);
         // not when logged out: that would lead to the login page
         if (!loggedOut) void queryClient.invalidateQueries({ queryKey: qk.crm.product(base.id) });
       }

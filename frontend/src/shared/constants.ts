@@ -65,6 +65,38 @@ export const PAYMENT_METHODS = { ONLINE: "Online", COD: "Cash on delivery" } as 
 
 export const DELIVERY_METHODS = { OWN_VEHICLE: "Own vehicle", COURIER: "Courier", TRANSPORT: "Transport" } as const;
 
+export const RETAILER_STATUSES = {
+  PENDING: { label: "Pending", tone: "warning" },
+  APPROVED: { label: "Approved", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "danger" },
+  SUSPENDED: { label: "Suspended", tone: "neutral" },
+} as const;
+
+/** The login of a buyer. A retailer also has a RETAILER_STATUS. */
+export const ACCOUNT_STATUSES = {
+  ACTIVE: { label: "Active", tone: "success" },
+  DISABLED: { label: "Disabled", tone: "neutral" },
+} as const;
+
+export const BUSINESS_TYPES = {
+  RETAIL_SHOP: "Retail shop",
+  ELECTRICAL_CONTRACTOR: "Electrical contractor",
+  PANEL_BUILDER: "Panel builder",
+  OTHER: "Other",
+} as const;
+
+/** In the order of the review. The last one is optional. */
+export const RETAILER_DOCUMENTS = {
+  GST_CERTIFICATE: "GST certificate",
+  PAN_CARD: "PAN card",
+  SHOP_PHOTO: "Shop photo",
+  UDYAM_OR_LICENCE: "Udyam or licence",
+} as const;
+
+export type RetailerStatus = keyof typeof RETAILER_STATUSES;
+export type AccountStatus = keyof typeof ACCOUNT_STATUSES;
+export type BusinessType = keyof typeof BUSINESS_TYPES;
+export type RetailerDocumentKind = keyof typeof RETAILER_DOCUMENTS;
 export type OrderStatus = keyof typeof ORDER_STATUSES;
 export type PaymentStatus = keyof typeof PAYMENT_STATUSES;
 export type BuyerType = keyof typeof BUYER_TYPES;

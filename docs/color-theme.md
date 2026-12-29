@@ -132,6 +132,10 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 | | Approved | Green |
 | | Rejected | Red |
 | | Suspended | Grey |
+| Buyer accounts | Active | Green |
+| | Disabled | Grey |
+| Categories, brands | Active | Green |
+| | Inactive, Parent inactive | Grey |
 | Stock | In stock | Green |
 | | Only N left / below low-stock level | Amber |
 | | Out of stock (store) | Grey |

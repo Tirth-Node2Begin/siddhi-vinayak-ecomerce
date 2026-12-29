@@ -47,7 +47,7 @@ export function AttentionList({ onChoose }: { onChoose?: () => void }) {
           return (
             <li key={item.id} className="flex max-h-20 flex-1">
               <Link
-                href={retailer ? "/crm/retailers/" : `/crm/orders/view/?id=${item.id}`}
+                href={`/crm/${retailer ? "retailers" : "orders"}/view/?id=${item.id}`}
                 onClick={onChoose}
                 className={cn(
                   ROW,

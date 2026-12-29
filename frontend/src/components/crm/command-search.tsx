@@ -112,6 +112,10 @@ export function CommandSearch({ groups, page, query, onClear, onType, status }: 
 const LISTS: Record<string, { name: string; prompt: string }> = {
   "/crm/orders": { name: "orders", prompt: "Search by order, buyer or phone" },
   "/crm/products": { name: "products", prompt: "Search by product, brand, category or SKU" },
+  "/crm/categories": { name: "categories", prompt: "Search by category name or address" },
+  "/crm/brands": { name: "brands", prompt: "Search by brand name or address" },
+  "/crm/customers": { name: "customers", prompt: "Search by name, business, mobile or email" },
+  "/crm/retailers": { name: "retailers", prompt: "Search by business, contact or mobile" },
   "/crm/vendors": { name: "vendors", prompt: "Search by vendor name" },
 };
 

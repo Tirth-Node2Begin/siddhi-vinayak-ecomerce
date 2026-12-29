@@ -104,13 +104,13 @@ frontend/src/
                  # VariantPicker, SpecTable, FilterRail, CartDrawer, QuantityStepper,
                  # OrderTimeline, AddressForm… and ui/: the store's own Button, Sheet, QuantityStepper
     crm/         # Shell, Sidebar, TopBar, PageHeader, FilterBar, DataTable, Pagination, StatusBadge,
-                 # KeyValueList, DocumentViewer, StickySaveBar, StatTile, OrderTimeline, CommandSearch…
+                 # KeyValueList, DocumentViewer, StickySaveBar, FormDialog, ImageField, StatTile, OrderTimeline, CommandSearch…
     charts/      # ChartCard, BarChart, LineChart, RingChart
     motion/      # MotionProvider, presets (fade, slide, pop), Reveal
   hooks/         # useCart, useViewer, useDebounce, usePermissions…
   lib/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
-    crm-api.ts         # the CRM's API calls and their types; login and products are real, the rest is sample data
+    crm-api.ts         # the CRM's API calls and their types; orders in lists, vendors and most dashboard numbers are sample data
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # the CRM: money (₹, en-IN), dates (IST), phone, units
     store-format.ts    # the store: money without ".00" on whole rupees, percent off, phone
@@ -128,7 +128,7 @@ The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
 
 Rules:
 - **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
-- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login and Products use PHP. Until the dashboard, orders and vendors have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in.
+- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login, Products, Customers, Retailers and the page of one order use PHP, and so do the numbers about retailers on the dashboard, in the sidebar and under the bell. Until the rest of the dashboard, the order list and vendors have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in. A sample order opens from the sample when the database doesn't have it (`isSample`).
 - The store and the CRM have separate root layouts, so going from one to the other is a full page load. That is wanted: they have separate logins. The 404 page is `global-not-found.tsx`, a complete document of its own.
 - Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
 
@@ -398,11 +398,11 @@ flowchart TB
   footer["Footer<br/>1–25 of 312 · Previous · 1 2 3 … · Next"]
   header ~~~ filters ~~~ table ~~~ footer
 ```
-- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Vendors filters by active status. Search and filters live in the URL (nuqs) and can be cleared independently.
+- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Vendors filters by active status, Customers by type, Retailers by status, Categories by level, main category and status, Brands by status. Search and filters live in the URL (nuqs) and can be cleared independently.
 - **Status** is always a `StatusBadge` with text, never colour alone.
 - **Empty state:** one sentence and one action ("No purchases yet. **Add purchase**").
 - **Loading:** skeleton rows the same height as real rows (no layout jump).
-- **Shortcut:** `/` or Ctrl K opens the shared search below the title ([crm-style.md §10](crm-style.md)); on Orders, Products and Vendors, type a query and press Enter to filter the current list. This keeps other filters and resets the page. Clear the query above the table.
+- **Shortcut:** `/` or Ctrl K opens the shared search below the title ([crm-style.md §10](crm-style.md)); on Orders, Customers, Retailers, Products, Categories, Brands and Vendors, type a query and press Enter to filter the current list. This keeps other filters and resets the page. Clear the query above the table.
 
 ### 7.3 Detail page pattern
 ```mermaid
@@ -420,6 +420,7 @@ flowchart TB
 
 ### 7.4 Forms
 - **Layout:** one column for a short form, two for a long one ([crm-style.md §8.4](crm-style.md)). Labels above fields, helper text below the label, error text below the field in red with an icon.
+- **Short forms** (category, brand) open in a `FormDialog`. It asks before it throws anything away, saves once, puts the server's errors beside their fields, and offers the latest version when someone else was faster. One picture goes in an `ImageField` with preview, progress, cancel, retry, replace and remove.
 - **Long forms** (product, purchase) are split into titled sections. A `StickySaveBar` appears when there are unsaved changes: "Unsaved changes · **Discard** · **Save**". Leaving the page with unsaved changes asks for confirmation.
 - **Saving:** the Save button shows progress and fields are locked while saving.
   - On success: a toast and fresh data.
@@ -433,9 +434,12 @@ flowchart TB
 | **Order detail** | The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. If the company GSTIN is still blank in Settings, dispatch is refused with a message saying so. Dispatched and Out for delivery orders also have **Came back undelivered** (`orders.cancel`), with a reason: stock goes back and a paid order is marked for refund. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
 | **Product editor** | Main column: Basic info, Variants, Specifications (add/remove rows).<br>Side column: Visibility, Photos (drag to reorder; the first is the main photo), Tax (HSN, GST rate). On phones it follows the main column.<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
+| **Categories** | Main categories with their subcategories below them; each can be folded. A page holds 25 whole families, and the main category of a match stays in view. The "⋯" of a row has Edit, Add subcategory and Delete. The form shows the new path before a move is saved. Delete explains what is in the way, with links, instead of failing. |
+| **Brands** | Logo or initials, address, status and products. Edit, Deactivate and Reactivate are in the "⋯" of a row; the question names what happens to the products. |
 | **Inventory** | Table of variant, SKU, stock and low-stock level, with an **Adjust** button per row. Adjust opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note. **History** opens the movement list. |
 | **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. Buttons: **Save draft** and **Receive stock**. Receive asks for confirmation: "This adds 120 items to stock. You can't edit this purchase afterwards." |
-| **Retailer review** | Split view:<br>• **Left:** details with automatic checks (GSTIN format ✓, PAN matches GSTIN ✓, GSTIN state matches address state ✓/✗).<br>• **Right:** `DocumentViewer`, with tabs per document, image zoom and the PDF inline.<br>• **Bottom bar:** **Reject** (dialog with common reasons to pick plus free text) and **Approve**. |
+| **Customer** | Read-only, for support calls. Contact with verified marks, saved addresses and, for a retailer, a link to the application. The order history (25 a page) leads to each order; without `orders.view` only the number of orders shows. |
+| **Retailer review** | Split view:<br>• **Left:** details with automatic checks (GSTIN format ✓, PAN matches GSTIN ✓, GSTIN state matches address state ✓/✗).<br>• **Right:** `DocumentViewer`, with tabs per document, image zoom and the PDF inline.<br>• **Buttons:** above the document from 1024 px, at the bottom of the screen below that. **Reject** (dialog with common reasons to pick plus free text) and **Approve**. |
 | **Roles** | Permissions grouped by module, each with a one-line plain explanation. The Owner role is locked. Saving shows how many staff are affected. |
 | **Activity** | Read-only feed: who · what · when, with a filter by person, type and date. Rows expand to show before/after values. |
 
@@ -727,7 +731,7 @@ export const qk = {
   - staff with `mustChangePassword` go to `/crm/account/`. That page isn't built yet, so the CRM only says that the password must be changed;
   - `/retailer/application` is guarded by `GET /retailer-application`.
 - **Guards are only convenience.** Anyone can download the CRM's HTML and JavaScript, but they contain no data. The PHP API checks the login and permission on every request.
-- `usePermissions()` reads `permissions: string[]` from `/crm/auth/me` through TanStack Query. Its cache is shared by all components, so no provider of our own is needed. It asks again when the window gets the focus. If another person has logged in, or a right to view something was taken away, everything else in the cache is thrown away and loaded again. After any other change of permissions it is loaded again while the page, and what is typed in it, stays.
+- `usePermissions()` reads `permissions: string[]` from `/crm/auth/me` through TanStack Query. Its cache is shared by all components, so no provider of our own is needed. It asks again when the tab or the window gets the focus, and when the API refuses something with `403`. If another person has logged in, or a right to view something was taken away, everything else in the cache is thrown away and loaded again. After any other change of permissions it is loaded again while the page, and what is typed in it, stays.
   - `usePermissions().can("prices.edit")` decides what to show or disable, and `<PermissionGate permission="…">` hides blocks.
   - Disabled controls carry a tooltip: "Needs permission: Change prices".
 - Store and CRM sessions use different cookies. Being logged in to one never logs you in to the other.

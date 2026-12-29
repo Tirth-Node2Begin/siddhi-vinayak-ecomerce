@@ -224,6 +224,26 @@ final class ProductTest extends ApiTestCase
         self::assertSame(['brandId', 'categoryId', 'gstRateBp'], array_keys($fields));
     }
 
+    public function testACategoryInsideAnInactiveOneCanNotBeChosen(): void
+    {
+        [$parent, $category] = [Uuid::v7(), Uuid::v7()];
+        $this->db->insert('categories', ['id' => $parent, 'name' => "Parent $this->tag", 'slug' => "parent-$this->tag"]);
+        $this->db->insert('categories', ['id' => $category, 'parentId' => $parent, 'name' => "Child $this->tag", 'slug' => "child-$this->tag"]);
+        $id = $this->product(fields: ['categoryId' => $category]);
+        $other = $this->product(fields: ['slug' => "other-$this->tag"]);
+        $this->db->run('UPDATE categories SET isActive = 0 WHERE id = ?', [$parent]);
+
+        $this->ok('PATCH', "/crm/products/$id", ['version' => 1, 'categoryId' => $category, 'modelNumber' => 'M']); // it may stay
+        foreach ([
+            ['PATCH', "/crm/products/$other", ['version' => 1, 'categoryId' => $category]],
+            ['POST', '/crm/products', $this->productBody(['categoryId' => $category])],
+        ] as [$method, $path, $body]) {
+            self::assertSame(['categoryId' => 'Choose one from the list.'], $this->refused('VALIDATION_FAILED', $method, $path, $body)['fields']);
+        }
+        $this->db->run('UPDATE categories SET isActive = 1 WHERE id = ?', [$parent]);
+        $this->ok('PATCH', "/crm/products/$other", ['version' => 1, 'categoryId' => $category]);
+    }
+
     #[DataProvider('wrongVariants')]
     public function testRefusesWrongVariantFields(array $change, array $fields): void
     {
@@ -437,7 +457,10 @@ final class ProductTest extends ApiTestCase
     {
         $lighting = array_values(array_filter($this->ok('GET', '/crm/categories')['items'], fn ($row) => $row['slug'] === 'lighting'))[0];
         self::assertSame(['Street lights', 'Flood lights', 'Sensors'], array_column($lighting['children'], 'name'));
-        self::assertSame(['id', 'name', 'slug', 'isActive'], array_keys($lighting['children'][0]));
+        self::assertSame(
+            ['id', 'parentId', 'name', 'slug', 'description', 'sortOrder', 'isActive', 'image', 'productCount', 'archivedCount', 'updatedAt'],
+            array_keys($lighting['children'][0]),
+        );
         self::assertContains('Philips', array_column($this->ok('GET', '/crm/brands')['items'], 'name'));
         self::assertSame(['items' => [0, 500, 1800, 4000]], $this->ok('GET', '/crm/gst-rates'));
     }

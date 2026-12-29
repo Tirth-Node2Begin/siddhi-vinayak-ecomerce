@@ -138,9 +138,9 @@ final class Input
     }
 
     /** The last part of a public address: led-street-light */
-    public function slug(string $key, bool $required = true): ?string
+    public function slug(string $key, bool $required = true, int $max = 220): ?string
     {
-        $slug = $this->text($key, 220, $required);
+        $slug = $this->text($key, $max, $required);
 
         return $slug === null || preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/D', $slug)
             ? $slug

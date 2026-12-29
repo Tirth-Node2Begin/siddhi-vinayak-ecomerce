@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ON_ROW } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -14,9 +14,9 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/cn";
 import type { ProductDetail } from "@/lib/crm-api";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { uuid } from "@/lib/uuid";
 import type { ProductForm } from "@/shared/schemas/product";
-import { uuid } from "./form";
-import { Facts, Mono, ON_ROW, RowButtons, Section } from "./parts";
+import { Facts, Mono, RowButtons, Section } from "./parts";
 
 const PRICES = [
   { key: "customerPricePaise", label: "Customer price", preview: "Customer pays" },

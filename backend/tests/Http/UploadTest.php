@@ -222,6 +222,11 @@ final class UploadTest extends ApiTestCase
                 $url = "GET /crm/files/{$saved['uploadId']}";
                 self::assertSame('NOT_FOUND', self::code($this->send($url, cookies: $viewer)), $purpose);
                 $this->db->run("UPDATE uploads SET status = 'ATTACHED', expiresAt = NULL WHERE id = ?", [$saved['uploadId']]);
+                if ($purpose === 'RETAILER_DOCUMENT') {
+                    self::assertSame('NOT_FOUND', self::code($this->send($url, cookies: $viewer))); // no application uses it
+                    $profile = $this->db->value('SELECT id FROM retailer_profiles WHERE userId = ?', [$this->buyer('PENDING', false)['id']]);
+                    $this->db->insert('retailer_documents', ['id' => Uuid::v7(), 'retailerProfileId' => $profile, 'kind' => 'PAN_CARD', 'uploadId' => $saved['uploadId']]);
+                }
                 self::assertSame('FORBIDDEN', self::code($this->send("GET /crm/files/{$saved['uploadId']}", cookies: $without($view))), $purpose);
                 self::assertSame('200', self::code($this->send($url, cookies: $viewer)), $purpose);
             }

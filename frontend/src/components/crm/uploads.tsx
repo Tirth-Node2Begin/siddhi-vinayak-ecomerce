@@ -2,29 +2,38 @@
 
 import { FileText, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ON_ROW } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api-client";
 import { uploadFile } from "@/lib/crm-api";
-import { ON_ROW } from "./parts";
 
-export const FILES = {
-  PRODUCT_IMAGE: {
-    accept: "image/jpeg,image/png,image/webp",
-    hint: "JPG, PNG or WebP, up to 10 MB each",
-    wrong: "This is not a JPG, PNG or WebP photo.",
-  },
-  PRODUCT_DATASHEET: { accept: "application/pdf", hint: "PDF, up to 10 MB", wrong: "This is not a PDF." },
+const PICTURE = {
+  accept: "image/jpeg,image/png,image/webp",
+  hint: "JPG, PNG or WebP, up to 5 MB",
+  wrong: "This is not a JPG, PNG or WebP picture.",
+  maxMb: 5,
 };
 
-type Purpose = keyof typeof FILES;
+/** The limits of UploadService.php */
+export const FILES = {
+  PRODUCT_IMAGE: {
+    ...PICTURE,
+    hint: "JPG, PNG or WebP, up to 10 MB each",
+    wrong: "This is not a JPG, PNG or WebP photo.",
+    maxMb: 10,
+  },
+  PRODUCT_DATASHEET: { accept: "application/pdf", hint: "PDF, up to 10 MB", wrong: "This is not a PDF.", maxMb: 10 },
+  CATEGORY_IMAGE: PICTURE,
+  BRAND_LOGO: PICTURE,
+};
 
-const MAX_BYTES = 10 * 1024 * 1024;
+export type Purpose = keyof typeof FILES;
 
 /** Checked before anything is sent; the server looks into the file itself. */
 function problemOf(file: File, purpose: Purpose) {
-  if (!FILES[purpose].accept.split(",").includes(file.type)) return FILES[purpose].wrong;
-  if (file.size > MAX_BYTES) return "This file is larger than 10 MB. Choose a smaller one.";
+  const { accept, wrong, maxMb } = FILES[purpose];
+  if (!accept.split(",").includes(file.type)) return wrong;
+  if (file.size > maxMb * 1024 * 1024) return `This file is larger than ${maxMb} MB. Choose a smaller one.`;
   return null;
 }
 
@@ -86,11 +95,11 @@ export function useUploads(purpose: Purpose, { onDone, onRunning }: Options) {
     });
   }
 
-  /** `room`: how many more the product can have */
+  /** `room`: how many more there can be */
   function add(files: File[], room: number) {
     const added = files.map((file, index): Upload => {
       const message = index < room ? problemOf(file, purpose) : "A product can have 20 photos.";
-      const preview = purpose === "PRODUCT_IMAGE" && !message ? URL.createObjectURL(file) : null;
+      const preview = purpose !== "PRODUCT_DATASHEET" && !message ? URL.createObjectURL(file) : null;
       return {
         key: next.current++,
         file,

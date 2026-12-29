@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { KeyValueList } from "@/components/crm/key-value-list";
+import { NotAllowed } from "@/components/crm/not-allowed";
 import { OrderTimeline } from "@/components/crm/order-timeline";
 import { PageHeader } from "@/components/crm/page-header";
 import { PhoneLink } from "@/components/crm/phone-link";
@@ -14,7 +15,8 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
-import { usePermissions } from "@/hooks/use-permissions";
+import { useMe, usePermissions } from "@/hooks/use-permissions";
+import { ApiError } from "@/lib/api-client";
 import { getOrder, type OrderDetail } from "@/lib/crm-api";
 import { formatDateInSentence, formatMoney, formatQuantity } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
@@ -175,15 +177,18 @@ function SideCards({ order }: { order: OrderDetail }) {
 
 export function OrderView() {
   const id = useSearchParams().get("id") ?? "";
-  const { needs } = usePermissions();
+  const { data: me } = useMe();
+  const { can, needs } = usePermissions();
   const {
     data: order,
+    error,
     isError,
     isFetching,
     refetch,
   } = useQuery({
     queryKey: qk.crm.order(id),
     queryFn: () => getOrder(id),
+    enabled: !!me && can("orders.view"),
   });
   const [step, setStep] = useState<{ from: OrderStatus; to: StepTo; open: boolean }>();
   const back = { href: lastList(), label: "Orders" };
@@ -194,6 +199,8 @@ export function OrderView() {
     if (number) document.title = `${number} | Siddhi Vinayak CRM`;
   }, [number]);
 
+  if (!can("orders.view") || (error instanceof ApiError && error.code === "FORBIDDEN"))
+    return <NotAllowed title="Order" />;
   if (order === undefined && !isError) return <OrderSkeleton />;
   if (!order) {
     return (
@@ -218,7 +225,8 @@ export function OrderView() {
     );
   }
 
-  const off = needs("orders.update_status");
+  // the steps change stock, invoices and messages, which the API doesn't do yet (crm-plan.md step 6)
+  const off = needs("orders.update_status") || (order.isSample ? "" : "Moving orders isn't built yet");
   const button = (to: StepTo, main: boolean) => (
     <Tooltip label={off}>
       <Button

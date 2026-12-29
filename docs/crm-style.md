@@ -336,7 +336,7 @@ Back link, title with its status pill, then the actions on the right: secondary 
 
 ### 8.4 Form
 
-Sections as cards. A short form is one column, up to 720 px. **A long one (the product) fills the width:** from about 900 px of room a main column and a side column of 352 px, below that one column. The side column starts with the state and what is missing. It stays in view: it scrolls up with the page until its end shows, then stays there while the longer main column goes on, so the right side is never empty. The room counts, not the window, because the pinned menu takes some of it. Short fields that belong together share a row. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. What gets the focus scrolls clear of that bar. Details: [frontend.md §7.4](frontend.md).
+A form with a handful of fields (category, brand) opens in a dialog over its list. Any other form has its sections as cards. A short one is one column, up to 720 px. **A long one (the product) fills the width:** from about 900 px of room a main column and a side column of 352 px, below that one column. The side column starts with the state and what is missing. It stays in view: it scrolls up with the page until its end shows, then stays there while the longer main column goes on, so the right side is never empty. The room counts, not the window, because the pinned menu takes some of it. Short fields that belong together share a row. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. What gets the focus scrolls clear of that bar. Details: [frontend.md §7.4](frontend.md).
 
 ### 8.5 Log in
 
@@ -370,7 +370,7 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 - **After an action** the page shows the new state straight away and a toast says what happened: "Order SV-000318 marked as packed."
 - Filters, sorting and the page number are in the address, so Back works and a list can be shared.
 - Focus moves to a dialog when it opens and returns to the button that opened it.
-- `/` or Ctrl+K opens the shared search. On Orders, Products and Vendors, the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
+- `/` or Ctrl+K opens the shared search. It also finds customers, retailers and products through the API, each only with the permission to see them. On Orders, Customers, Retailers, Products, Categories, Brands and Vendors, the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
 
 ---
 

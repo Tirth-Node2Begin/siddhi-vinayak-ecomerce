@@ -1,23 +1,33 @@
-import type { Brand, Category, ProductDetail } from "@/lib/crm-api";
+import type { Brand, Category, ProductDetail, Subcategory } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
 
-export const BRAND: Brand = {
-  id: "10000000-0000-4000-8000-000000000001",
-  name: "Philips",
-  slug: "philips",
-  isActive: true,
-};
+const ENTRY = { isActive: true, productCount: 0, archivedCount: 0, updatedAt: "2026-12-29T06:00:00.000Z" };
+export const brand = (id: string, name: string): Brand => ({
+  ...ENTRY,
+  id,
+  name,
+  slug: name.toLowerCase().replaceAll(" ", "-"),
+  logo: null,
+});
+export const category = (id: string, name: string, parentId: string | null = null): Subcategory => ({
+  ...ENTRY,
+  id,
+  parentId,
+  name,
+  slug: name.toLowerCase().replaceAll(" ", "-"),
+  description: null,
+  sortOrder: 0,
+  image: null,
+});
+
+export const BRAND = brand("10000000-0000-4000-8000-000000000001", "Philips");
+const LIGHTING = "20000000-0000-4000-8000-000000000001";
 export const CATEGORIES: Category[] = [
   {
-    id: "20000000-0000-4000-8000-000000000001",
-    name: "Lighting",
-    slug: "lighting",
-    isActive: true,
-    children: [
-      { id: "20000000-0000-4000-8000-000000000002", name: "Street lights", slug: "street-lights", isActive: true },
-    ],
+    ...category(LIGHTING, "Lighting"),
+    children: [category("20000000-0000-4000-8000-000000000002", "Street lights", LIGHTING)],
   },
-  { id: "20000000-0000-4000-8000-000000000003", name: "Cables", slug: "cables", isActive: true, children: [] },
+  { ...category("20000000-0000-4000-8000-000000000003", "Cables"), children: [] },
 ];
 export const PRODUCT_ID = "30000000-0000-4000-8000-000000000001";
 const V1 = "40000000-0000-4000-8000-000000000001";

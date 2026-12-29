@@ -108,6 +108,12 @@ test("another person in this browser: nothing that was loaded for the first one 
   await waitFor(() => expect(loaded).toHaveBeenCalledTimes(2));
   expect(client.getQueryData(qk.crm.product("2"))).toBe("cost for accounts");
 
+  // the same person may see less: what was loaded before goes
+  now = me("accounts", ["catalog.view"]);
+  await act(() => client.refetchQueries({ queryKey: qk.crm.me() }));
+  await waitFor(() => expect(client.getQueryData(qk.crm.product("2"))).toBeUndefined());
+  client.setQueryData(qk.crm.product("2"), "cost for accounts");
+
   now = me("sales", ["catalog.view"]);
   await act(() => client.refetchQueries({ queryKey: qk.crm.me() }));
   await screen.findByText("cost for sales false");

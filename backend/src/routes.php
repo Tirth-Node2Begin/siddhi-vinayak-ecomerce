@@ -8,6 +8,12 @@ use App\Auth\StaffSessions;
 use App\Http\Request;
 use App\Http\Response;
 use App\Services\StaffAuthService;
+use App\Validators\BrandCreateValidator;
+use App\Validators\BrandUpdateValidator;
+use App\Validators\CategoryCreateValidator;
+use App\Validators\CategoryUpdateValidator;
+use App\Validators\CustomerDetailQueryValidator;
+use App\Validators\CustomerListQueryValidator;
 use App\Validators\FileQueryValidator;
 use App\Validators\ProductCreateValidator;
 use App\Validators\ProductImagesValidator;
@@ -15,6 +21,9 @@ use App\Validators\ProductListQueryValidator;
 use App\Validators\ProductSpecsValidator;
 use App\Validators\ProductUpdateValidator;
 use App\Validators\ProductVersionValidator;
+use App\Validators\RetailerListQueryValidator;
+use App\Validators\RetailerReasonValidator;
+use App\Validators\RetailerStepValidator;
 use App\Validators\StaffLoginValidator;
 use App\Validators\StaffUploadValidator;
 use App\Validators\VariantCreateValidator;
@@ -154,13 +163,98 @@ return fn (App $app): array => [
         'access' => ['staff' => 'catalog.view'],
         'handler' => fn (Request $r) => $app->productQueries()->categories($r->actor),
     ],
+    'POST /crm/categories' => [
+        'access' => ['staff' => 'catalog.edit'],
+        'body' => CategoryCreateValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->categories()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'PATCH /crm/categories/{id}' => [
+        'access' => ['staff' => 'catalog.edit'],
+        'params' => ['id' => 'uuid'],
+        'body' => CategoryUpdateValidator::class,
+        'handler' => fn (Request $r) => $app->categories()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'DELETE /crm/categories/{id}' => [
+        'access' => ['staff' => 'catalog.edit'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->categories()->delete($r->actor, $r->ctx, $r->params['id']),
+    ],
     'GET /crm/brands' => [
         'access' => ['staff' => 'catalog.view'],
         'handler' => fn (Request $r) => $app->productQueries()->brands($r->actor),
     ],
+    'POST /crm/brands' => [
+        'access' => ['staff' => 'catalog.edit'],
+        'body' => BrandCreateValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->brands()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'PATCH /crm/brands/{id}' => [
+        'access' => ['staff' => 'catalog.edit'],
+        'params' => ['id' => 'uuid'],
+        'body' => BrandUpdateValidator::class,
+        'handler' => fn (Request $r) => $app->brands()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
     'GET /crm/gst-rates' => [
         'access' => ['staff' => 'catalog.view'],
         'handler' => fn (Request $r) => $app->productQueries()->gstRates($r->actor),
+    ],
+
+    // ---- CRM: orders ----
+
+    'GET /crm/orders/{id}' => [
+        'access' => ['staff' => 'orders.view'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->orderQueries()->detail($r->actor, $r->params['id']),
+    ],
+
+    // ---- CRM: customers and retailers ----
+
+    'GET /crm/customers' => [
+        'access' => ['staff' => 'customers.view'],
+        'query' => CustomerListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->customerQueries()->list($r->actor, $r->query),
+    ],
+    'GET /crm/customers/{id}' => [
+        'access' => ['staff' => 'customers.view'],
+        'params' => ['id' => 'uuid'],
+        'query' => CustomerDetailQueryValidator::class,
+        'handler' => fn (Request $r) => $app->customerQueries()->detail($r->actor, $r->params['id'], $r->query['ordersPage']),
+    ],
+    'GET /crm/retailers' => [
+        'access' => ['staff' => 'customers.view'],
+        'query' => RetailerListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->retailerQueries()->list($r->actor, $r->query),
+    ],
+    'GET /crm/retailers/{id}' => [
+        'access' => ['staff' => 'customers.view'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->retailerQueries()->detail($r->actor, $r->params['id']),
+    ],
+    'POST /crm/retailers/{id}/approve' => [
+        'access' => ['staff' => 'retailers.approve'],
+        'params' => ['id' => 'uuid'],
+        'body' => RetailerStepValidator::class,
+        'handler' => fn (Request $r) => $app->retailers()->approve($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'POST /crm/retailers/{id}/reject' => [
+        'access' => ['staff' => 'retailers.approve'],
+        'params' => ['id' => 'uuid'],
+        'body' => RetailerReasonValidator::class,
+        'handler' => fn (Request $r) => $app->retailers()->reject($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'POST /crm/retailers/{id}/suspend' => [
+        'access' => ['staff' => 'retailers.approve'],
+        'params' => ['id' => 'uuid'],
+        'body' => RetailerReasonValidator::class,
+        'handler' => fn (Request $r) => $app->retailers()->suspend($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'POST /crm/retailers/{id}/reactivate' => [
+        'access' => ['staff' => 'retailers.approve'],
+        'params' => ['id' => 'uuid'],
+        'body' => RetailerStepValidator::class,
+        'handler' => fn (Request $r) => $app->retailers()->reactivate($r->actor, $r->ctx, $r->params['id'], $r->body),
     ],
 
     // ---- CRM: files ----

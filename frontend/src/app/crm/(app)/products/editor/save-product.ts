@@ -12,8 +12,9 @@ import {
   type ProductDetail,
   type Saved,
 } from "@/lib/crm-api";
+import { uuid } from "@/lib/uuid";
 import type { ProductForm, VariantRow } from "@/shared/schemas/product";
-import { EMPTY, productFields, productImages, toForm, uuid, variantFields, variantPrices } from "./form";
+import { EMPTY, productFields, productImages, toForm, variantFields, variantPrices } from "./form";
 
 /** What the server has. A retry compares with this, so it sends only what is still missing. */
 export type Baseline = {

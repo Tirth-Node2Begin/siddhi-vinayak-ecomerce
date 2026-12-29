@@ -6,7 +6,11 @@ For CRM work, this order replaces backend.md §17 and frontend.md §18. Those bu
 
 Status, 26 Dec 2026: step 1 is built on the new stack (static Next.js pages, core PHP, MySQL) and runs on this PC. The Bluehost half of step 1 waits for the cPanel login (section 6). Work happens on the `Keshav` branch.
 
-Status, 28 Dec 2026: Products (part of step 4) is built from the screens to MySQL. From step 2 it brought along the staff login, lockout, logout, the menu by permission and the "not allowed" page. Still open in step 2: changing a password, also the forced change, and telling the owner when an account is locked. Still open in step 4: the screens for categories and brands.
+Status, 28 Dec 2026: Products (part of step 4) is built from the screens to MySQL. From step 2 it brought along the staff login, lockout, logout, the menu by permission and the "not allowed" page. Still open in step 2: changing a password, also the forced change, and telling the owner when an account is locked. Categories and brands followed on 29 Dec.
+
+Status, 28 Dec 2026: Customers and Retailers (step 7) are built from the screens to MySQL: the customer directory with order history, the review queue, the private documents and approve, reject, suspend and reactivate. The page of one order (part of step 6) reads the database, because the order history leads to it; the order list and moving an order are still open. Decisions put their messages in the outbox; sending them is step 8.
+
+Status, 29 Dec 2026: Categories and Brands are built from the screens to MySQL, which completes the screens of step 4: the two-level tree with moves and guarded deletion, brands with logo and active switch, old addresses that redirect, and product search that follows every rename. Categories have no active switch, because the API plan has none.
 
 ---
 
@@ -21,7 +25,9 @@ Status, 28 Dec 2026: Products (part of step 4) is built from the screens to MySQ
 
 ## 2. Steps
 
-Step 4 includes the [CRM Products implementation prompt](crm-products-prompt.md) and [instructions for running it with subagents](crm-products-subagents.md).
+Step 4 includes the [CRM Products implementation prompt](crm-products-prompt.md), [instructions for running it with subagents](crm-products-subagents.md) and the [Categories and Brands implementation prompt](crm-categories-brands-prompt.md).
+
+Step 5 includes the [Stock implementation prompt](crm-stock-prompt.md) with subagent assignments for Inventory, Purchases and Vendors.
 
 Step 7 includes the [Customers and Retailers implementation prompt](crm-customers-retailers-prompt.md) with subagent assignments for both pages and the PHP API.
 

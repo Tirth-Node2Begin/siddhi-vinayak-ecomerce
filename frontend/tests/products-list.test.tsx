@@ -11,6 +11,7 @@ import { ProductsList } from "@/app/crm/(app)/products/products-list";
 import { CrmSearch } from "@/components/crm/crm-search";
 import * as api from "@/lib/crm-api";
 import { DEFAULT_ROLES, type PermissionKey } from "@/shared/permissions";
+import { brand, category } from "./product-example";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("next/navigation", () => ({
@@ -84,11 +85,10 @@ beforeEach(() => {
   );
   signIn(DEFAULT_ROLES["Store / Inventory"]);
   serve([LIGHT]);
-  const entry = (id: string, name: string) => ({ id, name, slug: name.toLowerCase(), isActive: true });
   vi.mocked(api.getCategories).mockResolvedValue([
-    { ...entry(LIGHTING, "Lighting"), children: [entry(STREET, "Street lights")] },
+    { ...category(LIGHTING, "Lighting"), children: [category(STREET, "Street lights", LIGHTING)] },
   ]);
-  vi.mocked(api.getBrands).mockResolvedValue([entry(PHILIPS, "Philips")]);
+  vi.mocked(api.getBrands).mockResolvedValue([brand(PHILIPS, "Philips")]);
   vi.mocked(api.getOrders).mockResolvedValue({ items: [], page: 1, pageSize: 100, total: 0 });
   vi.mocked(api.getVendors).mockResolvedValue({ items: [], page: 1, pageSize: 25, total: 0 });
 });

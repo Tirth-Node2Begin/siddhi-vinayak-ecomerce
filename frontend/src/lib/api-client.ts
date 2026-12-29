@@ -9,7 +9,11 @@ export class ApiError extends Error {
   readonly missing?: string[];
   /** VERSION_CONFLICT: when and by whom it was changed */
   readonly updatedAt?: string;
+  /** INVALID_STATUS_TRANSITION: the status it has now. updatedAt and updatedBy say since when and by whom. */
+  readonly currentStatus?: string;
   readonly updatedBy?: string | null;
+  /** CONFLICT when a category is deleted: how many products and subcategories stand in the way */
+  readonly blocking?: { products: number; archivedProducts: number; children: number };
   readonly requestId?: string;
 
   constructor(status: number, error: Partial<Omit<ApiError, "status">> = {}) {
@@ -20,7 +24,9 @@ export class ApiError extends Error {
     this.fields = error.fields;
     this.missing = error.missing;
     this.updatedAt = error.updatedAt;
+    this.currentStatus = error.currentStatus;
     this.updatedBy = error.updatedBy;
+    this.blocking = error.blocking;
     this.requestId = error.requestId;
   }
 }

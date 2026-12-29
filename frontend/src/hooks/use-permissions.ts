@@ -3,7 +3,7 @@ import { getMe } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
-/** Who is logged in. Asked again when the window gets the focus, because someone else may have logged in in another tab. */
+/** Who is logged in. Asked again when the tab or the window (shell.tsx) gets the focus, because someone else may have logged in in another tab. */
 export const useMe = () =>
   useQuery({
     queryKey: qk.crm.me(),

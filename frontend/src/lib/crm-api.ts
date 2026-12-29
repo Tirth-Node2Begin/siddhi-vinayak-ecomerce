@@ -1,15 +1,19 @@
 // What the CRM screens ask the API for, in the shapes of backend.md §8.7 to §8.10.
-// The login and the products come from the API. The dashboard, orders and vendors come in later steps (docs/crm-plan.md):
-// until then their answers come from sample-data.json, a copy of the demo database, and changes last until the page is
+// The login, products, customers, retailers and single orders come from the API. The rest of the dashboard, the order list,
+// order steps and vendors come in later steps (docs/crm-plan.md): until then their answers come from sample-data.json, a copy of the demo database, and changes last until the page is
 // reloaded. When an endpoint is ready, only its function here changes.
 import { api, ApiError, sendFile } from "@/lib/api-client";
 import type { Unit } from "@/lib/format";
 import type {
+  AccountStatus,
+  BusinessType,
   BuyerType,
   DeliveryMethod,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  RetailerDocumentKind,
+  RetailerStatus,
   StateCode,
 } from "@/shared/constants";
 import type { PermissionKey } from "@/shared/permissions";
@@ -63,6 +67,8 @@ export type OrderListItem = {
 
 /** GET /crm/orders/{id} */
 export type OrderDetail = OrderListItem & {
+  /** Only on an order of sample-data.json. The steps work on those alone until POST /crm/orders/{id}/status exists. */
+  isSample?: true;
   version: number;
   contactName: string;
   mobile: string;
@@ -160,8 +166,6 @@ type Sample = {
   exportedAt: string;
   me: Me;
   lowStock: { low: number; out: number };
-  /** The ones that wait for approval */
-  retailers: { id: string; businessName: string; submittedAt: string }[];
   sales: Record<
     Period,
     { previousTotalPaise: number; points: Pick<SalesPoint, "amountPaise" | "customerOrders" | "retailerOrders">[] }
@@ -209,7 +213,12 @@ const WAITING: Partial<Record<OrderStatus, AttentionKind>> = {
 };
 
 export async function getDashboard(period: Period): Promise<Dashboard> {
-  const { lowStock, retailers, sales, orders } = await sample();
+  const { permissions } = await getMe();
+  const [{ lowStock, sales, orders }, retailers] = await Promise.all([
+    sample(),
+    // the queue itself, so the tile, the menu and the bell always agree with it
+    permissions.includes("customers.view") ? getRetailers({ status: "PENDING", pageSize: 5 }) : undefined,
+  ]);
   const today = istDate.format(new Date());
   const count = (...statuses: OrderStatus[]) => orders.filter((order) => statuses.includes(order.status)).length;
   const attention = [
@@ -218,7 +227,7 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       const since = order.events.findLast((event) => event.toStatus === order.status)?.createdAt ?? order.createdAt;
       return kind ? [{ kind, id: order.id, title: order.orderNumber, since }] : [];
     }),
-    ...retailers.map((retailer) => ({
+    ...(retailers?.items ?? []).map((retailer) => ({
       kind: "REVIEW_RETAILER" as const,
       id: retailer.id,
       title: retailer.businessName,
@@ -242,9 +251,9 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       count: count("PACKED"),
       oldestPackedAt: attention.find((item) => item.kind === "DISPATCH_ORDER")?.since ?? null,
     },
-    retailersWaiting: {
-      count: retailers.length,
-      oldestSubmittedAt: attention.find((item) => item.kind === "REVIEW_RETAILER")?.since ?? null,
+    retailersWaiting: retailers && {
+      count: retailers.total,
+      oldestSubmittedAt: retailers.items[0]?.submittedAt ?? null,
     },
     lowStock,
     openOrders: {
@@ -254,7 +263,7 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       onTheWay: count("DISPATCHED", "OUT_FOR_DELIVERY"),
     },
     attention: attention.slice(0, 5),
-    attentionTotal: attention.length,
+    attentionTotal: attention.length + (retailers ? retailers.total - retailers.items.length : 0),
     sales: {
       from: dates[0],
       to: today,
@@ -288,7 +297,10 @@ export async function getOrders(query: OrderQuery): Promise<Page<OrderListItem>>
 
 /** null when there is no such order */
 export async function getOrder(id: string): Promise<OrderDetail | null> {
-  return (await sample()).orders.find((order) => order.id === id) ?? null;
+  const order = await orNull(api<OrderDetail>("GET", `/crm/orders/${encodeURIComponent(id)}`));
+  if (order) return order;
+  const found = (await sample()).orders.find((one) => one.id === id);
+  return found ? { ...found, isSample: true } : null;
 }
 
 /** Dispatch takes the next invoice number (backend.md §7.8): SV/26-27/00240 → SV/26-27/00241 */
@@ -452,8 +464,39 @@ export type ProductFields = {
   datasheetUploadId: string | null;
 };
 
-export type Brand = { id: string; name: string; slug: string; isActive: boolean };
-export type Category = Brand & { children: Brand[] };
+/** An uploaded picture, with the address to show it */
+export type Picture = { uploadId: string; url: string };
+
+/** What a category and a brand have in common */
+export type CatalogueEntry = {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  /** Drafts and published ones, as Products counts them without a state filter. A category includes its subcategories. */
+  productCount: number;
+  archivedCount: number;
+  /** Goes back with a change, so the server notices one that is based on an old version */
+  updatedAt: string;
+};
+export type Brand = CatalogueEntry & { logo: Picture | null };
+export type Subcategory = CatalogueEntry & {
+  parentId: string | null;
+  description: string | null;
+  sortOrder: number;
+  image: Picture | null;
+};
+export type Category = Subcategory & { children: Subcategory[] };
+
+export type CategoryFields = {
+  name: string;
+  slug: string;
+  parentId: string | null;
+  description: string | null;
+  imageUploadId: string | null;
+  sortOrder: number;
+};
+export type BrandFields = { name: string; slug: string; logoUploadId: string | null };
 
 /** What every change answers: the row that was written, with its new version */
 export type Saved = { id: string; version: number };
@@ -461,20 +504,36 @@ type Versioned<T> = T & { version: number };
 
 export const getProducts = (query: ProductQuery) => api<Page<ProductListItem>>("GET", "/crm/products", { query });
 
-/** null when there is no such product */
-export async function getProduct(id: string): Promise<ProductDetail | null> {
-  try {
-    return await api<ProductDetail>("GET", `/crm/products/${encodeURIComponent(id)}`);
-  } catch (error) {
+/** null when there is no such record */
+const orNull = <T>(answer: Promise<T>): Promise<T | null> =>
+  answer.catch((error) => {
     if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
     throw error;
-  }
-}
+  });
+
+export const getProduct = (id: string) => orNull(api<ProductDetail>("GET", `/crm/products/${encodeURIComponent(id)}`));
 
 const items = async <T>(path: string) => (await api<{ items: T[] }>("GET", path)).items;
 
 export const getCategories = () => items<Category>("/crm/categories");
 export const getBrands = () => items<Brand>("/crm/brands");
+
+type Changed = { id: string; updatedAt: string };
+/** Only the fields that changed, with the updatedAt they were based on */
+type Change<T> = Partial<T> & { updatedAt: string };
+
+export const createCategory = (fields: CategoryFields, idempotencyKey: string) =>
+  api<Changed>("POST", "/crm/categories", { body: fields, idempotencyKey });
+export const updateCategory = (id: string, change: Change<CategoryFields>) =>
+  api<Changed>("PATCH", `/crm/categories/${id}`, { body: change });
+/** Refused with `blocking` in the ApiError while products or subcategories are in it */
+export const deleteCategory = (id: string) => api<{ id: string }>("DELETE", `/crm/categories/${id}`);
+
+export const createBrand = (fields: BrandFields, idempotencyKey: string) =>
+  api<Changed>("POST", "/crm/brands", { body: fields, idempotencyKey });
+export const updateBrand = (id: string, change: Change<BrandFields & { isActive: boolean }>) =>
+  api<Changed>("PATCH", `/crm/brands/${id}`, { body: change });
+
 /** Basis points: 1800 is 18% */
 export const getGstRates = () => items<number>("/crm/gst-rates");
 
@@ -508,7 +567,7 @@ export const updateVariantPrices = (id: string, prices: Versioned<VariantPrices>
 
 export function uploadFile(
   file: File,
-  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET",
+  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO",
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ) {
@@ -520,3 +579,188 @@ export function uploadFile(
 
 /** A product photo is kept in four widths; the address from the API stands for all of them (backend.md §7.10). */
 export const photoUrl = (url: string, width: 320 | 640 | 960 | 1600) => url.replace(/\.webp$/, `-${width}.webp`);
+
+// ---- customers and retailers (backend.md §8.11) ----
+// Two IDs: a customer is called by users.id, a retailer application by retailer_profiles.id. Each answer names the other one.
+
+export type CustomerSort =
+  "createdAt:desc" | "createdAt:asc" | "name:asc" | "name:desc" | "orderCount:desc" | "orderCount:asc";
+
+/** GET /crm/customers?… Everyone who can buy, retailers too. */
+export type CustomerQuery = {
+  /** Name, business name, mobile or email */
+  q?: string;
+  type?: BuyerType | null;
+  /** createdAt:desc when left out */
+  sort?: CustomerSort;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type CustomerListItem = {
+  /** users.id */
+  id: string;
+  type: BuyerType;
+  /** The person. A retailer also has a business name. */
+  name: string;
+  businessName: string | null;
+  mobile: string | null;
+  email: string;
+  /** Of the default address, or else of the business */
+  city: string | null;
+  accountStatus: AccountStatus;
+  retailerStatus: RetailerStatus | null;
+  createdAt: string;
+  orderCount: number;
+};
+
+export type CustomerOrder = Pick<
+  OrderListItem,
+  "id" | "orderNumber" | "createdAt" | "status" | "paymentStatus" | "totalPaise"
+>;
+
+export type CustomerAddress = {
+  id: string;
+  label: string | null;
+  contactName: string;
+  mobile: string;
+  line1: string;
+  line2: string | null;
+  landmark: string | null;
+  city: string;
+  stateCode: StateCode;
+  pincode: string;
+  isDefault: boolean;
+};
+
+/** GET /crm/customers/{id}?ordersPage= */
+export type CustomerDetail = {
+  /** users.id */
+  id: string;
+  type: BuyerType;
+  name: string;
+  email: string;
+  emailVerifiedAt: string | null;
+  mobile: string | null;
+  mobileVerifiedAt: string | null;
+  accountStatus: AccountStatus;
+  createdAt: string;
+  retailer: { profileId: string; businessName: string; status: RetailerStatus; submittedAt: string } | null;
+  /** The default one first */
+  addresses: CustomerAddress[];
+  orderCount: number;
+  /** The latest first, 25 a page. Missing without orders.view. */
+  orders?: Page<CustomerOrder>;
+};
+
+/** GET /crm/retailers?… Pending first and the oldest of them on top; then the rest, the latest first. */
+export type RetailerQuery = {
+  /** Business, contact or mobile */
+  q?: string;
+  status?: RetailerStatus | null;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type RetailerListItem = {
+  /** retailer_profiles.id */
+  id: string;
+  /** users.id: the customer */
+  userId: string;
+  businessName: string;
+  contactName: string;
+  mobile: string | null;
+  city: string;
+  stateCode: StateCode;
+  /** "ABCDE****F". The whole number is only in the detail. */
+  panMasked: string;
+  status: RetailerStatus;
+  submittedAt: string;
+};
+
+export type RetailerDocument = {
+  /** For fileUrl() */
+  uploadId: string;
+  kind: RetailerDocumentKind;
+  name: string;
+  mimeType: "application/pdf" | "image/jpeg" | "image/png";
+  sizeBytes: number;
+  uploadedAt: string;
+};
+
+/** GET /crm/retailers/{id} */
+export type RetailerDetail = {
+  /** retailer_profiles.id */
+  id: string;
+  /** users.id: the customer */
+  userId: string;
+  businessName: string;
+  businessType: BusinessType;
+  contactName: string;
+  mobile: string | null;
+  mobileVerifiedAt: string | null;
+  email: string;
+  accountStatus: AccountStatus;
+  gstin: string;
+  pan: string;
+  address: { line1: string; line2: string | null; city: string; stateCode: StateCode; pincode: string };
+  status: RetailerStatus;
+  submittedAt: string;
+  submissionCount: number;
+  /** The version. A decision sends it back. */
+  updatedAt: string;
+  /** The server works them out. Only stateMatches may be false on a good application: it is a warning. */
+  checks: {
+    gstinFormat: boolean;
+    gstinCheckDigit: boolean;
+    panMatches: boolean;
+    stateMatches: boolean;
+    /** The first two digits of the GSTIN */
+    gstinStateCode: string;
+  };
+  /** Only the ones in use, at most one of each kind */
+  documents: RetailerDocument[];
+  /** Required ones that aren't there. Approving is refused until this is empty. */
+  missingDocuments: RetailerDocumentKind[];
+  /** Oldest first */
+  history: {
+    id: string;
+    fromStatus: RetailerStatus | null;
+    toStatus: RetailerStatus;
+    reason: string | null;
+    /** null = the retailer, who applied */
+    actorName: string | null;
+    createdAt: string;
+  }[];
+  /** The common ones from the settings. Missing without retailers.approve. */
+  rejectReasons?: string[];
+};
+
+export type RetailerAction = "approve" | "reject" | "suspend" | "reactivate";
+
+export const getCustomers = (query: CustomerQuery) => api<Page<CustomerListItem>>("GET", "/crm/customers", { query });
+
+export const getCustomer = (id: string, ordersPage = 1) =>
+  orNull(api<CustomerDetail>("GET", `/crm/customers/${encodeURIComponent(id)}`, { query: { ordersPage } }));
+
+export const getRetailers = (query: RetailerQuery) => api<Page<RetailerListItem>>("GET", "/crm/retailers", { query });
+
+export const getRetailer = (id: string) =>
+  orNull(api<RetailerDetail>("GET", `/crm/retailers/${encodeURIComponent(id)}`));
+
+/**
+ * `from` and `updatedAt` say which application was on the screen: after a new submission it is PENDING again, but
+ * nobody has read it yet. If something changed since: 409 INVALID_STATUS_TRANSITION with currentStatus,
+ * updatedAt and updatedBy. `reason` belongs to reject and suspend only.
+ */
+export const decideRetailer = (
+  id: string,
+  action: RetailerAction,
+  body: { from: RetailerStatus; updatedAt: string; reason?: string },
+) => api<{ id: string; status: RetailerStatus; updatedAt: string }>("POST", `/crm/retailers/${id}/${action}`, { body });
+
+/** A private file. The server checks the login and the right to see it every time. */
+export const fileUrl = (uploadId: string, download = false) =>
+  `/api/v1/crm/files/${uploadId}${download ? "?download=1" : ""}`;

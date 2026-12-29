@@ -1,16 +1,16 @@
 "use client";
 
 import { Controller, useFormContext, useWatch } from "react-hook-form";
+import { NameSlugFields } from "@/components/crm/name-slug-fields";
+import { FILES, UploadRow, useUploads } from "@/components/crm/uploads";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Brand, Category } from "@/lib/crm-api";
+import type { Brand, CatalogueEntry, Category } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
-import { slugify } from "./form";
 import { FileLink, Section } from "./parts";
-import { FILES, UploadRow, useUploads } from "./uploads";
 
 export const UNITS = [
   { value: "PIECE", label: "Piece" },
@@ -19,7 +19,10 @@ export const UNITS = [
   { value: "SET", label: "Set" },
 ];
 
-const toOption = ({ id, name, isActive }: Brand) => ({ value: id, label: isActive ? name : `${name} (switched off)` });
+const toOption = ({ id, name, isActive }: CatalogueEntry) => ({
+  value: id,
+  label: isActive ? name : `${name} (inactive)`,
+});
 
 type Props = {
   /** The address follows the name until the draft exists or someone writes their own */
@@ -36,55 +39,14 @@ export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunni
   const {
     register,
     control,
-    getValues,
-    setValue,
     formState: { errors, defaultValues },
   } = useFormContext<ProductForm>();
-  const slug = useWatch({ control, name: "slug" });
-  const name = register("name");
-  // one that is switched off stays only where it is already used
-  const usable = (id: string | undefined) => (entry: Brand) => entry.isActive || entry.id === id;
+  // an inactive one stays only where it is already used
+  const usable = (id: string | undefined) => (entry: CatalogueEntry) => entry.isActive || entry.id === id;
 
   return (
     <Section title="Basic info" note="The same for every variant.">
-      <Field label="Name" error={errors.name?.message}>
-        {(attributes) => (
-          <Input
-            {...attributes}
-            {...name}
-            onChange={(event) => {
-              const follows = isNew && getValues("slug") === slugify(getValues("name"));
-              void name.onChange(event);
-              if (follows) {
-                setValue("slug", slugify(event.target.value), { shouldDirty: true, shouldValidate: !!errors.slug });
-              }
-            }}
-            aria-required
-            autoComplete="off"
-          />
-        )}
-      </Field>
-      <Field
-        label="Address on the website"
-        hint={
-          !isNew && slug !== savedSlug
-            ? "Links with the old address keep working."
-            : "The end of the product's link. Small letters, digits and hyphens."
-        }
-        error={errors.slug?.message}
-      >
-        {(attributes) => (
-          <Input
-            {...attributes}
-            {...register("slug")}
-            aria-required
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            className="font-mono"
-          />
-        )}
-      </Field>
+      <NameSlugFields isNew={isNew} savedSlug={savedSlug} noun="product" maxSlug={220} />
       {/* the subcategory isn't always there */}
       <div className="grid items-start gap-5 @md:grid-cols-2 @md:@max-2xl:[&>:nth-child(3)]:col-span-2 @2xl:has-[>:nth-child(3)]:grid-cols-3">
         <Field label="Brand" error={errors.brandId?.message}>
@@ -114,7 +76,11 @@ export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunni
             const parent = categories.find(
               ({ id, children }) => id === field.value || children.some((child) => child.id === field.value),
             );
-            const children = parent?.children.filter(usable(saved)) ?? [];
+            // the server refuses everything below an inactive parent too, except what the product already has
+            const inUse = (entry: CatalogueEntry) => (parent?.isActive ? usable(saved)(entry) : entry.id === saved);
+            const children = parent?.children.filter(inUse) ?? [];
+            const choose = (id: string) =>
+              field.onChange(usable(saved)(categories.find((entry) => entry.id === id)!) ? id : saved);
             return (
               <>
                 <Field label="Category" error={errors.categoryId?.message}>
@@ -123,7 +89,7 @@ export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunni
                       {...attributes}
                       ref={field.ref}
                       value={parent?.id ?? ""}
-                      onValueChange={field.onChange}
+                      onValueChange={choose}
                       onBlur={field.onBlur}
                       options={categories
                         .filter((entry) => usable(saved)(entry) || entry.children.some(({ id }) => id === saved))
@@ -139,7 +105,10 @@ export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunni
                         {...attributes}
                         value={field.value}
                         onValueChange={field.onChange}
-                        options={[{ value: parent.id, label: `Only ${parent.name}` }, ...children.map(toOption)]}
+                        options={[
+                          ...(usable(saved)(parent) ? [{ value: parent.id, label: `Only ${parent.name}` }] : []),
+                          ...children.map(toOption),
+                        ]}
                       />
                     )}
                   </Field>

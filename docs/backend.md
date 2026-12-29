@@ -323,7 +323,7 @@ The two cookies are separate: a store session can never open a CRM page or endpo
 4. **Retailers that are not approved:**
    - **`PENDING` or `REJECTED`:** create a `RETAILER_APPLICATION` session (30 min) and answer `403` with `RETAILER_PENDING` or `RETAILER_REJECTED` plus `redirectTo: "/retailer/application"`. That session can only use `/retailer-application/*`.
    - **`SUSPENDED`:** `403 RETAILER_SUSPENDED`, with no session.
-5. **Everyone else:** create a `FULL` session, reset the counter, set `lastLoginAt`, and return the viewer.
+5. **Everyone else:** create a `FULL` session, reset the counter, set `lastLoginAt`, and return the viewer. For a retailer, lock the profile row and check the status again in the same transaction, or a login that overlaps a suspension leaves a session that works again after the reactivation.
 
 ### 5.3 OTP
 - `POST /auth/otp/send { mobile, purpose }`:
@@ -661,7 +661,7 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
 7. When a record links the file (product images, a retailer submission, a purchase), the row turns `ATTACHED` in that same transaction.
 
 **Private files:** opened through `GET /crm/files/{uploadId}` (or the buyer's invoice endpoint).
-1. Check the permission for the file's purpose (table above). A private draft is visible only to its staff uploader until it expires. Other staff with the view permission can open it once attached. Expired drafts return `404` even before cleanup.
+1. Check the permission for the file's purpose (table above). A private draft is visible only to its staff uploader until it expires. Other staff with the view permission can open it once attached. Expired drafts return `404` even before cleanup. A retailer document opens only while the application uses it: after a replacement the old file returns `404` for everyone.
 2. PHP sends the file itself, with `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and the right `Content-Type`. The path comes from the database, never from the request.
 3. Staff previews are sent `inline`, so the CRM can show a document next to the retailer's details. With `?download=1`, and for buyers' invoices, it is an `attachment`. Both filename variants use a cleaned name and the extension of the verified MIME type.
 
@@ -701,9 +701,13 @@ Private files have no address of their own, so a copied link is useless without 
 | `APPROVED` → `SUSPENDED` | `retailers.approve` | Reason required; **revoke all the user's sessions**; carts re-price as a visitor on the next read |
 | `SUSPENDED` → `APPROVED` | `retailers.approve` | Notify `retailer.reactivated` |
 
-Every change writes a `retailer_review_events` row and an `audit_logs` row.
+Every change writes a `retailer_review_events` row and an `audit_logs` row. The change locks the profile row first and compares its status with `from` and its `updatedAt` with the one the reviewer saw, so of two people who decide at the same moment one gets the `409` and nothing is written or sent twice.
+
+Built so far: the staff side (queue, detail, the four changes and their messages in the outbox). The sign-up and the resubmission are part of the store. The resubmission has to lock the profile row first too and set its `updatedAt`, or an approval could overlap a change of the documents.
 
 ### 7.12 Notifications (`NotificationService.php`)
+Built so far: putting the messages about a retailer's status into the outbox. Nothing sends them yet.
+
 - **The outbox:**
   - Business transactions insert `notifications` rows.
   - PHP tries to send them right after the commit. Where the server has `fastcgi_finish_request()`, the buyer gets the answer first and doesn't wait for the mail server.
@@ -734,6 +738,7 @@ Written in the same transaction as the change, with `before` and `after` showing
 |---|---|
 | Prices | `variant.prices_changed` |
 | Products | `product.created`, `product.updated` (also photos, specifications and datasheet), `product.published`, `product.unpublished`, `product.archived`, `product.restored`, `variant.created`, `variant.updated` |
+| Categories and brands | `category.created`, `category.updated`, `category.deleted`, `brand.created`, `brand.updated`, `brand.deactivated`, `brand.reactivated` |
 | Stock | `stock.adjusted`, `purchase.received`, `purchase.cancelled` |
 | Retailers | `retailer.approved`, `retailer.rejected`, `retailer.suspended`, `retailer.reactivated` |
 | Orders | `order.cancelled_by_staff`, `order.refund_recorded`, `order.payment_recorded` |
@@ -890,18 +895,18 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | POST | `/crm/products/{id}/variants` 🔁 | `staff:catalog.edit` (+ `prices.edit` if prices are sent) | `{ sku, label, options: [{ name, value }], lowStockLevel, sortOrder?, isActive?, mrpPaise?, customerPricePaise?, retailerPricePaise? }` | Adds a variant (prices can be set later) |
 | PATCH | `/crm/variants/{id}` | `staff:catalog.edit` | `{ version, sku?, label?, options?, lowStockLevel?, isActive?, sortOrder? }` | Edits a variant (not prices) |
 | PATCH | `/crm/variants/{id}/prices` | `staff:prices.edit` | `{ version, mrpPaise, customerPricePaise, retailerPricePaise }` | Sets prices (retailer ≤ customer ≤ MRP) |
-| GET | `/crm/categories` | `staff:catalog.view` | — | Category tree |
-| POST | `/crm/categories` | `staff:catalog.edit` | `{ name, slug?, parentId?, description?, imageUploadId?, sortOrder? }` | Adds a category |
-| PATCH | `/crm/categories/{id}` | `staff:catalog.edit` | fields | Edits; an old slug is kept as a redirect |
-| DELETE | `/crm/categories/{id}` | `staff:catalog.edit` | — | Only if it has no products and no subcategories |
-| GET | `/crm/brands` | `staff:catalog.view` | — | Brand list |
+| GET | `/crm/categories` | `staff:catalog.view` | — | The complete tree: main categories with their `children` |
+| POST | `/crm/categories` 🔁 | `staff:catalog.edit` | `{ name, slug?, parentId?, description?, imageUploadId?, sortOrder? }` | Adds a category |
+| PATCH | `/crm/categories/{id}` | `staff:catalog.edit` | `{ updatedAt, …fields }` | Edits or moves; an old slug is kept as a redirect |
+| DELETE | `/crm/categories/{id}` | `staff:catalog.edit` | — | Only if it has no products in any state and no subcategories |
+| GET | `/crm/brands` | `staff:catalog.view` | — | The complete brand list |
 | GET | `/crm/gst-rates` | `staff:catalog.view` | — | The GST rates from `settings.pricing.allowedGstRatesBp` |
-| POST | `/crm/brands` | `staff:catalog.edit` | `{ name, slug?, logoUploadId? }` | Adds a brand |
-| PATCH | `/crm/brands/{id}` | `staff:catalog.edit` | fields, `isActive` | Edits or deactivates a brand |
+| POST | `/crm/brands` 🔁 | `staff:catalog.edit` | `{ name, slug?, logoUploadId? }` | Adds a brand |
+| PATCH | `/crm/brands/{id}` | `staff:catalog.edit` | `{ updatedAt, …fields }`, also `isActive` | Edits, deactivates or reactivates a brand |
 | POST | `/crm/uploads` | staff with the upload permission for `purpose` (7.10) | multipart `{ file, purpose }` | Uploads a file and returns `{ uploadId, url? }` (`url` only for public files) |
 | GET | `/crm/files/{uploadId}` | staff with the view permission for the file's purpose (7.10) | `download` | Sends the file |
 
-**Built so far:** everything above for products and variants, the `GET` of categories, brands and GST rates, and the files. Adding and editing categories and brands comes with their own screens.
+**Built so far:** everything above.
 
 How the product endpoints behave:
 - **Answers:** a change answers `{ id, version }` of the row it wrote. The categories, brands and GST rates come as `{ items: […] }`.
@@ -913,6 +918,18 @@ How the product endpoints behave:
 - **Slugs:** an address that another product had before is refused. Taking back a product's own old address removes its redirect.
 - **Files:** a photo or datasheet must already belong to the product, or be a fresh upload of the same staff member with the right purpose. One that is removed becomes `TEMP` and expires at once, for the clean-up job.
 - `publishedAt` is the first publication and stays when the product is hidden.
+- **Category and brand of a product:** a new choice must be active, and so must the category above it. What is already saved may stay. The editor offers the same choices.
+
+How the category and brand endpoints behave (`CategoryService.php`, `BrandService.php`):
+- **Rows:** both have `id`, `name`, `slug`, `isActive`, `productCount`, `archivedCount` and `updatedAt`. A category also has `parentId`, `description`, `sortOrder` and `image`, a brand has `logo` (each `{ uploadId, url }` or null). There is no query: the CRM pages search, filter and page through the complete list in the browser, and the product editor and filters use the same answer.
+- **Counts:** `productCount` is drafts and published products, `archivedCount` the archived ones. A main category includes its subcategories. So both are the totals of `/crm/products?category=…` (or `brand=…`) without a state and with `state=archived`.
+- **Answers:** a change answers `{ id, updatedAt }`, a deletion `{ id }`. `updatedAt` is the version: an edit based on an older one gets `409 VERSION_CONFLICT`. Making the same change again after a lost answer does too.
+- **Two levels:** a parent must exist, be a main category and, when newly chosen, be active. A category with subcategories stays at the top. All category changes lock the whole table first, so two moves at the same moment can't make a circle or a third level.
+- **Deleting a category** counts again inside the transaction. The refusal is `409 CONFLICT` with `blocking: { products, archivedProducts, children }`. A product that is being saved with this category at the same moment either blocks the deletion or is refused. Its picture is released and its old addresses are removed.
+- **Addresses:** the same rules as for products, separately for categories and for brands. **Brand names** are unique whatever their capitals and accents, by the database's own comparison.
+- **Pictures:** the new one is attached and the old one released in the same transaction as the change. The browser gets the public address.
+- **Search:** renaming a brand, or renaming or moving a category, rebuilds `searchText` of its products, also below a renamed main category. The products' `version` and `updatedAt` stay as they are.
+- A category has no active switch here. An inactive one can only come from the database. Its subcategories count as inactive in the CRM, but keep their public page while they are active themselves (7.16).
 
 ### 8.9 CRM: inventory, vendors and purchases
 
@@ -948,22 +965,30 @@ How the product endpoints behave:
 | GET | `/crm/orders/{id}/invoice` | `staff:orders.view` | — | Sends the invoice PDF (made on the first download, 7.8) |
 | GET | `/crm/orders/{id}/packing-slip` | `staff:orders.view` | — | Packing slip PDF (rendered on request, no prices) |
 
-The exact shapes of a list row and of a full order are the types `OrderListItem` and `OrderDetail` in `frontend/src/lib/crm-api.ts`. The CRM screens already use them with sample data, so the endpoints must answer in these shapes. A list row has the buyer's name (the business name for a retailer), city, number of items and total; it never has the mobile number.
+The exact shapes of a list row and of a full order are the types `OrderListItem` and `OrderDetail` in `frontend/src/lib/crm-api.ts`. `GET /crm/orders/{id}` is built (`OrderQueryService.php`); the other endpoints of this table are not. The order list still shows sample data, so the endpoints must answer in these shapes. A list row has the buyer's name (the business name for a retailer), city, number of items and total; it never has the mobile number.
 
 ### 8.11 CRM: customers and retailers
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/customers` | `staff:customers.view` | `type` (`CUSTOMER` \| `RETAILER`), `q`, `page`, `sort` | Customer list |
-| GET | `/crm/customers/{id}` | `staff:customers.view` | — | Profile, addresses, order summary |
-| GET | `/crm/retailers` | `staff:customers.view` | `status` (default: Pending first), `q`, `page` | Retailer queue / list |
+| GET | `/crm/customers` | `staff:customers.view` | `type` (`CUSTOMER` \| `RETAILER`), `q`, `sort` (`createdAt`, `name` or `orderCount` with `:asc` or `:desc`; default `createdAt:desc`), `page`, `pageSize` | Customer list |
+| GET | `/crm/customers/{id}` | `staff:customers.view` | `ordersPage` | Profile, addresses, number of orders, and with `orders.view` the order history, 25 a page |
+| GET | `/crm/retailers` | `staff:customers.view` | `status` (one), `q`, `page`, `pageSize` | Retailer queue / list: Pending first with the oldest application on top, then the others with the newest on top |
 | GET | `/crm/retailers/{id}` | `staff:customers.view` | — | Details, automatic checks, active documents, review history |
-| POST | `/crm/retailers/{id}/approve` | `staff:retailers.approve` | `{ from: "PENDING" }` | Approves |
-| POST | `/crm/retailers/{id}/reject` | `staff:retailers.approve` | `{ from: "PENDING", reason }` | Rejects |
-| POST | `/crm/retailers/{id}/suspend` | `staff:retailers.approve` | `{ from: "APPROVED", reason }` | Suspends |
-| POST | `/crm/retailers/{id}/reactivate` | `staff:retailers.approve` | `{ from: "SUSPENDED" }` | Re-activates |
+| POST | `/crm/retailers/{id}/approve` | `staff:retailers.approve` | `{ from: "PENDING", updatedAt }` | Approves |
+| POST | `/crm/retailers/{id}/reject` | `staff:retailers.approve` | `{ from: "PENDING", updatedAt, reason }` | Rejects |
+| POST | `/crm/retailers/{id}/suspend` | `staff:retailers.approve` | `{ from: "APPROVED", updatedAt, reason }` | Suspends |
+| POST | `/crm/retailers/{id}/reactivate` | `staff:retailers.approve` | `{ from: "SUSPENDED", updatedAt }` | Re-activates |
 
 Retailer documents open through `GET /crm/files/{uploadId}`.
+
+The exact shapes are the types `CustomerListItem`, `CustomerDetail`, `RetailerListItem` and `RetailerDetail` in `frontend/src/lib/crm-api.ts`. What isn't obvious from them:
+- **Two ids.** Customers are addressed by `users.id`, retailers by `retailer_profiles.id`. Each answer carries the other one, so the pages can link to each other.
+- **Personal data.** The retailer list has the PAN only as `panMasked` (`ABCDE****F`) and no GSTIN. The full numbers are in the retailer detail only. `rejectReasons` is in it only for someone who may decide.
+- **Order history** belongs to the user id, never to a name, so two people with the same name don't share it.
+- `updatedAt` in the four actions is the one from the detail that the reviewer has on the screen. Without it, somebody with an old page could approve a new submission they never read, because its status is `PENDING` again.
+- The four actions answer `{ id, status, updatedAt }`. If the application has changed since the page was loaded, the answer is `409 INVALID_STATUS_TRANSITION` with `currentStatus`, `updatedAt` and `updatedBy`. Approving without the required documents gives `422` with `missing`, the list of missing kinds.
+- `reason` has 1–500 characters after trimming.
 
 ### 8.12 CRM: staff, roles, settings, activity
 

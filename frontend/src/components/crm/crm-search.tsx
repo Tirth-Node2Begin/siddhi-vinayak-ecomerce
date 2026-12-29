@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
-import { getOrders, getProducts, getVendors } from "@/lib/crm-api";
+import { getCustomers, getOrders, getProducts, getRetailers, getVendors } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
-import { ORDER_STATUSES } from "@/shared/constants";
+import { formatPhone } from "@/lib/format";
+import { ORDER_STATUSES, RETAILER_STATUSES } from "@/shared/constants";
 import type { PermissionKey } from "@/shared/permissions";
 import { CommandSearch } from "./command-search";
 import { menuFor } from "./menu";
@@ -32,18 +33,42 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
   const words = typed.trim();
   const settled = useDebounce(words);
   const search = { q: settled, pageSize: 5 };
-  const wanted = can("catalog.view") && words.length >= 2;
+  const long = words.length >= 2;
+  const ready = long && settled === words;
   const products = useQuery({
     queryKey: qk.crm.products(search),
     queryFn: () => getProducts(search),
-    enabled: wanted && settled === words,
+    enabled: ready && can("catalog.view"),
   });
+  const customers = useQuery({
+    queryKey: qk.crm.customers(search),
+    queryFn: () => getCustomers(search),
+    enabled: ready && can("customers.view"),
+  });
+  const retailers = useQuery({
+    queryKey: qk.crm.retailers(search),
+    queryFn: () => getRetailers(search),
+    enabled: ready && can("customers.view"),
+  });
+  const asked = [
+    can("catalog.view") && products,
+    can("customers.view") && customers,
+    can("customers.view") && retailers,
+  ].filter((query) => query !== false);
   // while the next letters are on their way, Enter must not open what the letters before found
-  const found = wanted && settled === words ? products.data?.items : undefined;
+  const found = <T,>(query: { data?: { items: T[] } }) => (ready ? (query.data?.items ?? []) : []);
   return (
     <CommandSearch
       onType={setTyped}
-      status={!wanted || found ? undefined : products.isError ? "Couldn't search the products." : "Searching…"}
+      status={
+        !long || asked.length === 0
+          ? undefined
+          : asked.some((query) => query.isError)
+            ? "Couldn't search everything. Try again."
+            : !ready || asked.some((query) => !query.data)
+              ? "Searching…"
+              : undefined
+      }
       page={page}
       query={query}
       onClear={onClear}
@@ -59,9 +84,29 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
           })),
         },
         {
+          label: "Customers",
+          found: true,
+          links: found(customers).map((customer) => ({
+            href: `/crm/customers/view/?id=${customer.id}`,
+            label: customer.name,
+            hint: [customer.businessName, customer.mobile && formatPhone(customer.mobile), customer.city]
+              .filter(Boolean)
+              .join(" · "),
+          })),
+        },
+        {
+          label: "Retailers",
+          found: true,
+          links: found(retailers).map((retailer) => ({
+            href: `/crm/retailers/view/?id=${retailer.id}`,
+            label: retailer.businessName,
+            hint: [retailer.contactName, retailer.city, RETAILER_STATUSES[retailer.status].label].join(" · "),
+          })),
+        },
+        {
           label: "Products",
           found: true,
-          links: (found ?? []).map((product) => ({
+          links: found(products).map((product) => ({
             href: `/crm/products/view/?id=${product.id}`,
             label: product.name,
             hint: [product.modelNumber, product.brandName, PRODUCT_STATES[product.state].label]

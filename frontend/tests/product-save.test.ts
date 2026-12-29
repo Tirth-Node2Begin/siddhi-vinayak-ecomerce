@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { publishChecks, slugify, uuid } from "@/app/crm/(app)/products/editor/form";
+import { publishChecks } from "@/app/crm/(app)/products/editor/form";
 import {
   baselineOf,
   NOTHING_SAVED,
@@ -10,6 +10,8 @@ import {
 import { parseRupees, writeRupees } from "@/components/ui/money-input";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
+import { slugify } from "@/lib/slugify";
+import { uuid } from "@/lib/uuid";
 import { productPricesSchema, productSchema, type ProductForm } from "@/shared/schemas/product";
 import { savedProduct, streetLight } from "./product-example";
 
@@ -117,7 +119,7 @@ test("rupees to paise and back without a fraction", () => {
 });
 
 test("an address from a name, and a key", () => {
-  expect(slugify("  Test LED Street-Light (70 W) ")).toBe("test-led-street-light-70-w");
+  expect(slugify("  Test LED Street-Light (70 W) ", 220)).toBe("test-led-street-light-70-w");
   expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 

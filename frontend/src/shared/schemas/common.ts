@@ -38,10 +38,23 @@ export const sku = trimmed
   .min(1, "Fill in this field.")
   .regex(/^[A-Z0-9][A-Z0-9._/-]{0,39}$/, "Use up to 40 letters, digits and - . _ / without spaces.");
 
+const slugOf = (max: number) =>
+  requiredText(max).regex(
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    "Use small letters, digits and single hyphens, like led-street-light.",
+  );
+
 /** The last part of a product's address: /product/led-street-light/ */
-export const slug = trimmed
+export const slug = slugOf(220);
+
+/** Categories and brands */
+export const catalogueName = requiredText(80);
+export const catalogueSlug = slugOf(100);
+
+/** Typed as text, sent as a number */
+export const sortOrder = trimmed
   .min(1, "Fill in this field.")
-  .max(220, "Use at most 220 characters.")
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use small letters, digits and single hyphens, like led-street-light.");
+  .regex(/^\d{1,4}$/, "Enter a whole number from 0 to 9999.")
+  .transform(Number);
 
 export const hsn = trimmed.regex(/^[0-9]{4}([0-9]{2}){0,2}$/, "Enter an HSN code of 4, 6 or 8 digits.");

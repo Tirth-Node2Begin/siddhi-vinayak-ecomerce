@@ -151,14 +151,14 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 - `isPrivate = true` for retailer documents, vendor invoices, delivery proofs and invoice PDFs. These live outside `public_html`, and PHP sends them only after checking the login and permission. Public files go to `public_html/media/`, where PHP can't run.
 - `TEMP` files that are never attached are deleted after `expiresAt` (24 h).
 
-**categories:** two levels at most (enforced by the API). `slug` is unique.
+**categories:** two levels at most (enforced by the API). `slug` is unique, `name` is not. Deleted only when no product, archived or not, and no subcategory uses it.
 
-**brands:** `name` and `slug` are unique.
+**brands:** `name` and `slug` are unique. Retired with `isActive`, never deleted.
 
 **products:** the item a buyer sees.
 - `isPublished` is the "Show on website" switch; it can be true only if the product has at least one image, at least one active variant, and both prices on every active variant (checked by the API before publishing).
 - `archivedAt` hides the product everywhere without deleting it.
-- `searchText` is rebuilt by the API on every save: name, brand, model, category, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
+- `searchText` is rebuilt by the API on every save, and when its brand or category is renamed or moved: name, brand, model, category and the category above it, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
 - `version` increases on every save; edits must send the version they loaded (optimistic locking, frontend.md §7.4).
 - HSN code and GST rate live on the product and apply to all its variants (info.md §5.2).
 

@@ -10,8 +10,15 @@ use App\Auth\StoreSessions;
 use App\Http\Idempotency;
 use App\Http\RateLimit;
 use App\Services\AuditService;
+use App\Services\BrandService;
+use App\Services\CategoryService;
+use App\Services\CustomerQueryService;
+use App\Services\NotificationService;
+use App\Services\OrderQueryService;
 use App\Services\ProductQueryService;
 use App\Services\ProductService;
+use App\Services\RetailerQueryService;
+use App\Services\RetailerService;
 use App\Services\StaffAuthService;
 use App\Services\UploadService;
 use App\Support\Db;
@@ -69,6 +76,41 @@ final class App
     public function uploads(): UploadService
     {
         return new UploadService($this->db(), $this->config);
+    }
+
+    public function notifications(): NotificationService
+    {
+        return new NotificationService($this->db());
+    }
+
+    public function orderQueries(): OrderQueryService
+    {
+        return new OrderQueryService($this->db());
+    }
+
+    public function customerQueries(): CustomerQueryService
+    {
+        return new CustomerQueryService($this->db());
+    }
+
+    public function retailerQueries(): RetailerQueryService
+    {
+        return new RetailerQueryService($this->db());
+    }
+
+    public function retailers(): RetailerService
+    {
+        return new RetailerService($this->db(), $this->storeSessions(), $this->notifications(), $this->audit());
+    }
+
+    public function categories(): CategoryService
+    {
+        return new CategoryService($this->db(), $this->audit());
+    }
+
+    public function brands(): BrandService
+    {
+        return new BrandService($this->db(), $this->audit());
     }
 
     public function products(): ProductService

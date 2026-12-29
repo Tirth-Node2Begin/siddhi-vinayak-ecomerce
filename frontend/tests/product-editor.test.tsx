@@ -568,3 +568,12 @@ test("a datasheet is uploaded, replaced and removed", async () => {
   expect(screen.queryByText("third.pdf")).toBeNull();
   expect(vi.mocked(api.uploadFile).mock.lastCall?.[3]?.aborted).toBe(true);
 });
+
+test("after a save, categories and brands count their products again", async () => {
+  const user = await open(MANAGER);
+  vi.mocked(api.updateProduct).mockResolvedValue({ id: PRODUCT_ID, version: 99 });
+  await user.type(field("Name"), " X");
+  await user.click(save());
+  await waitFor(() => expect(api.getCategories).toHaveBeenCalledTimes(2));
+  expect(api.getBrands).toHaveBeenCalledTimes(2);
+});

@@ -125,25 +125,78 @@ final class ProductQueryService
         ];
     }
 
-    /** @return array{items: list<array<string, mixed>>} two levels */
+    /** @return array{items: list<array<string, mixed>>} two levels; a parent counts the products of its subcategories too */
     public function categories(StaffActor $actor): array
     {
         $actor->assertCan('catalog.view');
+        $roots = [];
         $children = [];
-        foreach ($this->db->all('SELECT id, parentId, name, slug, isActive FROM categories ORDER BY sortOrder, name') as $row) {
-            $children[$row['parentId'] ?? ''][] = ['id' => $row['id'], 'name' => $row['name'], 'slug' => $row['slug'], 'isActive' => (bool) $row['isActive']];
+        foreach ($this->withCounts('categories', 'categoryId', 'imageUploadId') as $row) {
+            $category = [
+                'id' => $row['id'],
+                'parentId' => $row['parentId'],
+                'name' => $row['name'],
+                'slug' => $row['slug'],
+                'description' => $row['description'],
+                'sortOrder' => $row['sortOrder'],
+                'isActive' => (bool) $row['isActive'],
+                'image' => self::picture($row['imageUploadId'], $row['storageKey']),
+                'productCount' => $row['productCount'],
+                'archivedCount' => $row['archivedCount'],
+                'updatedAt' => Clock::toApi($row['updatedAt']),
+            ];
+            if ($row['parentId'] === null) {
+                $roots[] = $category;
+            } else {
+                $children[$row['parentId']][] = $category;
+            }
+        }
+        foreach ($roots as &$root) {
+            $root['children'] = $children[$root['id']] ?? [];
+            foreach (['productCount', 'archivedCount'] as $count) {
+                $root[$count] += array_sum(array_column($root['children'], $count));
+            }
         }
 
-        return ['items' => array_map(fn (array $row) => $row + ['children' => $children[$row['id']] ?? []], $children[''] ?? [])];
+        return ['items' => $roots];
     }
 
     /** @return array{items: list<array<string, mixed>>} */
     public function brands(StaffActor $actor): array
     {
         $actor->assertCan('catalog.view');
-        $rows = $this->db->all('SELECT id, name, slug, isActive FROM brands ORDER BY sortOrder, name');
 
-        return ['items' => array_map(fn (array $row) => ['isActive' => (bool) $row['isActive']] + $row, $rows)];
+        return ['items' => array_map(fn (array $row) => [
+            'id' => $row['id'],
+            'name' => $row['name'],
+            'slug' => $row['slug'],
+            'isActive' => (bool) $row['isActive'],
+            'logo' => self::picture($row['logoUploadId'], $row['storageKey']),
+            'productCount' => $row['productCount'],
+            'archivedCount' => $row['archivedCount'],
+            'updatedAt' => Clock::toApi($row['updatedAt']),
+        ], $this->withCounts('brands', 'brandId', 'logoUploadId'))];
+    }
+
+    /**
+     * productCount leaves archived products out, like the product list without a state.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function withCounts(string $table, string $productColumn, string $uploadColumn): array
+    {
+        return $this->db->all(
+            "SELECT t.*, u.storageKey, COALESCE(n.total - n.archived, 0) AS productCount, COALESCE(n.archived, 0) AS archivedCount
+             FROM $table t LEFT JOIN uploads u ON u.id = t.$uploadColumn
+             LEFT JOIN (SELECT $productColumn AS id, COUNT(*) AS total, COUNT(archivedAt) AS archived FROM products GROUP BY $productColumn) n ON n.id = t.id
+             ORDER BY t.sortOrder, t.name, t.id",
+        );
+    }
+
+    /** @return array{uploadId: string, url: string}|null */
+    private static function picture(?string $uploadId, ?string $storageKey): ?array
+    {
+        return $uploadId === null ? null : ['uploadId' => $uploadId, 'url' => "/media/$storageKey"];
     }
 
     /** @return array{items: list<int>} */

@@ -17,9 +17,11 @@ const isLoggedOut = (error: unknown) => error instanceof ApiError && error.statu
 function makeQueryClient() {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
-      // the login ran out while the CRM was open: asking for the account again leads to the login page
+      // the login ran out, or a right was taken away, while the CRM was open: asking for the account again leads to the
+      // login page or clears what this person may no longer see (useMe)
       onError: (error, { queryKey }) => {
-        if (isLoggedOut(error) && queryKey[1] !== "me") void client.invalidateQueries({ queryKey: qk.crm.me() });
+        const refused = isLoggedOut(error) || (error instanceof ApiError && error.code === "FORBIDDEN");
+        if (refused && queryKey[1] !== "me") void client.invalidateQueries({ queryKey: qk.crm.me() });
       },
     }),
     defaultOptions: {
@@ -79,6 +81,12 @@ function Page({ children }: { children: ReactNode }) {
 export function Shell({ children }: { children: ReactNode }) {
   const dashboard = useSelectedLayoutSegment() === null;
   const [queryClient] = useState(makeQueryClient);
+  useEffect(() => {
+    // TanStack Query only hears when a tab is hidden and shown. With two windows side by side neither is ever hidden.
+    const ask = () => void queryClient.invalidateQueries({ queryKey: qk.crm.me() });
+    addEventListener("focus", ask);
+    return () => removeEventListener("focus", ask);
+  }, [queryClient]);
   return (
     <QueryClientProvider client={queryClient}>
       <NuqsAdapter>

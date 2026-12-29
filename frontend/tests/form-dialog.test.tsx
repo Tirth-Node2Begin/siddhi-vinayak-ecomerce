@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+import { zodResolver } from "@hookform/resolvers/zod";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Controller, useForm } from "react-hook-form";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { FormDialog } from "@/components/crm/form-dialog";
+import { ImageField } from "@/components/crm/image-field";
+import { NameSlugFields } from "@/components/crm/name-slug-fields";
+import { ApiError } from "@/lib/api-client";
+import * as api from "@/lib/crm-api";
+import { brandSchema, type BrandForm, type BrandValues } from "@/shared/schemas/catalogue";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/crm-api", async (original) => ({ ...(await original<typeof api>()), uploadFile: vi.fn() }));
+
+const client = new QueryClient();
+const onSave = vi.fn<(values: BrandValues) => Promise<void>>();
+const onClose = vi.fn();
+const onReload = vi.fn(async () => {});
+
+function Form() {
+  const methods = useForm<BrandForm, unknown, BrandValues>({
+    resolver: zodResolver(brandSchema),
+    defaultValues: { name: "", slug: "", logo: null },
+  });
+  return (
+    <FormDialog
+      title="Add brand"
+      saveLabel="Save"
+      methods={methods}
+      onSave={onSave}
+      onClose={onClose}
+      onReload={onReload}
+      names={{ logoUploadId: "logo" }}
+    >
+      {(upload) => (
+        <>
+          <NameSlugFields isNew savedSlug="" noun="brand" maxSlug={100} />
+          <Controller
+            name="logo"
+            render={({ field, fieldState }) => (
+              <ImageField
+                {...upload}
+                label="Logo"
+                purpose="BRAND_LOGO"
+                value={field.value}
+                onChange={field.onChange}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+        </>
+      )}
+    </FormDialog>
+  );
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
+const png = (size = 10) => new File([new Uint8Array(size)], "logo.png", { type: "image/png" });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  URL.createObjectURL = () => "blob:preview";
+  URL.revokeObjectURL = () => {};
+  render(
+    <QueryClientProvider client={client}>
+      <Form />
+    </QueryClientProvider>,
+  );
+});
+afterEach(cleanup);
+
+test("the address follows the name until someone writes their own, and saves only once", async () => {
+  const user = userEvent.setup();
+  let finish = () => {};
+  onSave.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  await user.type(name(), "Test Lamps");
+  const slug = screen.getByRole<HTMLInputElement>("textbox", { name: "Address on the website" });
+  expect(slug.value).toBe("test-lamps");
+  await user.clear(slug);
+  await user.type(slug, "lamps");
+  await user.type(name(), " Two");
+  expect(slug.value).toBe("lamps");
+
+  await user.dblClick(button("Save"));
+  await user.keyboard("{Escape}");
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: "Test Lamps Two", slug: "lamps", logo: null });
+  expect(onClose).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+test("a refused save keeps the input, marks the field and gives it the focus", async () => {
+  const user = userEvent.setup();
+  const taken = "Another brand already has this name.";
+  onSave.mockRejectedValue(new ApiError(409, { code: "CONFLICT", message: taken, fields: { name: taken } }));
+  await user.type(name(), "Philips");
+  await user.click(button("Save"));
+  await waitFor(() => expect(document.activeElement).toBe(name()));
+  expect(name().value).toBe("Philips");
+  expect(name().getAttribute("aria-invalid")).toBe("true");
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("someone else's change offers the latest version", async () => {
+  const user = userEvent.setup();
+  onSave.mockRejectedValue(new ApiError(409, { code: "VERSION_CONFLICT", message: "Changed by someone else." }));
+  await user.type(name(), "Philips");
+  await user.click(button("Save"));
+  expect(await screen.findByText("What you changed here will be lost.")).toBeTruthy();
+  await user.click(button("Load the latest version"));
+  expect(onReload).toHaveBeenCalledOnce();
+});
+
+test("closing asks only when something would be lost", async () => {
+  const user = userEvent.setup();
+  await user.click(button("Cancel"));
+  expect(onClose).toHaveBeenCalledOnce();
+  onClose.mockClear();
+  await user.type(name(), "P");
+  await user.keyboard("{Escape}");
+  await user.click(button("Go back"));
+  expect(onClose).not.toHaveBeenCalled();
+  await user.keyboard("{Escape}");
+  await user.click(button("Close without saving"));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test("a picture: wrong files are refused here, cancel, retry, replace and remove", async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  const input = () => document.querySelector<HTMLInputElement>("input[type=file]")!;
+  await user.upload(input(), new File(["x"], "logo.svg", { type: "image/svg+xml" }));
+  expect(screen.getByText("This is not a JPG, PNG or WebP picture.")).toBeTruthy();
+  await user.upload(input(), png(5 * 1024 * 1024 + 1));
+  expect(screen.getByText("This file is larger than 5 MB. Choose a smaller one.")).toBeTruthy();
+  expect(api.uploadFile).not.toHaveBeenCalled();
+
+  // still on its way: saving waits, and it can be cancelled
+  vi.mocked(api.uploadFile).mockReturnValueOnce(new Promise(() => {}));
+  await user.type(name(), "Philips");
+  await user.upload(input(), png());
+  await waitFor(() => expect(api.uploadFile).toHaveBeenCalledOnce());
+  await user.click(button("Save"));
+  expect(
+    await screen.findByText("The picture isn't uploaded yet. Wait until it is done, try again or remove it."),
+  ).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
+  const signal = vi.mocked(api.uploadFile).mock.lastCall![3]!;
+  await user.click(button("Remove logo.png"));
+  expect(signal.aborted).toBe(true);
+});
+
+test("a failed upload can be sent again, and the picture can be removed", async () => {
+  const user = userEvent.setup();
+  const input = () => document.querySelector<HTMLInputElement>("input[type=file]")!;
+  vi.mocked(api.uploadFile)
+    .mockRejectedValueOnce(new ApiError(0, { code: "NETWORK", message: "No connection." }))
+    .mockResolvedValueOnce({ uploadId: "u1", url: "/media/brands/u1.png" });
+  await user.upload(input(), png());
+  // a failed one is not left out in silence
+  const again = await screen.findByRole("button", { name: "Upload logo.png again" });
+  await user.type(name(), "Philips");
+  await user.click(button("Save"));
+  expect(await screen.findByText(/The picture isn't uploaded yet/)).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
+  await user.click(again);
+  expect((await screen.findByRole<HTMLImageElement>("img", { name: "The logo now" })).src).toContain("u1.png");
+  expect(button("Replace logo")).toBeTruthy();
+  await user.click(button("Remove logo"));
+  expect(screen.queryByRole("img", { name: "The logo now" })).toBeNull();
+  expect(document.activeElement).toBe(button("Add logo"));
+});

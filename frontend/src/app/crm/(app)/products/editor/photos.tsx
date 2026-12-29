@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { FILES, UploadRow, useUploads } from "@/components/crm/uploads";
 import { Badge } from "@/components/ui/badge";
 import { Field, Input } from "@/components/ui/field";
 import { FileDrop } from "@/components/ui/file-drop";
@@ -10,7 +11,6 @@ import { cn } from "@/lib/cn";
 import { photoUrl } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
 import { RowButtons, Section } from "./parts";
-import { FILES, UploadRow, useUploads } from "./uploads";
 
 const MAX_PHOTOS = 20;
 

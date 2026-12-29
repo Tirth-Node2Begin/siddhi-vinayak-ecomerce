@@ -92,5 +92,32 @@
     ["940542001", null],
     ["94O5", null],
     ["", null]
+  ],
+  "catalogueName": [
+    ["Street lights", "Street lights"],
+    ["  Crompton ", "Crompton"],
+    ["बल्ब", "बल्ब"],
+    ["NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"],
+    ["NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", null],
+    ["   ", null],
+    ["", null]
+  ],
+  "catalogueSlug": [
+    [" street-lights ", "street-lights"],
+    ["ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"],
+    ["sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", null],
+    ["Street", null],
+    ["street--lights", null],
+    ["", null]
+  ],
+  "sortOrder": [
+    ["0", 0],
+    [" 12 ", 12],
+    ["9999", 9999],
+    ["10000", null],
+    ["-1", null],
+    ["1.5", null],
+    ["ten", null],
+    ["", null]
   ]
 }

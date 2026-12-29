@@ -36,6 +36,8 @@ type Props<T> = {
   rows?: T[];
   /** Where a row leads. The first column is the link; a click anywhere on the row opens it too. */
   href?: (row: T) => string;
+  /** For a row that belongs to the one above it: "max-md:ml-6" */
+  rowClassName?: (row: T) => string | undefined;
   /** "createdAt:desc" */
   sort?: string;
   onSort?: (sort: string) => void;
@@ -75,7 +77,7 @@ function SortButton({ head, sorted, onClick }: { head: string; sorted?: string; 
 
 /** A list in a card. On phones every row is a card of its own. */
 export function DataTable<T extends { id: string }>(props: Props<T>) {
-  const { label, columns, rows, href, sort, onSort, refetching, error, empty, heading, footer } = props;
+  const { label, columns, rows, href, rowClassName, sort, onSort, refetching, error, empty, heading, footer } = props;
   const [sortKey, direction] = sort?.split(":") ?? [];
   const place = (column: Column<T>) =>
     cn(
@@ -147,6 +149,7 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
                   BOX,
                   "transition max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-4 max-md:gap-y-1 max-md:p-4",
                   href && "cursor-pointer hover:bg-bg-muted",
+                  row && rowClassName?.(row),
                 )}
               >
                 {columns.map((column, position) => (

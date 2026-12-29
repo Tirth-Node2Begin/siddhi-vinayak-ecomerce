@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
 /** Asks before links, the Back button or closing the tab throw away what was typed. */
-function LeaveQuestion() {
+export function LeaveQuestion({ onLeave }: { onLeave?: () => void }) {
   const router = useRouter();
   const [leave, setLeave] = useState<{ go: () => void }>();
   const leaving = useRef(false);
@@ -59,6 +59,7 @@ function LeaveQuestion() {
             onClick={() => {
               leaving.current = true;
               setLeave(undefined);
+              onLeave?.(); // a dialog stays when only the filters in the address change
               leave?.go();
             }}
           >
