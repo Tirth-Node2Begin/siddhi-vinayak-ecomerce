@@ -104,13 +104,13 @@ frontend/src/
                  # VariantPicker, SpecTable, FilterRail, CartDrawer, QuantityStepper,
                  # OrderTimeline, AddressForm… and ui/: the store's own Button, Sheet, QuantityStepper
     crm/         # Shell, Sidebar, TopBar, PageHeader, FilterBar, DataTable, Pagination, StatusBadge,
-                 # KeyValueList, DocumentViewer, StickySaveBar, FormDialog, ImageField, StatTile, OrderTimeline, CommandSearch…
+                 # KeyValueList, DocumentViewer, StickySaveBar, FormDialog, ImageField, Lookup, VendorPicker, StatTile, OrderTimeline, CommandSearch…
     charts/      # ChartCard, BarChart, LineChart, RingChart
     motion/      # MotionProvider, presets (fade, slide, pop), Reveal
   hooks/         # useCart, useViewer, useDebounce, usePermissions…
   lib/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
-    crm-api.ts         # the CRM's API calls and their types; orders in lists, vendors and most dashboard numbers are sample data
+    crm-api.ts         # the CRM's API calls and their types; orders in lists and most dashboard numbers are sample data
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # the CRM: money (₹, en-IN), dates (IST), phone, units
     store-format.ts    # the store: money without ".00" on whole rupees, percent off, phone
@@ -128,7 +128,7 @@ The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
 
 Rules:
 - **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
-- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login, Products, Customers, Retailers and the page of one order use PHP, and so do the numbers about retailers on the dashboard, in the sidebar and under the bell. Until the rest of the dashboard, the order list and vendors have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in. A sample order opens from the sample when the database doesn't have it (`isSample`).
+- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login, Products, Customers, Retailers, Inventory, Purchases, Vendors and the page of one order use PHP, and so do the numbers about retailers and low stock on the dashboard, in the sidebar and under the bell. Until the rest of the dashboard and the order list have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in. A sample order opens from the sample when the database doesn't have it (`isSample`).
 - The store and the CRM have separate root layouts, so going from one to the other is a full page load. That is wanted: they have separate logins. The 404 page is `global-not-found.tsx`, a complete document of its own.
 - Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
 
@@ -238,6 +238,7 @@ The PHP API checks the permission on every request; that is the security check. 
 | `/crm/purchases`, `/crm/purchases/view/?id=…` | `purchases.view` (create/receive: `purchases.manage`) |
 | `/crm/purchases/new` | `purchases.manage` |
 | `/crm/vendors`, `/crm/vendors/view/?id=…` | `purchases.view` (edit: `purchases.manage`) |
+| `/crm/vendors/new` | `purchases.manage` |
 | `/crm/customers`, `/crm/customers/view/?id=…` | `customers.view` |
 | `/crm/retailers`, `/crm/retailers/view/?id=…` | `customers.view` (approve/reject/suspend: `retailers.approve`) |
 | `/crm/staff`, `/crm/staff/view/?id=…`, `/crm/roles`, `/crm/roles/view/?id=…` | `staff.manage` |
@@ -398,11 +399,11 @@ flowchart TB
   footer["Footer<br/>1–25 of 312 · Previous · 1 2 3 … · Next"]
   header ~~~ filters ~~~ table ~~~ footer
 ```
-- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Vendors filters by active status, Customers by type, Retailers by status, Categories by level, main category and status, Brands by status. Search and filters live in the URL (nuqs) and can be cleared independently.
+- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Inventory filters by category, brand and stock, Purchases by status, vendor and invoice dates, Vendors by active status, Customers by type, Retailers by status, Categories by level, main category and status, Brands by status. Search and filters live in the URL (nuqs) and can be cleared independently.
 - **Status** is always a `StatusBadge` with text, never colour alone.
 - **Empty state:** one sentence and one action ("No purchases yet. **Add purchase**").
 - **Loading:** skeleton rows the same height as real rows (no layout jump).
-- **Shortcut:** `/` or Ctrl K opens the shared search below the title ([crm-style.md §10](crm-style.md)); on Orders, Customers, Retailers, Products, Categories, Brands and Vendors, type a query and press Enter to filter the current list. This keeps other filters and resets the page. Clear the query above the table.
+- **Shortcut:** `/` or Ctrl K opens the shared search below the title ([crm-style.md §10](crm-style.md)); on every list page, type a query and press Enter to filter the current list. This keeps other filters and resets the page. Clear the query above the table.
 
 ### 7.3 Detail page pattern
 ```mermaid
@@ -421,6 +422,7 @@ flowchart TB
 ### 7.4 Forms
 - **Layout:** one column for a short form, two for a long one ([crm-style.md §8.4](crm-style.md)). Labels above fields, helper text below the label, error text below the field in red with an icon.
 - **Short forms** (category, brand) open in a `FormDialog`. It asks before it throws anything away, saves once, puts the server's errors beside their fields, and offers the latest version when someone else was faster. One picture goes in an `ImageField` with preview, progress, cancel, retry, replace and remove.
+- **Searching for one record** in a form (vendor, SKU) uses a `Lookup`: it asks the server while someone types, arrows and Enter choose, and its last entry can add a new record in a dialog without touching the rest of the form.
 - **Long forms** (product, purchase) are split into titled sections. A `StickySaveBar` appears when there are unsaved changes: "Unsaved changes · **Discard** · **Save**". Leaving the page with unsaved changes asks for confirmation.
 - **Saving:** the Save button shows progress and fields are locked while saving.
   - On success: a toast and fresh data.
@@ -436,8 +438,8 @@ flowchart TB
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
 | **Categories** | Main categories with their subcategories below them; each can be folded. A page holds 25 whole families, and the main category of a match stays in view. The "⋯" of a row has Edit, Add subcategory and Delete. The form shows the new path before a move is saved. Delete explains what is in the way, with links, instead of failing. |
 | **Brands** | Logo or initials, address, status and products. Edit, Deactivate and Reactivate are in the "⋯" of a row; the question names what happens to the products. |
-| **Inventory** | Table of variant, SKU, stock and low-stock level, with an **Adjust** button per row. Adjust opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note. **History** opens the movement list. |
-| **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. Buttons: **Save draft** and **Receive stock**. Receive asks for confirmation: "This adds 120 items to stock. You can't edit this purchase afterwards." |
+| **Inventory** | Table of variant, SKU, status, stock and low-stock level. A row opens the history of that variant: its stock, latest cost (`cost_price.view`) and movements, filtered by type and dates, with links to the purchase or order. **Adjust stock** is on that page and opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note (required for Other). It shows the balance after the change and asks for confirmation. |
+| **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. **Receive stock** and **Cancel draft** are in a Stock card beside the form, **Save draft** is in the bar for unsaved changes. Receive saves what was changed first, then lists the quantity of each SKU and the total and asks for confirmation. A received or cancelled purchase opens as plain text. |
 | **Customer** | Read-only, for support calls. Contact with verified marks, saved addresses and, for a retailer, a link to the application. The order history (25 a page) leads to each order; without `orders.view` only the number of orders shows. |
 | **Retailer review** | Split view:<br>• **Left:** details with automatic checks (GSTIN format ✓, PAN matches GSTIN ✓, GSTIN state matches address state ✓/✗).<br>• **Right:** `DocumentViewer`, with tabs per document, image zoom and the PDF inline.<br>• **Buttons:** above the document from 1024 px, at the bottom of the screen below that. **Reject** (dialog with common reasons to pick plus free text) and **Approve**. |
 | **Roles** | Permissions grouped by module, each with a one-line plain explanation. The Owner role is locked. Saving shows how many staff are affected. |
@@ -452,7 +454,7 @@ flowchart LR
 
 - Only what changed is sent. It stops at the first step that fails, says what is already saved and keeps the rest in the form. Saving again sends only the rest.
 - A variant that goes on gets its prices first, and variants that go on are saved before those that go off. So a published product is complete after every request.
-- **A creation whose answer got lost** is sent again first, unchanged and with the same `Idempotency-Key`. What was typed since then follows as a change, so nothing is created twice.
+- **A creation whose answer got lost** is sent again first, unchanged and with the same `Idempotency-Key`. What was typed since then follows as a change, so nothing is created twice. A stock adjustment can't be changed afterwards, so its dialog says that the answer is missing, shows the latest stock and keeps the key for the same change.
 - **A change whose answer got lost:** the next save first asks the server what it has. If the change arrived, saving goes on from there. If someone else changed the product, it is the usual `VERSION_CONFLICT`.
 
 ---
@@ -679,7 +681,7 @@ Field rules (in `frontend/src/shared/schemas/common.ts`):
 
 ### 11.1 `api-client.ts`
 - Base path `/api/v1`, JSON in and out, `credentials: "same-origin"`.
-- Adds `Idempotency-Key` (a UUID made once per user action and reused on retries) on every endpoint marked 🔁 in [backend.md §8](backend.md): place order, payment verify, add product, add variant, stock adjustment, receive purchase, record payment, record refund, record return.
+- Adds `Idempotency-Key` (a UUID made once per user action and reused on retries) on every endpoint marked 🔁 in [backend.md §8](backend.md): place order, payment verify, add product, add variant, add vendor, stock adjustment, add purchase, receive purchase, record payment, record refund, record return.
 - Throws an `ApiError { status, code, message, fields?, requestId }`.
 - Shows the `requestId` in error toasts ("Something went wrong. Reference: req_8F2K…") so staff can report it.
 - **On `401`:**

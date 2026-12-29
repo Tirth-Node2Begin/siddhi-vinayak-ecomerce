@@ -173,3 +173,42 @@ test("a failed upload can be sent again, and the picture can be removed", async 
   expect(screen.queryByRole("img", { name: "The logo now" })).toBeNull();
   expect(document.activeElement).toBe(button("Add logo"));
 });
+
+test("it can ask once more before saving, and stands safely inside another form", async () => {
+  cleanup();
+  const outer = vi.fn();
+  function Asking() {
+    const methods = useForm<{ name: string }>({ defaultValues: { name: "" } });
+    return (
+      <FormDialog
+        title="Add"
+        saveLabel="Save"
+        methods={methods}
+        confirm={({ name }) => ({ title: `Really ${name}?`, description: "It stays.", confirmLabel: "Yes" })}
+        onSave={(values) => onSave(values as BrandValues)}
+        onClose={onClose}
+        onReload={onReload}
+      >
+        {() => <input aria-label="Name" {...methods.register("name")} />}
+      </FormDialog>
+    );
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <form onSubmit={outer}>
+        <Asking />
+      </form>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  await user.type(name(), "Ravi");
+  await user.click(button("Save"));
+  await screen.findByRole("dialog", { name: "Really Ravi?" });
+  await user.click(button("Go back"));
+  expect(onSave).not.toHaveBeenCalled();
+  await user.click(button("Save"));
+  await user.click(await screen.findByRole("button", { name: "Yes" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: "Ravi" });
+  expect(outer).not.toHaveBeenCalled();
+});

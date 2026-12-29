@@ -1,5 +1,15 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { CustomerQuery, OrderQuery, Period, ProductQuery, RetailerQuery, VendorQuery } from "@/lib/crm-api";
+import type {
+  CustomerQuery,
+  InventoryQuery,
+  MovementQuery,
+  OrderQuery,
+  Period,
+  ProductQuery,
+  PurchaseQuery,
+  RetailerQuery,
+  VendorQuery,
+} from "@/lib/crm-api";
 
 /** Every TanStack Query key in one place. Without its argument a key matches all of its kind: `orders()` = every list. */
 export const qk = {
@@ -19,16 +29,45 @@ export const qk = {
     customer: (id: string, ...page: [number?]) => ["crm", "customer", id, ...page] as const,
     retailers: (...query: [RetailerQuery?]) => ["crm", "retailers", ...query] as const,
     retailer: (id: string) => ["crm", "retailer", id] as const,
+    inventory: (...query: [InventoryQuery?]) => ["crm", "inventory", ...query] as const,
+    /** Without the variant: every history that was opened. */
+    movements: (...args: [variantId?: string, query?: MovementQuery]) => ["crm", "movements", ...args] as const,
     vendors: (...query: [VendorQuery?]) => ["crm", "vendors", ...query] as const,
+    vendor: (...id: [string?]) => ["crm", "vendor", ...id] as const,
+    purchases: (...query: [PurchaseQuery?]) => ["crm", "purchases", ...query] as const,
+    purchase: (...id: [string?]) => ["crm", "purchase", ...id] as const,
   },
 };
 
 const refresh = (client: QueryClient, ...keys: (readonly unknown[])[]) =>
   Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
 
-/** After a change to a product. Categories and brands show how many they have. */
+/** After a change to a product. Categories and brands show how many they have; stock and low stock go by its variants. */
 export const refreshProductLists = (client: QueryClient) =>
-  refresh(client, qk.crm.products(), qk.crm.categories(), qk.crm.brands());
+  refresh(
+    client,
+    qk.crm.products(),
+    qk.crm.categories(),
+    qk.crm.brands(),
+    qk.crm.inventory(),
+    qk.crm.movements(),
+    qk.crm.dashboard(),
+  );
+
+/** After an adjustment. An open product shows its stock too. */
+export const refreshStock = (client: QueryClient) =>
+  refresh(client, qk.crm.inventory(), qk.crm.movements(), qk.crm.product(), qk.crm.dashboard());
+
+/** After saving or cancelling a draft. A vendor shows its latest purchases. */
+export const refreshPurchases = (client: QueryClient) =>
+  refresh(client, qk.crm.purchases(), qk.crm.purchase(), qk.crm.vendor());
+
+/** After receiving a purchase, which also changes stock and the latest cost. */
+export const refreshReceipt = (client: QueryClient) => Promise.all([refreshPurchases(client), refreshStock(client)]);
+
+/** After a change to a vendor. Purchases show the name. */
+export const refreshVendors = (client: QueryClient) =>
+  refresh(client, qk.crm.vendors(), qk.crm.vendor(), qk.crm.purchases(), qk.crm.purchase());
 
 /** After a change to a category or brand. Products show both names, and search and filters go by them. */
 export const refreshCatalogue = (client: QueryClient) =>

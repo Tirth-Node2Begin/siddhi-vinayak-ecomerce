@@ -33,9 +33,7 @@ test("a page inside a section keeps the section marked, the dashboard only itsel
 
 test("a section with its own page gets no placeholder page", () => {
   const soon = SOON.map((entry) => entry.href);
-  expect(soon).toContain("/crm/inventory/");
-  for (const built of ["orders", "customers", "retailers", "products", "categories", "brands", "vendors"])
-    expect(soon).not.toContain(`/crm/${built}/`);
+  expect(soon).toEqual(["staff", "roles", "settings", "activity", "account"].map((name) => `/crm/${name}/`));
 });
 
 const form = (delivery: Partial<OrderStepForm["delivery"]>): OrderStepForm => ({

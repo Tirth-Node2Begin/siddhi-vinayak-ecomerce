@@ -26,7 +26,8 @@ export function LeaveQuestion({ onLeave }: { onLeave?: () => void }) {
     }
     // Back and Forward. A browser without the Navigation API leaves without asking.
     function onNavigate(event: NavigateEvent) {
-      if (leaving.current || event.navigationType !== "traverse" || !event.cancelable) return;
+      // prevented: a form behind this dialog asks already
+      if (leaving.current || event.defaultPrevented || event.navigationType !== "traverse" || !event.cancelable) return;
       event.preventDefault();
       const { key } = event.destination;
       setLeave({ go: () => void window.navigation.traverseTo(key) });

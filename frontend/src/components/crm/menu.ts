@@ -51,20 +51,8 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
   {
     label: "Stock",
     entries: [
-      {
-        href: "/crm/inventory/",
-        label: "Inventory",
-        icon: Warehouse,
-        permission: "catalog.view",
-        soon: "show how much of everything is in stock and what is running low",
-      },
-      {
-        href: "/crm/purchases/",
-        label: "Purchases",
-        icon: ClipboardList,
-        permission: "purchases.view",
-        soon: "record what you buy from vendors and add it to the stock",
-      },
+      { href: "/crm/inventory/", label: "Inventory", icon: Warehouse, permission: "catalog.view" },
+      { href: "/crm/purchases/", label: "Purchases", icon: ClipboardList, permission: "purchases.view" },
       { href: "/crm/vendors/", label: "Vendors", icon: Truck, permission: "purchases.view" },
     ],
   },

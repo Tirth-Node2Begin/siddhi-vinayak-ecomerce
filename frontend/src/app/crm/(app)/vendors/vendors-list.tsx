@@ -3,17 +3,23 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Building2, Plus } from "lucide-react";
 import Link from "next/link";
-import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
-import type { ComponentProps } from "react";
+import { useSearchParams } from "next/navigation";
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, type inferParserType } from "nuqs";
+import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
+import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
+import { Pagination } from "@/components/crm/pagination";
 import { PhoneLink } from "@/components/crm/phone-link";
+import { ActiveBadge } from "@/components/crm/status-badge";
 import { Button, buttonClass } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { usePermissions } from "@/hooks/use-permissions";
+import { EmptyState, StackedEmptyState } from "@/components/ui/empty-state";
+import { useMe, usePermissions } from "@/hooks/use-permissions";
+import { ApiError } from "@/lib/api-client";
 import { getVendors, type Vendor } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
+import { rememberVendorList } from "./last-list";
 
 const COLUMNS: Column<Vendor>[] = [
   {
@@ -22,30 +28,52 @@ const COLUMNS: Column<Vendor>[] = [
     card: "1 left",
     className: "w-full whitespace-normal",
     cell: (vendor) => (
-      <>
+      <span className="block max-md:wrap-anywhere">
         {vendor.name}
-        <span className="block text-xs text-text-secondary">{vendor.contactPerson}</span>
-      </>
+        <span className="block text-xs font-normal text-text-secondary">{vendor.contactPerson}</span>
+      </span>
     ),
   },
-  { key: "city", head: "City", card: "1 right", cell: (vendor) => vendor.city ?? "–" },
+  {
+    key: "city",
+    head: "City",
+    card: "2 right",
+    className: "whitespace-normal",
+    cell: (vendor) => vendor.city ?? <span className="max-md:hidden">–</span>,
+  },
   {
     key: "mobile",
     head: "Phone",
     card: "2 left",
     cell: (vendor) => (vendor.mobile ? <PhoneLink number={vendor.mobile} /> : "–"),
   },
-  { key: "email", head: "Email", className: "max-xl:hidden", cell: (vendor) => vendor.email ?? "–" },
+  {
+    key: "email",
+    head: "Email",
+    className: "whitespace-normal wrap-anywhere md:@max-[72rem]:hidden",
+    cell: (vendor) => vendor.email ?? "–",
+  },
   {
     key: "gstin",
     head: "GSTIN",
     card: "3 left",
-    cell: (vendor) => (vendor.gstin ? <span className="font-mono">{vendor.gstin}</span> : "–"),
+    className: "md:@max-[52rem]:hidden",
+    cell: (vendor) =>
+      vendor.gstin ? <span className="font-mono">{vendor.gstin}</span> : <span className="max-md:hidden">–</span>,
+  },
+  {
+    key: "isActive",
+    head: "Status",
+    card: "1 right",
+    className: "md:text-center",
+    cell: (vendor) => <ActiveBadge active={vendor.isActive} />,
   },
 ];
 
-export function VendorsTable(props: Omit<ComponentProps<typeof DataTable<Vendor>>, "label" | "columns">) {
-  return <DataTable {...props} label="Vendors" columns={COLUMNS} />;
+export function VendorsTable(props: Omit<ComponentProps<typeof DataTable<Vendor>>, "label" | "columns" | "href">) {
+  return (
+    <DataTable {...props} label="Vendors" columns={COLUMNS} href={(vendor) => `/crm/vendors/view/?id=${vendor.id}`} />
+  );
 }
 
 const FILTERS: Filter[] = [
@@ -61,39 +89,56 @@ const FILTERS: Filter[] = [
   },
 ];
 
+const ADDRESS = {
+  q: parseAsString.withDefault(""),
+  active: parseAsStringLiteral(["true", "false"]),
+  page: parseAsInteger.withDefault(1),
+};
+
 export function VendorsList() {
-  const [{ q, active }, setAddress] = useQueryStates({
-    q: parseAsString.withDefault(""),
-    active: parseAsStringLiteral(["true", "false"] as const),
-  });
-  const query = { q, active: active === null ? undefined : active === "true" };
-  const clear = () => setAddress({ q: null, active: null });
+  const { data: me } = useMe();
   const { can } = usePermissions();
-  const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
+  const [address, setAddress] = useQueryStates(ADDRESS);
+  const { q, active } = address;
+  const page = Math.max(1, address.page); // someone may type 0
+  const query = { q, active: active === null ? undefined : active === "true", page };
+  const { data, error, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: qk.crm.vendors(query),
     queryFn: () => getVendors(query),
     placeholderData: keepPreviousData,
+    enabled: !!me && can("purchases.view"),
   });
 
-  const add = can("purchases.manage") && (
+  const search = useSearchParams().toString();
+  useEffect(() => rememberVendorList(search), [search]);
+
+  const refused = !can("purchases.view") || (error instanceof ApiError && error.code === "FORBIDDEN");
+  if (refused) return <NotAllowed title="Vendors" />;
+
+  const change = (next: Partial<inferParserType<typeof ADDRESS>>) =>
+    setAddress({ page: null, ...next }, { history: "push" });
+
+  const add = !!me && can("purchases.manage") && (
     <Link href="/crm/vendors/new/" className={buttonClass({ variant: "crm-action" })}>
       <Plus aria-hidden className="size-4" />
       Add vendor
     </Link>
   );
-  const none = data?.total === 0 && !q && active === null;
+  const total = data?.total ?? 0;
+  const filtered = q !== "" || active !== null;
+  const none = !isError && data?.total === 0 && !filtered;
   return (
     <>
       <PageHeader
         title="Vendors"
-        badge={data && <span className="text-2xl text-text-secondary">{data.total}</span>}
+        badge={data && <span className="text-2xl text-text-secondary">{total.toLocaleString("en-IN")}</span>}
         toolbar={
           <FilterBar
             filters={FILTERS}
-            value={{ q, active }}
-            onChange={setAddress}
-            onClearSearch={() => setAddress({ q: null })}
-            onClear={() => setAddress({ active: null })}
+            value={address}
+            onChange={change}
+            onClearSearch={() => change({ q: "" })}
+            onClear={() => change({ active: null })}
             total={data?.total}
             settled={!!data && !isPlaceholderData && !isError}
             noun={["vendor", "vendors"]}
@@ -101,13 +146,31 @@ export function VendorsList() {
           />
         }
       />
-      {/* shortcut: shows the first 25, add Pagination when there are more vendors */}
       <VendorsTable
         rows={data?.items}
         refetching={isPlaceholderData}
-        error={isError ? { title: "Couldn't load the vendors.", onRetry: refetch, retrying: isFetching } : undefined}
+        error={
+          isError
+            ? {
+                title: "Couldn't load the vendors.",
+                reference: error instanceof ApiError ? error.requestId : undefined,
+                onRetry: refetch,
+                retrying: isFetching,
+              }
+            : undefined
+        }
         empty={
-          none ? (
+          total > 0 ? (
+            <EmptyState
+              title="This page is empty now."
+              action={<Button onClick={() => change({})}>Go to page 1</Button>}
+            />
+          ) : filtered ? (
+            <EmptyState
+              title="No vendors match this search or filter."
+              action={<Button onClick={() => change({ q: "", active: null })}>Clear search and filters</Button>}
+            />
+          ) : add ? (
             <EmptyState
               icon={Building2}
               title="No vendors yet."
@@ -115,13 +178,25 @@ export function VendorsList() {
               action={add}
             />
           ) : (
-            <EmptyState
-              title="No vendors match this search or filter."
-              action={<Button onClick={clear}>Clear search and filters</Button>}
+            <StackedEmptyState
+              icon={Building2}
+              title="No vendors yet."
+              description="They appear here as soon as someone adds one."
             />
           )
         }
       />
+      {data && !isError && (
+        <Pagination
+          page={page}
+          pageSize={data.pageSize}
+          total={total}
+          onPage={(next) => {
+            change({ page: next });
+            scrollTo({ top: 0 });
+          }}
+        />
+      )}
     </>
   );
 }

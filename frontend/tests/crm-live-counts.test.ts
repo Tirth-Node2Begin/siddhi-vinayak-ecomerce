@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getDashboard, getOrder } from "@/lib/crm-api";
 
-// The dashboard still takes orders from the sample; everything about retailers must be the live queue.
+// The dashboard still takes orders from the sample; everything about retailers must be the live queue, and low stock the live count.
 const RETAILER = "22222222-2222-7222-8222-222222222222";
 let permissions: string[];
 const asked: string[] = [];
@@ -18,6 +18,7 @@ beforeEach(() => {
       const item = { id: RETAILER, businessName: "Demo Switch House", submittedAt: "2020-01-01T10:00:00.000Z" };
       return json(200, { items: [item], page: 1, pageSize: 5, total: 8 });
     }
+    if (url.includes("/crm/inventory?")) return json(200, { items: [], total: 5, counts: { low: 3, out: 2 } });
     return json(404, { error: { code: "NOT_FOUND", message: "We could not find that." } });
   });
 });
@@ -48,4 +49,12 @@ test("an order comes from the server; only one it doesn't have is a sample", asy
   vi.stubGlobal("fetch", async () => json(200, { ...sample, orderNumber: "SV-LIVE" }));
   const live = await getOrder(sample.id);
   expect([live?.orderNumber, live?.isSample]).toEqual(["SV-LIVE", undefined]);
+});
+
+test("low stock comes from the list that its tile opens, and only for a role that may see it", async () => {
+  expect((await getDashboard("week")).lowStock).toBeUndefined();
+  expect(asked.some((url) => url.includes("/crm/inventory"))).toBe(false);
+  permissions = ["dashboard.view", "catalog.view"];
+  expect((await getDashboard("week")).lowStock).toEqual({ low: 3, out: 2 });
+  expect(asked.at(-1)).toContain("stock=low");
 });

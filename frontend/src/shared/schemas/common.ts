@@ -51,6 +51,12 @@ export const slug = slugOf(220);
 export const catalogueName = requiredText(80);
 export const catalogueSlug = slugOf(100);
 
+/** A day without a time, as a date field gives it: "2026-12-24" */
+export const date = trimmed
+  .min(1, "Fill in this field.")
+  .regex(/^[12]\d{3}-\d\d-\d\d$/, "Enter a date.")
+  .pipe(z.iso.date("Enter a date."));
+
 /** Typed as text, sent as a number */
 export const sortOrder = trimmed
   .min(1, "Fill in this field.")

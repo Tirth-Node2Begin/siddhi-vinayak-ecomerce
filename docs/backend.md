@@ -631,10 +631,14 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
   - Body: `{ variantId, quantityChange, reason, note }`. `quantityChange` is not 0, and stock can't go below 0.
   - A reason is required, and `note` is required when the reason is `OTHER`.
   - Written to the audit log.
+  - A discontinued variant can be adjusted too, because what is left of it can still break.
+- **`receive()`** adds what a purchase brought. It must run inside the transaction of `PurchaseService`, sorts the lines by variant ID and leaves the audit entry to its caller. If one line fails, nothing of the receipt is saved. The time of a movement is taken once the variant's row is locked, so the history is in the order of the balances.
+- `cancel`, `return` and order placement come with step 6.
 - **Purchases:**
-  - **Draft:** fully editable, and totals are recomputed on save.
+  - **Locks:** always the purchase, the vendor, products, variants (both by ID) and the number, so two staff never wait for each other.
+  - **Draft:** fully editable. An edit sends the whole draft, and totals are recomputed on save. Per line: `taxable = quantity × cost`, and the tax is rounded once, half up (`Gst::line` without the split into CGST and SGST, which only the vendor's bill needs). The GST rate comes from the product at each save; the line keeps it.
   - **Receive** (🔁): lock the draft; for each item, raise stock, set the variant's `costPricePaise`, and write a `PURCHASE_RECEIVED` movement; mark it `RECEIVED`; write the audit log. After that the purchase can't be edited.
-  - **Cancel:** drafts only.
+  - **Cancel:** drafts only. Who cancelled it comes from the activity log.
   - **Duplicates:** the same vendor invoice number twice for a vendor gives `409 CONFLICT`.
 
 ### 7.10 Uploads and files (`UploadService.php`)
@@ -739,7 +743,8 @@ Written in the same transaction as the change, with `before` and `after` showing
 | Prices | `variant.prices_changed` |
 | Products | `product.created`, `product.updated` (also photos, specifications and datasheet), `product.published`, `product.unpublished`, `product.archived`, `product.restored`, `variant.created`, `variant.updated` |
 | Categories and brands | `category.created`, `category.updated`, `category.deleted`, `brand.created`, `brand.updated`, `brand.deactivated`, `brand.reactivated` |
-| Stock | `stock.adjusted`, `purchase.received`, `purchase.cancelled` |
+| Stock and purchases | `stock.adjusted`, `purchase.created`, `purchase.updated`, `purchase.received`, `purchase.cancelled` |
+| Vendors | `vendor.created`, `vendor.updated`, `vendor.deactivated`, `vendor.reactivated` |
 | Retailers | `retailer.approved`, `retailer.rejected`, `retailer.suspended`, `retailer.reactivated` |
 | Orders | `order.cancelled_by_staff`, `order.refund_recorded`, `order.payment_recorded` |
 | Staff and roles | `staff.created`, `staff.role_changed`, `staff.deactivated`, `staff.password_reset`, `role.created`, `role.updated`, `role.deleted` |
@@ -935,19 +940,41 @@ How the category and brand endpoints behave (`CategoryService.php`, `BrandServic
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/inventory` | `staff:catalog.view` | `q`, `category`, `brand`, `stock` (`all` \| `low` \| `out`), `page`, `sort` | Stock per variant |
-| GET | `/crm/inventory/{variantId}/movements` | `staff:catalog.view` | `page`, `from`, `to`, `type` | Stock history |
+| GET | `/crm/inventory` | `staff:catalog.view` | `q`, `category`, `brand` (IDs), `stock` (`low` \| `out`), `active` (`true`), `page`, `pageSize`, `sort` (`name`, `sku` or `stockOnHand`) | Stock per variant, and `counts` for the dashboard |
+| GET | `/crm/inventory/{id}/movements` | `staff:catalog.view` | `page`, `from`, `to`, `type` | Stock history, with the variant itself |
 | POST | `/crm/inventory/adjustments` 🔁 | `staff:stock.adjust` | `{ variantId, quantityChange, reason, note? }` | Manual adjustment |
-| GET | `/crm/vendors` | `staff:purchases.view` | `q`, `active`, `page` | Vendor list |
-| POST | `/crm/vendors` | `staff:purchases.manage` | vendor fields | Adds a vendor |
+| GET | `/crm/vendors` | `staff:purchases.view` | `q`, `active` (`true` \| `false`), `page`, `pageSize` | Vendor list |
+| POST | `/crm/vendors` 🔁 | `staff:purchases.manage` | vendor fields | Adds a vendor |
 | GET | `/crm/vendors/{id}` | `staff:purchases.view` | — | Vendor with recent purchases |
-| PATCH | `/crm/vendors/{id}` | `staff:purchases.manage` | fields, `isActive` | Edits or deactivates a vendor |
-| GET | `/crm/purchases` | `staff:purchases.view` | `status`, `vendor`, `from`, `to`, `q`, `page`, `sort` | Purchase list |
-| POST | `/crm/purchases` | `staff:purchases.manage` | `{ vendorId, vendorInvoiceNumber, vendorInvoiceDate, items: [{ variantId, quantity, costPricePaise }], invoiceUploadId?, notes? }` | Creates a draft |
+| PATCH | `/crm/vendors/{id}` | `staff:purchases.manage` | `{ updatedAt, …fields }`, also `isActive` | Edits, deactivates or reactivates a vendor |
+| GET | `/crm/purchases` | `staff:purchases.view` | `status`, `vendor` (ID), `from`, `to`, `q`, `page`, `pageSize`, `sort` (`purchaseNumber`, `vendorInvoiceDate` or `totalPaise`) | Purchase list |
+| POST | `/crm/purchases` 🔁 | `staff:purchases.manage` | `{ vendorId, vendorInvoiceNumber, vendorInvoiceDate, items: [{ variantId, quantity, costPricePaise }], invoiceUploadId?, notes? }` | Creates a draft |
 | GET | `/crm/purchases/{id}` | `staff:purchases.view` | — | Purchase detail |
 | PATCH | `/crm/purchases/{id}` | `staff:purchases.manage` | `{ version, …same fields }` | Edits a draft |
 | POST | `/crm/purchases/{id}/receive` 🔁 | `staff:purchases.manage` | `{ version }` | Adds the stock and locks the purchase |
 | POST | `/crm/purchases/{id}/cancel` | `staff:purchases.manage` | `{ version }` | Cancels a draft |
+
+**Built so far:** everything above. The exact shapes are the types in the last part of `frontend/src/lib/crm-api.ts`.
+
+How the inventory endpoints behave (`InventoryQueryService.php`, `StockService.php`):
+- **Rows:** one per variant with its product, unit, GST rate, stock, low-stock level and `status`: `DISCONTINUED` (the variant is switched off or its product archived), otherwise `OUT`, `LOW` or `IN_STOCK`. `costPricePaise` is there only with `cost_price.view`.
+- **Low stock:** `stock=low` lists the low ones and the empty ones, `stock=out` only the empty ones, both without discontinued variants. `counts: { low, out }` uses the same conditions for the whole shop and shares no variant, so `low + out` is always the total of `stock=low`. Without `stock` every variant is listed. `active=true` leaves out the discontinued ones, for choosing what to buy.
+- **Search:** every word must be in the product name, model, SKU, variant label or brand.
+- **History:** newest first. The answer has the `variant` as well, so an address opens on its own. `order` and `purchase` are null for staff who may not open them.
+- **Too little stock** for an adjustment is `409 OUT_OF_STOCK` with `fields.quantityChange` and `items: [{ variantId, available }]`.
+
+How the vendor endpoints behave (`VendorQueryService.php`, `VendorService.php`):
+- Empty optional fields are saved as null. A GSTIN that another vendor has is `409 CONFLICT` with `fields.gstin`.
+- `updatedAt` is the version, as for categories. The detail has `purchaseCount` and the latest 10 purchases.
+
+How the purchase endpoints behave (`PurchaseQueryService.php`, `PurchaseService.php`):
+- **Answers:** every change answers `{ id, version, purchaseNumber, status }`. An edit sends the whole draft; what is left out is removed.
+- **Lines:** 1 to 200, each variant once, with a whole quantity from 1 to 10,00,000. They come back in the order they were typed.
+- **New choices** must be an active vendor and variants that aren't discontinued. What a draft already has may stay and be received: the goods are there.
+- **Status before version:** a change to a received or cancelled purchase is `409 INVALID_STATUS_TRANSITION` with `currentStatus`, `updatedAt` and `updatedBy`; an old version of a draft is `409 VERSION_CONFLICT`.
+- **Receiving** uses the saved lines. With another key, a second receipt finds the purchase received and is refused; with the same key it gets the first answer again.
+- **Invoice file:** a fresh `PURCHASE_INVOICE` upload of the same staff member. A replaced or removed one expires at once. A cancelled purchase keeps its file and frees its invoice number.
+- **Dates:** `from` and `to` are the days of the vendor's invoice, which can't be in the future.
 
 ### 8.10 CRM: orders
 

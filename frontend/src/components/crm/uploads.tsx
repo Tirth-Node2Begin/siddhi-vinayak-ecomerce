@@ -23,6 +23,12 @@ export const FILES = {
     maxMb: 10,
   },
   PRODUCT_DATASHEET: { accept: "application/pdf", hint: "PDF, up to 10 MB", wrong: "This is not a PDF.", maxMb: 10 },
+  PURCHASE_INVOICE: {
+    accept: "application/pdf,image/jpeg,image/png",
+    hint: "PDF, JPG or PNG, up to 10 MB",
+    wrong: "This is not a PDF, JPG or PNG file.",
+    maxMb: 10,
+  },
   CATEGORY_IMAGE: PICTURE,
   BRAND_LOGO: PICTURE,
 };
@@ -99,7 +105,7 @@ export function useUploads(purpose: Purpose, { onDone, onRunning }: Options) {
   function add(files: File[], room: number) {
     const added = files.map((file, index): Upload => {
       const message = index < room ? problemOf(file, purpose) : "A product can have 20 photos.";
-      const preview = purpose !== "PRODUCT_DATASHEET" && !message ? URL.createObjectURL(file) : null;
+      const preview = file.type.startsWith("image/") && !message ? URL.createObjectURL(file) : null;
       return {
         key: next.current++,
         file,

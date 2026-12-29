@@ -202,7 +202,7 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 
 - **Size:** 44 px high. A small one of 36 px is for table rows and card headers; on touch screens it is 44.
 - **Hover:** one step of background, in 120 ms. **Pressed:** slightly darker, and the button doesn't move. **Focus:** 2 px ring, 2 px away from the button.
-- **Links** (client request, 28-12-2026): nothing gets an underline on hover. A table row changes its background, and its first column has weight 600, except codes in Plex Mono, which come in 400 only, and names in rows that open nothing (Vendors). A link that stands alone has an icon and changes its background or colour. Only a link inside a sentence is underlined, always.
+- **Links** (client request, 28-12-2026): nothing gets an underline on hover. A table row changes its background, and its first column has weight 600, except codes in Plex Mono, which come in 400 only, and names in rows that open nothing. A link that stands alone has an icon and changes its background or colour. Only a link inside a sentence is underlined, always.
 - **Disabled:** 60% opacity with the reason in a tooltip ("Needs permission: Change prices").
 - **Busy:** spinner before the label, same width, can't be pressed again.
 - **Success button** (Kokonut *particle-button*): a main button that lets off one short burst after the server says yes. Only for **Approve retailer**, **Mark as delivered** and **Record payment received**. The words change too ("Approved"), so nothing is lost with reduced motion.
@@ -211,7 +211,7 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 
 - 44 px high, 16 px text, label above, hint under the label, error under the field with an icon.
 - **Focus:** the ring. **Error:** red edge plus the sentence; otherwise a field has no edge. **Disabled:** 60% opacity. **Read-only:** plain text without a box.
-- **Quantity stepper** (Kokonut *cart-button*): minus, number, plus. The number can also be typed. Used on purchase lines and the reorder list; the store uses it in the cart later.
+- **Quantity stepper** (Kokonut *cart-button*): minus, number, plus. The number can also be typed. Used on the reorder list. Purchase lines have a plain number field, because metres need large numbers. The store uses the stepper in the cart later.
 - **Amount pad** (Kokonut *amount-pad*): big number with a keypad, for **Record payment received** on phones. Indian digit grouping, paise allowed, and a "Full amount ₹12,480.00" shortcut. A keyboard works as well.
 
 ### 7.3 Status pill
@@ -370,7 +370,7 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 - **After an action** the page shows the new state straight away and a toast says what happened: "Order SV-000318 marked as packed."
 - Filters, sorting and the page number are in the address, so Back works and a list can be shared.
 - Focus moves to a dialog when it opens and returns to the button that opened it.
-- `/` or Ctrl+K opens the shared search. It also finds customers, retailers and products through the API, each only with the permission to see them. On Orders, Customers, Retailers, Products, Categories, Brands and Vendors, the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
+- `/` or Ctrl+K opens the shared search. It also finds customers, retailers, products, stock, purchases and vendors through the API, each only with the permission to see them. On every list page the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
 
 ---
 
@@ -414,7 +414,7 @@ Design at 390 px, then give it more room.
 - Everything that can be tapped is at least 44 × 44 px, with 8 px between neighbours.
 - Fields use 16 px text; anything smaller makes an iPhone zoom in.
 - No sideways scrolling of the page. A wide table that can't become cards scrolls inside its own card.
-- `inputMode` brings up the number keypad for phone numbers, OTP, pincode, quantity and money.
+- `inputMode` brings up the number keypad for phone numbers, OTP, pincode, quantity and money. The change of a stock adjustment keeps the normal keyboard, because the iPhone keypad has no minus.
 
 ---
 

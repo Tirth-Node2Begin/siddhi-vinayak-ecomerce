@@ -13,14 +13,20 @@ use App\Services\AuditService;
 use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\CustomerQueryService;
+use App\Services\InventoryQueryService;
 use App\Services\NotificationService;
 use App\Services\OrderQueryService;
 use App\Services\ProductQueryService;
 use App\Services\ProductService;
+use App\Services\PurchaseQueryService;
+use App\Services\PurchaseService;
 use App\Services\RetailerQueryService;
 use App\Services\RetailerService;
 use App\Services\StaffAuthService;
+use App\Services\StockService;
 use App\Services\UploadService;
+use App\Services\VendorQueryService;
+use App\Services\VendorService;
 use App\Support\Db;
 use App\Support\Log;
 
@@ -111,6 +117,36 @@ final class App
     public function brands(): BrandService
     {
         return new BrandService($this->db(), $this->audit());
+    }
+
+    public function inventoryQueries(): InventoryQueryService
+    {
+        return new InventoryQueryService($this->db());
+    }
+
+    public function stock(): StockService
+    {
+        return new StockService($this->db(), $this->audit());
+    }
+
+    public function vendorQueries(): VendorQueryService
+    {
+        return new VendorQueryService($this->db());
+    }
+
+    public function vendors(): VendorService
+    {
+        return new VendorService($this->db(), $this->audit());
+    }
+
+    public function purchaseQueries(): PurchaseQueryService
+    {
+        return new PurchaseQueryService($this->db());
+    }
+
+    public function purchases(): PurchaseService
+    {
+        return new PurchaseService($this->db(), $this->stock(), $this->audit());
     }
 
     public function products(): ProductService

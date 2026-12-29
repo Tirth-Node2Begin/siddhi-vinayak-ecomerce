@@ -4,10 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
-import { getCustomers, getOrders, getProducts, getRetailers, getVendors } from "@/lib/crm-api";
+import {
+  getCustomers,
+  getInventory,
+  getOrders,
+  getProducts,
+  getPurchases,
+  getRetailers,
+  getVendors,
+} from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
-import { formatPhone } from "@/lib/format";
-import { ORDER_STATUSES, RETAILER_STATUSES } from "@/shared/constants";
+import { formatPhone, formatQuantity } from "@/lib/format";
+import { ORDER_STATUSES, PURCHASE_STATUSES, RETAILER_STATUSES } from "@/shared/constants";
 import type { PermissionKey } from "@/shared/permissions";
 import { CommandSearch } from "./command-search";
 import { menuFor } from "./menu";
@@ -18,16 +26,11 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
   const permissions = usePermissions();
   // not before the session is there: until then `can` says yes to everything
   const can = (key: PermissionKey) => !!me && permissions.can(key);
-  // shortcut: finds the latest 100 orders and the first 25 vendors, ask the API while typing when there are more
+  // shortcut: finds the latest 100 orders, ask the API while typing when there are more
   const { data: orders } = useQuery({
     queryKey: qk.crm.orders({ pageSize: 100 }),
     queryFn: () => getOrders({ pageSize: 100 }),
     enabled: can("orders.view"),
-  });
-  const { data: vendors } = useQuery({
-    queryKey: qk.crm.vendors({}),
-    queryFn: () => getVendors({}),
-    enabled: can("purchases.view"),
   });
   const [typed, setTyped] = useState("");
   const words = typed.trim();
@@ -50,8 +53,26 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
     queryFn: () => getRetailers(search),
     enabled: ready && can("customers.view"),
   });
+  const inventory = useQuery({
+    queryKey: qk.crm.inventory(search),
+    queryFn: () => getInventory(search),
+    enabled: ready && can("catalog.view"),
+  });
+  const purchases = useQuery({
+    queryKey: qk.crm.purchases(search),
+    queryFn: () => getPurchases(search),
+    enabled: ready && can("purchases.view"),
+  });
+  const vendors = useQuery({
+    queryKey: qk.crm.vendors(search),
+    queryFn: () => getVendors(search),
+    enabled: ready && can("purchases.view"),
+  });
   const asked = [
     can("catalog.view") && products,
+    can("catalog.view") && inventory,
+    can("purchases.view") && purchases,
+    can("purchases.view") && vendors,
     can("customers.view") && customers,
     can("customers.view") && retailers,
   ].filter((query) => query !== false);
@@ -115,9 +136,34 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
           })),
         },
         {
+          label: "Inventory",
+          codes: true,
+          found: true,
+          links: found(inventory).map((variant) => ({
+            href: `/crm/inventory/view/?id=${variant.id}`,
+            label: variant.sku,
+            hint: [variant.productName, variant.variantLabel, formatQuantity(variant.stockOnHand, variant.unit)].join(
+              " · ",
+            ),
+          })),
+        },
+        {
+          label: "Purchases",
+          codes: true,
+          found: true,
+          links: found(purchases).map((purchase) => ({
+            href: `/crm/purchases/view/?id=${purchase.id}`,
+            label: purchase.purchaseNumber,
+            hint: [purchase.vendorName, purchase.vendorInvoiceNumber, PURCHASE_STATUSES[purchase.status].label].join(
+              " · ",
+            ),
+          })),
+        },
+        {
           label: "Vendors",
-          links: (vendors?.items ?? []).map((vendor) => ({
-            href: `/crm/vendors/?q=${encodeURIComponent(vendor.name)}`,
+          found: true,
+          links: found(vendors).map((vendor) => ({
+            href: `/crm/vendors/view/?id=${vendor.id}`,
             label: vendor.name,
             hint: [vendor.city, vendor.contactPerson].filter(Boolean).join(" · "),
           })),

@@ -78,6 +78,35 @@ export const ACCOUNT_STATUSES = {
   DISABLED: { label: "Disabled", tone: "neutral" },
 } as const;
 
+/** Of a variant */
+export const STOCK_STATUSES = {
+  IN_STOCK: { label: "In stock", tone: "success" },
+  LOW: { label: "Low stock", tone: "warning" },
+  OUT: { label: "Out of stock", tone: "danger" },
+  DISCONTINUED: { label: "Discontinued", tone: "neutral" },
+} as const;
+
+export const PURCHASE_STATUSES = {
+  DRAFT: { label: "Draft", tone: "warning" },
+  RECEIVED: { label: "Received", tone: "success" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
+} as const;
+
+export const MOVEMENT_TYPES = {
+  PURCHASE_RECEIVED: "Purchase received",
+  ORDER_PLACED: "Order placed",
+  ORDER_CANCELLED: "Order cancelled",
+  RETURN: "Return",
+  ADJUSTMENT: "Adjustment",
+} as const;
+
+export const ADJUSTMENT_REASONS = {
+  DAMAGED: "Damaged",
+  COUNT_CORRECTION: "Count correction",
+  SAMPLE: "Sample",
+  OTHER: "Other",
+} as const;
+
 export const BUSINESS_TYPES = {
   RETAIL_SHOP: "Retail shop",
   ELECTRICAL_CONTRACTOR: "Electrical contractor",
@@ -97,6 +126,10 @@ export type RetailerStatus = keyof typeof RETAILER_STATUSES;
 export type AccountStatus = keyof typeof ACCOUNT_STATUSES;
 export type BusinessType = keyof typeof BUSINESS_TYPES;
 export type RetailerDocumentKind = keyof typeof RETAILER_DOCUMENTS;
+export type StockStatus = keyof typeof STOCK_STATUSES;
+export type PurchaseStatus = keyof typeof PURCHASE_STATUSES;
+export type MovementType = keyof typeof MOVEMENT_TYPES;
+export type AdjustmentReason = keyof typeof ADJUSTMENT_REASONS;
 export type OrderStatus = keyof typeof ORDER_STATUSES;
 export type PaymentStatus = keyof typeof PAYMENT_STATUSES;
 export type BuyerType = keyof typeof BUYER_TYPES;

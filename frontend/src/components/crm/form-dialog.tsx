@@ -5,7 +5,7 @@ import { CircleAlert, ExternalLink } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { FormProvider, type FieldValues, type Path, type UseFormReturn } from "react-hook-form";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api-client";
 import { qk } from "@/lib/query-keys";
 import { uuid } from "@/lib/uuid";
@@ -13,11 +13,12 @@ import { LeaveQuestion } from "./sticky-save-bar";
 
 /** The same key for the same content, so "Add" pressed again after a lost answer doesn't add a second one. */
 export function useIdempotencyKey() {
-  const last = useRef({ content: "", key: "" });
+  const keys = useRef(new Map<string, string>());
   return (body: unknown) => {
     const content = JSON.stringify(body);
-    if (content !== last.current.content) last.current = { content, key: uuid() };
-    return last.current.key;
+    const key = keys.current.get(content) ?? uuid();
+    keys.current.set(content, key);
+    return key;
   };
 }
 
@@ -29,6 +30,8 @@ type Props<In extends FieldValues, Out> = {
   /** "Add brand", "Save changes" */
   saveLabel: string;
   methods: UseFormReturn<In, unknown, Out>;
+  /** Asks once more, with what will happen, before onSave */
+  confirm?: (values: Out) => { title: string; description: string; confirmLabel: string };
   /** Sends the form and refreshes the lists. What it throws is shown in the form, which stays as it is. */
   onSave: (values: Out) => Promise<void>;
   /** After saving, and when someone closes it */
@@ -43,12 +46,13 @@ type Props<In extends FieldValues, Out> = {
 
 /** A short form in a dialog: it asks before it throws anything away, saves once and keeps what was typed when that fails. */
 export function FormDialog<In extends FieldValues, Out>(props: Props<In, Out>) {
-  const { title, description, saveLabel, methods, onSave, onClose, onReload, names = {}, children } = props;
+  const { title, description, saveLabel, methods, confirm, onSave, onClose, onReload, names = {}, children } = props;
   const queryClient = useQueryClient();
   const id = useId();
   const [saving, setSaving] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [toConfirm, setToConfirm] = useState<Out>();
   const [problem, setProblem] = useState<{ message: string; code?: string; reference?: string }>();
   const focusAfter = useRef<string>(undefined);
   const { isDirty } = methods.formState;
@@ -95,12 +99,16 @@ export function FormDialog<In extends FieldValues, Out>(props: Props<In, Out>) {
     else onClose();
   };
 
-  async function save(values: Out) {
+  function check(values: Out) {
     if (saving) return;
     if (waiting) {
       stop({ message: "The picture isn't uploaded yet. Wait until it is done, try again or remove it." });
       return;
     }
+    if (confirm) setToConfirm(values);
+    else void save(values);
+  }
+  async function save(values: Out) {
     await run(async () => {
       await onSave(values);
       onClose();
@@ -126,7 +134,14 @@ export function FormDialog<In extends FieldValues, Out>(props: Props<In, Out>) {
       }
     >
       <FormProvider {...methods}>
-        <form id={id} noValidate onSubmit={(event) => void methods.handleSubmit(save)(event)}>
+        <form
+          id={id}
+          noValidate
+          onSubmit={(event) => {
+            event.stopPropagation(); // the dialog can stand inside another form
+            void methods.handleSubmit(check)(event);
+          }}
+        >
           {problem && (
             <div
               id={`${id}-problem`}
@@ -163,6 +178,17 @@ export function FormDialog<In extends FieldValues, Out>(props: Props<In, Out>) {
         </form>
       </FormProvider>
       {unsaved && <LeaveQuestion onLeave={onClose} />}
+      {confirm && toConfirm !== undefined && (
+        <ConfirmDialog
+          {...confirm(toConfirm)}
+          open
+          onOpenChange={() => setToConfirm(undefined)}
+          onConfirm={() => {
+            setToConfirm(undefined);
+            void save(toConfirm);
+          }}
+        />
+      )}
       <Dialog
         open={asking}
         onOpenChange={setAsking}

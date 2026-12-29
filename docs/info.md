@@ -196,7 +196,7 @@ Tiles for new orders today, orders waiting to be dispatched, retailer applicatio
   | Order placed | − |
   | Order cancelled, or came back undelivered | + |
   | Return | + |
-  | Manual adjustment | + or −; a reason is required (damaged, count correction, sample) |
+  | Manual adjustment | + or −; a reason is required (damaged, count correction, sample, or other with a note) |
 
 - Current stock is stored on the variant, but it changes only together with a movement row, in the same database transaction. Nobody can type over the stock number directly.
 - Stock can never go below zero. If two people order the last item at the same moment, only one order succeeds.

@@ -1,20 +1,25 @@
 // What the CRM screens ask the API for, in the shapes of backend.md §8.7 to §8.10.
-// The login, products, customers, retailers and single orders come from the API. The rest of the dashboard, the order list,
-// order steps and vendors come in later steps (docs/crm-plan.md): until then their answers come from sample-data.json, a copy of the demo database, and changes last until the page is
-// reloaded. When an endpoint is ready, only its function here changes.
+// The login, products, customers, retailers, stock, vendors, purchases and single orders come from the API. The rest of the
+// dashboard, the order list and order steps come in later steps (docs/crm-plan.md): until then their answers come from
+// sample-data.json, a copy of the demo database, and changes last until the page is reloaded. When an endpoint is ready,
+// only its function here changes.
 import { api, ApiError, sendFile } from "@/lib/api-client";
 import type { Unit } from "@/lib/format";
 import type {
   AccountStatus,
+  AdjustmentReason,
   BusinessType,
   BuyerType,
   DeliveryMethod,
+  MovementType,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  PurchaseStatus,
   RetailerDocumentKind,
   RetailerStatus,
   StateCode,
+  StockStatus,
 } from "@/shared/constants";
 import type { PermissionKey } from "@/shared/permissions";
 
@@ -147,31 +152,14 @@ export type OrderQuery = {
   pageSize?: number;
 };
 
-export type Vendor = {
-  id: string;
-  name: string;
-  contactPerson: string | null;
-  mobile: string | null;
-  email: string | null;
-  gstin: string | null;
-  addressLine1: string | null;
-  city: string | null;
-  stateCode: StateCode | null;
-  pincode: string | null;
-  notes: string | null;
-  isActive: boolean;
-};
-
 type Sample = {
   exportedAt: string;
   me: Me;
-  lowStock: { low: number; out: number };
   sales: Record<
     Period,
     { previousTotalPaise: number; points: Pick<SalesPoint, "amountPaise" | "customerOrders" | "retailerOrders">[] }
   >;
   orders: OrderDetail[];
-  vendors: Vendor[];
 };
 
 const PAGE_SIZE = 25;
@@ -214,10 +202,11 @@ const WAITING: Partial<Record<OrderStatus, AttentionKind>> = {
 
 export async function getDashboard(period: Period): Promise<Dashboard> {
   const { permissions } = await getMe();
-  const [{ lowStock, sales, orders }, retailers] = await Promise.all([
+  const [{ sales, orders }, retailers, inventory] = await Promise.all([
     sample(),
     // the queue itself, so the tile, the menu and the bell always agree with it
     permissions.includes("customers.view") ? getRetailers({ status: "PENDING", pageSize: 5 }) : undefined,
+    permissions.includes("catalog.view") ? getInventory({ stock: "low", pageSize: 1 }) : undefined,
   ]);
   const today = istDate.format(new Date());
   const count = (...statuses: OrderStatus[]) => orders.filter((order) => statuses.includes(order.status)).length;
@@ -255,7 +244,7 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       count: retailers.total,
       oldestSubmittedAt: retailers.items[0]?.submittedAt ?? null,
     },
-    lowStock,
+    lowStock: inventory?.counts,
     openOrders: {
       toConfirm: count("PLACED"),
       toPack: count("CONFIRMED"),
@@ -341,23 +330,6 @@ export async function moveOrder(
       },
     ],
   };
-}
-
-export type VendorQuery = { q?: string; active?: boolean; page?: number };
-
-export async function getVendors(query: VendorQuery): Promise<Page<Vendor>> {
-  const { vendors } = await sample();
-  const words = (query.q ?? "").toLowerCase().trim();
-  const items = vendors.filter(
-    (vendor) => (query.active == null || query.active === vendor.isActive) && vendor.name.toLowerCase().includes(words),
-  );
-  return { items, page: 1, pageSize: PAGE_SIZE, total: items.length };
-}
-
-/** POST /crm/vendors */
-export async function addVendor(vendor: Omit<Vendor, "id" | "isActive">) {
-  const { vendors } = await sample();
-  vendors.unshift({ ...vendor, id: crypto.randomUUID(), isActive: true });
 }
 
 // ---- products (backend.md §8.8) ----
@@ -565,16 +537,23 @@ export const updateVariant = (id: string, change: Versioned<Partial<VariantField
 export const updateVariantPrices = (id: string, prices: Versioned<VariantPrices>) =>
   api<Saved>("PATCH", `/crm/variants/${id}/prices`, { body: prices });
 
-export function uploadFile(
+export async function uploadFile(
   file: File,
-  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO",
+  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO" | "PURCHASE_INVOICE",
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ) {
   const form = new FormData();
   form.set("purpose", purpose);
   form.set("file", file);
-  return sendFile<{ uploadId: string; url: string }>("/crm/uploads", form, onProgress, signal);
+  const { uploadId, url } = await sendFile<{ uploadId: string; url?: string }>(
+    "/crm/uploads",
+    form,
+    onProgress,
+    signal,
+  );
+  // a private file has no public address, only the one for staff
+  return { uploadId, url: url ?? fileUrl(uploadId) };
 }
 
 /** A product photo is kept in four widths; the address from the API stands for all of them (backend.md §7.10). */
@@ -764,3 +743,245 @@ export const decideRetailer = (
 /** A private file. The server checks the login and the right to see it every time. */
 export const fileUrl = (uploadId: string, download = false) =>
   `/api/v1/crm/files/${uploadId}${download ? "?download=1" : ""}`;
+
+// ---- inventory, vendors and purchases (backend.md §8.9) ----
+
+export type InventorySort = `${"name" | "sku" | "stockOnHand"}:${"asc" | "desc"}`;
+
+/** GET /crm/inventory?… Every variant, also the discontinued ones. */
+export type InventoryQuery = {
+  /** SKU, product, model, variant or brand */
+  q?: string;
+  /** IDs. A category includes its subcategories. */
+  category?: string | null;
+  brand?: string | null;
+  /** low = at or below the level, the empty ones too; out = the empty ones. Neither has discontinued variants. */
+  stock?: "low" | "out" | null;
+  /** true: without the discontinued ones, for choosing what to buy */
+  active?: true;
+  /** name:asc when left out */
+  sort?: InventorySort;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type InventoryItem = {
+  /** The variant */
+  id: string;
+  sku: string;
+  variantLabel: string;
+  productId: string;
+  productName: string;
+  modelNumber: string | null;
+  brandName: string;
+  categoryName: string;
+  unit: Unit;
+  gstRateBp: number;
+  stockOnHand: number;
+  lowStockLevel: number;
+  /** DISCONTINUED: the variant is switched off or its product archived, whatever is left of it */
+  status: StockStatus;
+  /** The latest cost without GST. Only there for a role that may see it. */
+  costPricePaise?: number | null;
+};
+
+/** `counts` covers the whole shop whatever the query. low and out share no variant; ?stock=low lists both. */
+export type Inventory = Page<InventoryItem> & { counts: { low: number; out: number } };
+
+export const getInventory = (query: InventoryQuery) =>
+  api<Inventory>("GET", "/crm/inventory", { query: { ...query, active: query.active && "true" } });
+
+/** GET /crm/inventory/{variantId}/movements?… */
+export type MovementQuery = {
+  type?: MovementType | null;
+  /** Dates in India, both included: "2026-12-26" */
+  from?: string | null;
+  to?: string | null;
+  page?: number;
+};
+
+export type StockMovement = {
+  id: string;
+  createdAt: string;
+  type: MovementType;
+  quantityChange: number;
+  stockAfter: number;
+  reason: AdjustmentReason | null;
+  note: string | null;
+  /** null = a buyer or the system */
+  staffName: string | null;
+  /** Only for a role that may open it, otherwise null */
+  order: { id: string; orderNumber: string } | null;
+  purchase: { id: string; purchaseNumber: string } | null;
+};
+
+/** The latest first, 25 a page. null when there is no such variant. */
+export const getMovements = (variantId: string, query: MovementQuery) =>
+  orNull(
+    api<Page<StockMovement> & { variant: InventoryItem }>(
+      "GET",
+      `/crm/inventory/${encodeURIComponent(variantId)}/movements`,
+      { query },
+    ),
+  );
+
+export type StockAdjustment = {
+  variantId: string;
+  /** Not 0; minus takes away */
+  quantityChange: number;
+  reason: AdjustmentReason;
+  /** Needed for OTHER */
+  note: string | null;
+};
+
+/** 409 OUT_OF_STOCK with fields.quantityChange when there isn't that much */
+export const adjustStock = (adjustment: StockAdjustment, idempotencyKey: string) =>
+  api<{ variantId: string; stockAfter: number }>("POST", "/crm/inventory/adjustments", {
+    body: adjustment,
+    idempotencyKey,
+  });
+
+export type VendorFields = {
+  name: string;
+  contactPerson: string | null;
+  mobile: string | null;
+  email: string | null;
+  gstin: string | null;
+  addressLine1: string | null;
+  city: string | null;
+  stateCode: StateCode | null;
+  pincode: string | null;
+  notes: string | null;
+};
+export type Vendor = VendorFields & {
+  id: string;
+  isActive: boolean;
+  /** Goes back with a change, so the server notices one that is based on an old version */
+  updatedAt: string;
+};
+
+/** GET /crm/vendors?… By name. */
+export type VendorQuery = {
+  /** Business, contact, phone or GSTIN */
+  q?: string;
+  active?: boolean;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type VendorDetail = Vendor & {
+  createdAt: string;
+  purchaseCount: number;
+  /** The latest 10 */
+  recentPurchases: Omit<PurchaseListItem, "vendorId" | "vendorName">[];
+};
+
+export const getVendors = (query: VendorQuery) =>
+  api<Page<Vendor>>("GET", "/crm/vendors", { query: { ...query, active: query.active?.toString() } });
+export const getVendor = (id: string) => orNull(api<VendorDetail>("GET", `/crm/vendors/${encodeURIComponent(id)}`));
+export const createVendor = (fields: VendorFields, idempotencyKey: string) =>
+  api<Changed>("POST", "/crm/vendors", { body: fields, idempotencyKey });
+export const updateVendor = (id: string, change: Change<VendorFields & { isActive: boolean }>) =>
+  api<Changed>("PATCH", `/crm/vendors/${id}`, { body: change });
+
+export type PurchaseSort = `${"purchaseNumber" | "vendorInvoiceDate" | "totalPaise"}:${"asc" | "desc"}`;
+
+/** GET /crm/purchases?… */
+export type PurchaseQuery = {
+  /** Purchase number, vendor or invoice number */
+  q?: string;
+  status?: PurchaseStatus | null;
+  /** Its ID */
+  vendor?: string | null;
+  /** Dates of the vendor's invoice, both included: "2026-12-26" */
+  from?: string | null;
+  to?: string | null;
+  /** purchaseNumber:desc when left out: the latest first */
+  sort?: PurchaseSort;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type PurchaseListItem = {
+  id: string;
+  purchaseNumber: string;
+  vendorId: string;
+  vendorName: string;
+  vendorInvoiceNumber: string;
+  /** "2026-12-26" */
+  vendorInvoiceDate: string;
+  status: PurchaseStatus;
+  totalPaise: number;
+  receivedAt: string | null;
+};
+
+export type PurchaseItem = {
+  variantId: string;
+  sku: string;
+  variantLabel: string;
+  productId: string;
+  productName: string;
+  unit: Unit;
+  quantity: number;
+  /** For one, without GST */
+  costPricePaise: number;
+  /** As it was when the purchase was last saved, like the sums */
+  gstRateBp: number;
+  taxablePaise: number;
+  taxPaise: number;
+  totalPaise: number;
+};
+
+/** GET /crm/purchases/{id} */
+export type PurchaseDetail = {
+  id: string;
+  version: number;
+  purchaseNumber: string;
+  status: PurchaseStatus;
+  vendor: Pick<Vendor, "id" | "name" | "gstin" | "isActive">;
+  vendorInvoiceNumber: string;
+  vendorInvoiceDate: string;
+  /** In the order they were typed */
+  items: PurchaseItem[];
+  subtotalPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  /** Private: open it with fileUrl() */
+  invoice: { uploadId: string; name: string; mimeType: string; sizeBytes: number } | null;
+  notes: string | null;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  receivedAt: string | null;
+  receivedBy: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+};
+
+/** The whole draft: an edit replaces it, so what is left out is removed. */
+export type PurchaseFields = {
+  vendorId: string;
+  vendorInvoiceNumber: string;
+  vendorInvoiceDate: string;
+  items: { variantId: string; quantity: number; costPricePaise: number }[];
+  invoiceUploadId: string | null;
+  notes: string | null;
+};
+
+type SavedPurchase = Saved & { purchaseNumber: string; status: PurchaseStatus };
+
+export const getPurchases = (query: PurchaseQuery) => api<Page<PurchaseListItem>>("GET", "/crm/purchases", { query });
+export const getPurchase = (id: string) =>
+  orNull(api<PurchaseDetail>("GET", `/crm/purchases/${encodeURIComponent(id)}`));
+export const createPurchase = (fields: PurchaseFields, idempotencyKey: string) =>
+  api<SavedPurchase>("POST", "/crm/purchases", { body: fields, idempotencyKey });
+export const updatePurchase = (id: string, change: Versioned<PurchaseFields>) =>
+  api<SavedPurchase>("PATCH", `/crm/purchases/${id}`, { body: change });
+/** Adds the stock and locks the purchase. Send the same key again after a lost answer. */
+export const receivePurchase = (id: string, version: number, idempotencyKey: string) =>
+  api<SavedPurchase>("POST", `/crm/purchases/${id}/receive`, { body: { version }, idempotencyKey });
+export const cancelPurchase = (id: string, version: number) =>
+  api<SavedPurchase>("POST", `/crm/purchases/${id}/cancel`, { body: { version } });

@@ -2,16 +2,10 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderTree, Plus } from "lucide-react";
-import {
-  createParser,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-  useQueryStates,
-  type inferParserType,
-} from "nuqs";
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, type inferParserType } from "nuqs";
 import { useEffect, useState } from "react";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
+import { parseAsId } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -27,12 +21,6 @@ import { DeleteCategory } from "./delete-category";
 import { blockingOf, countMatches, findFamilies, toRows } from "./tree";
 
 const PAGE_SIZE = 25;
-
-// a mistyped address shows the whole list instead of nothing
-const parseAsId = createParser({
-  parse: (text) => (/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(text) ? text.toLowerCase() : null),
-  serialize: String,
-});
 
 const ADDRESS = {
   q: parseAsString.withDefault(""),

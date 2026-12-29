@@ -3,22 +3,35 @@ import {
   ACCOUNT_STATUSES,
   ORDER_STATUSES,
   PAYMENT_STATUSES,
+  PURCHASE_STATUSES,
   RETAILER_STATUSES,
+  STOCK_STATUSES,
   type AccountStatus,
   type OrderStatus,
   type PaymentStatus,
+  type PurchaseStatus,
   type RetailerStatus,
+  type StockStatus,
 } from "@/shared/constants";
 
-const STATUSES = { ...ORDER_STATUSES, ...PAYMENT_STATUSES, ...RETAILER_STATUSES, ...ACCOUNT_STATUSES };
+const STATUSES = {
+  ...ORDER_STATUSES,
+  ...PAYMENT_STATUSES,
+  ...RETAILER_STATUSES,
+  ...ACCOUNT_STATUSES,
+  ...STOCK_STATUSES,
+  ...PURCHASE_STATUSES, // its CANCELLED is the same as that of an order
+};
+
+type Status = OrderStatus | PaymentStatus | RetailerStatus | AccountStatus | StockStatus | PurchaseStatus;
 
 /** Any status, in the words and colour of docs/color-theme.md §4. */
-export function StatusBadge({ status }: { status: OrderStatus | PaymentStatus | RetailerStatus | AccountStatus }) {
+export function StatusBadge({ status }: { status: Status }) {
   const { label, tone } = STATUSES[status];
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-/** Of a category or brand */
+/** Of a category, brand or vendor */
 export const ActiveBadge = ({ active }: { active: boolean }) => (
   <Badge tone={active ? "success" : "neutral"}>{active ? "Active" : "Inactive"}</Badge>
 );

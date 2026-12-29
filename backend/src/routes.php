@@ -15,20 +15,30 @@ use App\Validators\CategoryUpdateValidator;
 use App\Validators\CustomerDetailQueryValidator;
 use App\Validators\CustomerListQueryValidator;
 use App\Validators\FileQueryValidator;
+use App\Validators\InventoryListQueryValidator;
+use App\Validators\MovementListQueryValidator;
 use App\Validators\ProductCreateValidator;
 use App\Validators\ProductImagesValidator;
 use App\Validators\ProductListQueryValidator;
 use App\Validators\ProductSpecsValidator;
 use App\Validators\ProductUpdateValidator;
 use App\Validators\ProductVersionValidator;
+use App\Validators\PurchaseCreateValidator;
+use App\Validators\PurchaseListQueryValidator;
+use App\Validators\PurchaseUpdateValidator;
+use App\Validators\PurchaseVersionValidator;
 use App\Validators\RetailerListQueryValidator;
 use App\Validators\RetailerReasonValidator;
 use App\Validators\RetailerStepValidator;
 use App\Validators\StaffLoginValidator;
 use App\Validators\StaffUploadValidator;
+use App\Validators\StockAdjustValidator;
 use App\Validators\VariantCreateValidator;
 use App\Validators\VariantPricesValidator;
 use App\Validators\VariantUpdateValidator;
+use App\Validators\VendorCreateValidator;
+use App\Validators\VendorListQueryValidator;
+use App\Validators\VendorUpdateValidator;
 
 // Every endpoint of the API (backend.md §8). What the keys mean: Http/Router.php
 return fn (App $app): array => [
@@ -199,6 +209,83 @@ return fn (App $app): array => [
     'GET /crm/gst-rates' => [
         'access' => ['staff' => 'catalog.view'],
         'handler' => fn (Request $r) => $app->productQueries()->gstRates($r->actor),
+    ],
+
+    // ---- CRM: inventory, vendors and purchases ----
+
+    'GET /crm/inventory' => [
+        'access' => ['staff' => 'catalog.view'],
+        'query' => InventoryListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->inventoryQueries()->list($r->actor, $r->query),
+    ],
+    'GET /crm/inventory/{id}/movements' => [
+        'access' => ['staff' => 'catalog.view'],
+        'params' => ['id' => 'uuid'], // of the variant
+        'query' => MovementListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->inventoryQueries()->movements($r->actor, $r->params['id'], $r->query),
+    ],
+    'POST /crm/inventory/adjustments' => [
+        'access' => ['staff' => 'stock.adjust'],
+        'body' => StockAdjustValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->stock()->adjust($r->actor, $r->ctx, $r->body),
+    ],
+    'GET /crm/vendors' => [
+        'access' => ['staff' => 'purchases.view'],
+        'query' => VendorListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->vendorQueries()->list($r->actor, $r->query),
+    ],
+    'POST /crm/vendors' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'body' => VendorCreateValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->vendors()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'GET /crm/vendors/{id}' => [
+        'access' => ['staff' => 'purchases.view'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->vendorQueries()->detail($r->actor, $r->params['id']),
+    ],
+    'PATCH /crm/vendors/{id}' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => VendorUpdateValidator::class,
+        'handler' => fn (Request $r) => $app->vendors()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'GET /crm/purchases' => [
+        'access' => ['staff' => 'purchases.view'],
+        'query' => PurchaseListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->purchaseQueries()->list($r->actor, $r->query),
+    ],
+    'POST /crm/purchases' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'body' => PurchaseCreateValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->purchases()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'GET /crm/purchases/{id}' => [
+        'access' => ['staff' => 'purchases.view'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->purchaseQueries()->detail($r->actor, $r->params['id']),
+    ],
+    'PATCH /crm/purchases/{id}' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => PurchaseUpdateValidator::class,
+        'handler' => fn (Request $r) => $app->purchases()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'POST /crm/purchases/{id}/receive' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => PurchaseVersionValidator::class,
+        'idempotent' => true,
+        'handler' => fn (Request $r) => $app->purchases()->receive($r->actor, $r->ctx, $r->params['id'], $r->body['version']),
+    ],
+    'POST /crm/purchases/{id}/cancel' => [
+        'access' => ['staff' => 'purchases.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => PurchaseVersionValidator::class,
+        'handler' => fn (Request $r) => $app->purchases()->cancel($r->actor, $r->ctx, $r->params['id'], $r->body['version']),
     ],
 
     // ---- CRM: orders ----

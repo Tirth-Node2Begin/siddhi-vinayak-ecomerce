@@ -3,155 +3,76 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import { Controller, useForm } from "react-hook-form";
-import type { z } from "zod";
+import { useEffect } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import { useIdempotencyKey } from "@/components/crm/form-dialog";
+import { NotAllowed } from "@/components/crm/not-allowed";
+import { PageHeader } from "@/components/crm/page-header";
 import { StickySaveBar } from "@/components/crm/sticky-save-bar";
-import { Card, CardTitle } from "@/components/ui/card";
-import { Field, fieldClass, Input } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { vendorFormOf, VendorInputs } from "@/components/crm/vendor-inputs";
 import { toast } from "@/components/ui/toaster";
-import { cn } from "@/lib/cn";
-import { addVendor } from "@/lib/crm-api";
-import { qk } from "@/lib/query-keys";
-import { STATES } from "@/shared/constants";
+import { usePermissions } from "@/hooks/use-permissions";
+import { ApiError, toastError } from "@/lib/api-client";
+import { createVendor, type VendorFields } from "@/lib/crm-api";
+import { qk, refreshVendors } from "@/lib/query-keys";
 import { vendorSchema, type VendorForm as Values } from "@/shared/schemas/vendor";
-
-const EMPTY: Values = {
-  name: "",
-  contactPerson: "",
-  mobile: "",
-  email: "",
-  gstin: "",
-  addressLine1: "",
-  city: "",
-  stateCode: "",
-  pincode: "",
-  notes: "",
-};
-
-const STATE_OPTIONS = [
-  { value: "", label: "Not chosen" },
-  ...Object.entries(STATES)
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label)),
-];
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <Card className="flex flex-col gap-5">
-    <CardTitle>{title}</CardTitle>
-    {children}
-  </Card>
-);
+import { lastVendorList } from "../last-list";
 
 export function VendorForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors, isDirty },
-  } = useForm<Values, unknown, z.output<typeof vendorSchema>>({
+  const { can } = usePermissions();
+  const keyFor = useIdempotencyKey();
+  const methods = useForm<Values, unknown, VendorFields>({
     resolver: zodResolver(vendorSchema),
     mode: "onTouched",
-    defaultValues: EMPTY,
+    defaultValues: vendorFormOf(),
   });
+  const { setError } = methods;
   const save = useMutation({
-    mutationFn: addVendor,
-    onSuccess: async (_, vendor) => {
-      await queryClient.invalidateQueries({ queryKey: qk.crm.vendors() });
-      toast.success(`${vendor.name} added.`);
-      router.push("/crm/vendors/");
+    mutationFn: (fields: VendorFields) => createVendor(fields, keyFor(fields)),
+    onSuccess: async ({ id }, { name }) => {
+      await refreshVendors(queryClient);
+      toast.success(`${name} added.`);
+      router.replace(`/crm/vendors/view/?id=${id}`); // Back leads to the list, not to a form that was sent
     },
-    onError: () => toast.error("Couldn't save the vendor. Check your connection and try again."),
   });
 
+  // not in onError: the fields are still locked there, and a locked one can't get the focus
+  const { error } = save;
+  useEffect(() => {
+    if (!error) return;
+    if (error instanceof ApiError && error.code === "FORBIDDEN") {
+      void queryClient.invalidateQueries({ queryKey: qk.crm.me() });
+    }
+    const wrong = Object.entries((error instanceof ApiError && error.fields) || {});
+    wrong.forEach(([field, message], index) =>
+      setError(field as keyof Values, { message }, { shouldFocus: index === 0 }),
+    );
+    if (wrong.length === 0) toastError(error);
+  }, [error, setError, queryClient]);
+
+  if (!can("purchases.manage")) return <NotAllowed title="Add vendor" />;
+
+  // until the new page is there, nobody can change what was sent
+  const busy = save.isPending || save.isSuccess;
   return (
-    <form noValidate onSubmit={handleSubmit((vendor) => save.mutate(vendor))} className="max-w-180">
-      <fieldset disabled={save.isPending} className="flex flex-col gap-4 pb-4">
-        <Section title="Company">
-          <Field label="Name" hint="As it is on their invoice" error={errors.name?.message}>
-            {(attributes) => <Input {...attributes} {...register("name")} aria-required autoComplete="off" />}
-          </Field>
-          <Field label="GSTIN" hint="15 letters and digits" error={errors.gstin?.message}>
-            {(attributes) => (
-              <Input
-                {...attributes}
-                {...register("gstin")}
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                className="font-mono uppercase"
-              />
-            )}
-          </Field>
-        </Section>
-        <Section title="Contact">
-          <Field label="Contact person" error={errors.contactPerson?.message}>
-            {(attributes) => <Input {...attributes} {...register("contactPerson")} autoComplete="off" />}
-          </Field>
-          <Field label="Mobile number" error={errors.mobile?.message}>
-            {(attributes) => (
-              <div className="relative">
-                <span aria-hidden className="absolute top-0 left-3 leading-11 text-text-secondary">
-                  +91
-                </span>
-                <Input
-                  {...attributes}
-                  {...register("mobile")}
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className="pl-12"
-                />
-              </div>
-            )}
-          </Field>
-          <Field label="Email" error={errors.email?.message}>
-            {(attributes) => <Input {...attributes} {...register("email")} type="email" autoComplete="off" />}
-          </Field>
-        </Section>
-        <Section title="Address">
-          <Field label="Address" hint="Building, street and area" error={errors.addressLine1?.message}>
-            {(attributes) => <Input {...attributes} {...register("addressLine1")} autoComplete="off" />}
-          </Field>
-          <Field label="City" error={errors.city?.message}>
-            {(attributes) => <Input {...attributes} {...register("city")} autoComplete="off" />}
-          </Field>
-          <Field label="State" error={errors.stateCode?.message}>
-            {(attributes) => (
-              <Controller
-                control={control}
-                name="stateCode"
-                render={({ field }) => (
-                  <Select
-                    {...attributes}
-                    ref={field.ref}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    onBlur={field.onBlur}
-                    options={STATE_OPTIONS}
-                    placeholder="Choose a state"
-                  />
-                )}
-              />
-            )}
-          </Field>
-          <Field label="Pincode" error={errors.pincode?.message}>
-            {(attributes) => <Input {...attributes} {...register("pincode")} inputMode="numeric" autoComplete="off" />}
-          </Field>
-        </Section>
-        <Section title="Anything else">
-          <Field label="Notes" hint="Only staff can see them" error={errors.notes?.message}>
-            {(attributes) => (
-              <textarea {...attributes} {...register("notes")} rows={3} className={cn(fieldClass, "block py-2.5")} />
-            )}
-          </Field>
-        </Section>
-      </fieldset>
-      {isDirty && <StickySaveBar saveLabel="Save vendor" saving={save.isPending} onDiscard={() => reset()} />}
-    </form>
+    <>
+      <PageHeader
+        back={{ href: lastVendorList(), label: "Vendors" }}
+        title="Add vendor"
+        note="Only the name is needed. The rest can wait."
+      />
+      <FormProvider {...methods}>
+        <form noValidate onSubmit={methods.handleSubmit((fields) => save.mutate(fields))} className="max-w-180">
+          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 pb-4">
+            <VendorInputs cards />
+          </fieldset>
+          {methods.formState.isDirty && (
+            <StickySaveBar saveLabel="Save vendor" saving={busy} onDiscard={() => methods.reset()} />
+          )}
+        </form>
+      </FormProvider>
+    </>
   );
 }

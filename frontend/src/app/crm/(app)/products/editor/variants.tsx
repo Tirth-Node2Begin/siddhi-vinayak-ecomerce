@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
@@ -307,11 +308,16 @@ function Row(props: RowProps) {
 }
 
 export function stockAndCost(
-  { stockOnHand, costPricePaise: cost }: ProductDetail["variants"][number],
+  { id, stockOnHand, costPricePaise: cost }: ProductDetail["variants"][number],
   unit: ProductDetail["unit"],
 ): [string, ReactNode][] {
   return [
-    ["Stock on hand", formatQuantity(stockOnHand, unit)],
+    [
+      "Stock on hand",
+      <Link key="stock" href={`/crm/inventory/view/?id=${id}`} className="underline">
+        {formatQuantity(stockOnHand, unit)}
+      </Link>,
+    ],
     // the key is only there for a role that may see it
     ["Cost price, without GST", cost !== undefined && (cost === null ? "Not known yet" : formatMoney(cost))],
   ];

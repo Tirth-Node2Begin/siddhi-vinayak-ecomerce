@@ -191,6 +191,16 @@ final class Input
         };
     }
 
+    /** A day without a time: "2026-12-24" */
+    public function date(string $key, bool $required = true): ?string
+    {
+        $value = $this->string($key, $required);
+
+        return $value === null || (preg_match('/^([12][0-9]{3})-([0-9]{2})-([0-9]{2})$/D', $value, $part) && checkdate((int) $part[2], (int) $part[3], (int) $part[1]))
+            ? $value
+            : $this->fail($key, 'Enter a date.');
+    }
+
     public function bool(string $key, bool $required = true): ?bool
     {
         $value = $this->values[$key] ?? null;

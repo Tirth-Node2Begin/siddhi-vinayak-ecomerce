@@ -31,6 +31,10 @@ export class ApiError extends Error {
   }
 }
 
+/** No answer, or not a clear one: the server may have done it all the same. */
+export const isUnclear = (error: unknown) =>
+  !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.code === "REQUEST_IN_PROGRESS";
+
 const BASE = "/api/v1";
 
 const offline = () =>

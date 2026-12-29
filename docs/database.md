@@ -216,6 +216,7 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 **purchases / purchase_items:** stock purchase entries.
 - A `vendorInvoiceNumber` can appear only once per vendor among non-cancelled purchases (unique index on a generated column, §7).
 - A received purchase is locked.
+- The lines have no order column: their IDs are given out in the order they were typed.
 
 **staff / roles / permissions / role_permissions:** RBAC.
 - `permissions` is seeded from the backend's permission list and never edited in the UI.

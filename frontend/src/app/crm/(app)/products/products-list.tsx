@@ -4,17 +4,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ImageIcon, Package, Plus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  createParser,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-  useQueryStates,
-  type inferParserType,
-} from "nuqs";
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, type inferParserType } from "nuqs";
 import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
+import { parseAsId, useCatalogFilters } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -23,7 +17,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { EmptyState, StackedEmptyState } from "@/components/ui/empty-state";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
-import { getBrands, getCategories, getProducts, photoUrl, type ProductListItem } from "@/lib/crm-api";
+import { getProducts, photoUrl, type ProductListItem } from "@/lib/crm-api";
 import { formatDateTime } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { rememberProductList } from "./last-list";
@@ -110,12 +104,6 @@ export function ProductsTable(
   );
 }
 
-// the server refuses anything else, so a mistyped address shows the whole list instead of an error
-const parseAsId = createParser({
-  parse: (text) => (/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(text) ? text : null),
-  serialize: String,
-});
-
 const STATES = ["draft", "published", "archived"] as const;
 
 // The names in the address are those of the API (backend.md §8.8), so the whole query goes there as it is
@@ -133,50 +121,13 @@ type Query = inferParserType<typeof ADDRESS>;
 
 const NO_FILTERS = { category: null, brand: null, state: null, page: null };
 
-type Options = { value: string; label: string }[];
-
-/** The rest of a filter whose options come from the server. A chosen one that isn't among them keeps a name too. */
-const loaded = (plural: string, options: Options | undefined, failed: boolean, chosen: string | null) => ({
-  options:
-    !chosen || options?.some((option) => option.value === chosen)
-      ? (options ?? [])
-      : [...(options ?? []), { value: chosen, label: options || failed ? "Unknown" : "Loading…" }],
-  hint: failed ? `Couldn't load the ${plural}. Reload the page to try again.` : undefined,
-});
-
-function useFilters({ category, brand }: Query, enabled: boolean): Filter[] {
-  const categories = useQuery({ queryKey: qk.crm.categories(), queryFn: getCategories, enabled });
-  const brands = useQuery({ queryKey: qk.crm.brands(), queryFn: getBrands, enabled });
-
-  const categoryOptions = categories.data?.flatMap((parent) => [
-    { value: parent.id, label: parent.children.length > 0 ? `${parent.name} (all)` : parent.name },
-    ...parent.children.map((child) => ({ value: child.id, label: `${parent.name} › ${child.name}` })),
-  ]);
-  const brandOptions = brands.data?.map(({ id, name }) => ({ value: id, label: name }));
-  return [
-    {
-      kind: "one",
-      key: "category",
-      label: "Category",
-      all: "All categories",
-      ...loaded("categories", categoryOptions, categories.isError, category),
-    },
-    {
-      kind: "one",
-      key: "brand",
-      label: "Brand",
-      all: "All brands",
-      ...loaded("brands", brandOptions, brands.isError, brand),
-    },
-    {
-      kind: "one",
-      key: "state",
-      label: "State",
-      all: "All except archived",
-      options: STATES.map((value) => ({ value, label: PRODUCT_STATES[value].label })),
-    },
-  ];
-}
+const STATE_FILTER: Filter = {
+  kind: "one",
+  key: "state",
+  label: "State",
+  all: "All except archived",
+  options: STATES.map((value) => ({ value, label: PRODUCT_STATES[value].label })),
+};
 
 export function ProductsList() {
   const { data: me } = useMe();
@@ -191,7 +142,7 @@ export function ProductsList() {
     placeholderData: keepPreviousData,
     enabled,
   });
-  const filters = useFilters(address, enabled);
+  const filters = [...useCatalogFilters(address, enabled), STATE_FILTER];
 
   const search = useSearchParams().toString();
   useEffect(() => rememberProductList(search), [search]);
