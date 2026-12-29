@@ -26,9 +26,9 @@ const COLUMNS: Column<Vendor>[] = [
     key: "name",
     head: "Vendor",
     card: "1 left",
-    className: "w-full whitespace-normal",
+    className: "whitespace-normal wrap-anywhere md:w-1/3",
     cell: (vendor) => (
-      <span className="block max-md:wrap-anywhere">
+      <span className="block">
         {vendor.name}
         <span className="block text-xs font-normal text-text-secondary">{vendor.contactPerson}</span>
       </span>
@@ -38,7 +38,7 @@ const COLUMNS: Column<Vendor>[] = [
     key: "city",
     head: "City",
     card: "2 right",
-    className: "whitespace-normal",
+    className: "whitespace-normal wrap-anywhere md:min-w-28",
     cell: (vendor) => vendor.city ?? <span className="max-md:hidden">–</span>,
   },
   {
@@ -50,14 +50,14 @@ const COLUMNS: Column<Vendor>[] = [
   {
     key: "email",
     head: "Email",
-    className: "whitespace-normal wrap-anywhere md:@max-[72rem]:hidden",
+    className: "whitespace-normal wrap-anywhere md:w-1/4 md:@max-[72rem]:hidden",
     cell: (vendor) => vendor.email ?? "–",
   },
   {
     key: "gstin",
     head: "GSTIN",
     card: "3 left",
-    className: "md:@max-[52rem]:hidden",
+    className: "max-md:whitespace-normal max-md:wrap-anywhere md:@max-[52rem]:hidden",
     cell: (vendor) =>
       vendor.gstin ? <span className="font-mono">{vendor.gstin}</span> : <span className="max-md:hidden">–</span>,
   },

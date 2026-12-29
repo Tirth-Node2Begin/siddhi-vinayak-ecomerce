@@ -13,12 +13,14 @@ use App\Support\Uuid;
 /** Writes the activity log (backend.md §7.13). Rows can never be changed or removed: the database refuses it. */
 final class AuditService
 {
+    public const HIDDEN = 'hidden';
+
     public function __construct(private readonly Db $db)
     {
     }
 
-    /** Strip credential fields before comparing snapshots or writing the append-only log. */
-    private static function withoutCredentials(?array $values): ?array
+    /** Strip credential fields before comparing snapshots or writing the append-only log. Reading strips them again. */
+    public static function withoutCredentials(?array $values): ?array
     {
         if ($values === null) {
             return null;
@@ -59,6 +61,13 @@ final class AuditService
         if ($before !== null && $after !== null) {
             [$before, $after] = self::changed($before, $after);
         }
+        // the log can never be cleaned up, so of bank details it keeps only that they were there
+        foreach ([&$before, &$after] as &$values) {
+            if (isset($values['bank'])) {
+                $values['bank'] = self::HIDDEN;
+            }
+        }
+        unset($values);
         $json = fn (?array $values) => $values === null ? null : json_encode($values, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         $this->db->insert('audit_logs', [
             'id' => Uuid::v7(),

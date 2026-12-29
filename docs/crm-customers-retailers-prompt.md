@@ -48,14 +48,18 @@ Keep query, filters, supported sorting and page in the URL with nuqs. Reset pagi
 
 ## Customers
 
-- Show both buyer types. Support `q` by name, business name, mobile or email, a `type` filter for Customer or Retailer, and a documented sort allowlist. Show name, type, contact, city, joined date and order count. Label account status separately from retailer approval.
+- In Filters, let staff search or browse the City dropdown, choose Joined from and Joined to, and drag both ends of the Orders range. Include customers with zero orders when the range starts at zero.
+
+- Show both buyer types. Support `q` by name, business name, mobile or email, a `type` filter for Customer or Retailer, a `city` filter matching the default address or, if absent, the business city, and a documented sort allowlist. Show name, type, contact, city, joined date and order count. Show only Customer or Retailer in the Type column. Flag disabled accounts beside the name and show retailer approval on the profile.
 - Open a profile with contact details, verification indicators, account status and registration date. List saved addresses with the default clearly labelled. Show an empty state for a buyer without addresses or orders. Link retailer accounts to their application.
 - Show order history with order number, date, order and payment statuses and total. Match by the stored user ID, even when two people share a name. Respect `orders.view` for individual orders and links. Reuse the Orders detail route with matching persisted IDs. Check that a real order opens from the profile. Implement the minimum missing read integration if the existing detail screen still relies on sample data.
 
 ## Retailers
 
-- Default to Pending first, oldest submissions first within Pending. Search by business, contact or mobile. Filter by `PENDING`, `APPROVED`, `REJECTED` or `SUSPENDED`. Show business name, contact, location, masked PAN, submission time and text status. Link each row to its review.
-- On desktop place the business, contact, address, GSTIN, PAN and verification results on the left, with the active documents on the right. Stack them on phones. Show submission count and a chronological history with actor, time, status change and reason. Link back to the customer profile.
+- In Filters, let staff search or browse the City dropdown and choose Submitted from and Submitted to. Both lists include both endpoints of each date range in Indian time.
+
+- Default to Pending first, oldest submissions first within Pending. Search by business, contact or mobile. Filter by business city and status. The available statuses are `PENDING`, `APPROVED`, `REJECTED` and `SUSPENDED`. Show business name, contact, location, masked PAN, submission time and text status. Link each row to its review.
+- Put the decision buttons alongside search at the same height. From 768 px, place Business info and verification results on the left and stack Contact above History on the right. Align the tops and bottoms of both columns. Stack the cards on phones. Place Documents across the full width below the cards. Show submission count and a chronological history with actor, time, status change and reason. Link back to the customer profile.
 - Compute GSTIN format and check digit, PAN match against characters 3–12 and state comparison on the server using the project helpers. Flag an address-state mismatch as a warning that still permits approval. Staff check the documents manually.
 - Build an accessible tabbed viewer for the GST certificate, PAN card, shop photo and optional Udyam or licence. Support inline PDF, image zoom, loading, retry and missing-document states. Keep the action bar reachable without covering the document or keyboard focus.
 - Show permitted actions for the current state. Confirm decisions, explain the effect of suspension, and require a trimmed reason of 1–500 characters for rejection or suspension. For rejection, use the configured common reasons and allow free text. Preview the wording the retailer will see. Prevent duplicate submissions. Show the confirmed status and refresh related data after success.

@@ -133,9 +133,39 @@ final class RetailerTest extends ApiTestCase
         self::assertSame([$approved['id'], $suspended['id']], $this->ids("q=$this->tag&page=2&pageSize=4"));
         self::assertSame(6, $this->ok('GET', "/crm/retailers?q=$this->tag&pageSize=4")['total']);
         self::assertSame([], $this->ids("q={$old['pan']}"));
-        foreach (['status=WAITING', 'pageSize=101'] as $query) {
+        foreach (['status=WAITING', 'city=' . str_repeat('a', 81), 'pageSize=101'] as $query) {
             $this->refused('VALIDATION_FAILED', 'GET', "/crm/retailers?$query");
         }
+    }
+
+    public function testSubmissionDaysIncludeTheWholeIndianDay(): void
+    {
+        $shop = ['businessName' => "Shop $this->tag"];
+        self::addRetailer($this->db, $shop + ['submittedAt' => '2026-12-01 18:29:59.999999']);
+        $first = self::addRetailer($this->db, $shop + ['submittedAt' => '2026-12-01 18:30:00']);
+        $last = self::addRetailer($this->db, $shop + ['submittedAt' => '2026-12-02 18:29:59.999999']);
+        self::addRetailer($this->db, $shop + ['submittedAt' => '2026-12-02 18:30:00']);
+        $query = "q=$this->tag&status=PENDING&from=2026-12-02&to=2026-12-02";
+        self::assertSame([$first['id'], $last['id']], $this->ids($query));
+        self::assertSame(2, $this->ok('GET', "/crm/retailers?$query&pageSize=1")['total']);
+        $this->refused('VALIDATION_FAILED', 'GET', '/crm/retailers?to=2026-02-30');
+    }
+
+    public function testCityFiltersTheWholeQueueAndKeepsOtherCitiesAvailable(): void
+    {
+        $shop = ['businessName' => "Shop $this->tag", 'city' => 'New Delhi'];
+        $pending = self::addRetailer($this->db, $shop);
+        self::addRetailer($this->db, $shop + ['status' => 'APPROVED']);
+        self::addRetailer($this->db, ['businessName' => "Other $this->tag", 'city' => 'Surat']);
+
+        $path = "/crm/retailers?q=$this->tag&city=New%20Delhi";
+        $page = $this->ok('GET', "$path&pageSize=1");
+        self::assertSame(2, $page['total']);
+        self::assertSame([$pending['id']], array_column($page['items'], 'id'));
+        self::assertContains('Surat', $page['cities']);
+        self::assertSame(1, count(array_keys($page['cities'], 'New Delhi', true)));
+        self::assertSame([$pending['id']], $this->ids("q=$this->tag&status=PENDING&city=New%20Delhi"));
+        self::assertSame([], $this->ids("q=$this->tag&city=Delhi"));
     }
 
     public function testSearchFindsBusinessContactAndMobile(): void

@@ -11,7 +11,7 @@ final class OrderTest extends ApiTestCase
 {
     public function testAnOrderOpensWithItsBuyerLinesAndHistory(): void
     {
-        $staff = $this->staff(['orders.view']);
+        $staff = $this->staff(['orders.view', 'customers.view']);
         $buyer = $this->buyer('APPROVED');
         $id = Uuid::v7();
         $this->db->insert('orders', [
@@ -32,11 +32,17 @@ final class OrderTest extends ApiTestCase
         $response = $this->send("GET /crm/orders/$id", cookies: $staff['cookies']);
         self::assertSame(200, $response->status, $response->body);
         $order = json_decode($response->body, true);
+        self::assertSame($buyer['id'], $order['userId']);
         self::assertSame(['Test Electricals', 'Test Receiver', 'Surat', 11_800], [$order['buyerName'], $order['contactName'], $order['city'], $order['totalPaise']]);
         self::assertSame('2026-12-24T10:12:00.000Z', $order['createdAt']);
         self::assertSame(['method' => 'COURIER', 'carrierName' => 'Demo Courier', 'trackingNumber' => 'T1', 'vehicleNumber' => null, 'ewayBillNumber' => null, 'expectedDeliveryDate' => '2026-12-30'], $order['delivery']);
         self::assertSame(['Test Buyer', 'Test Staff'], array_column($order['events'], 'actorName'));
         self::assertSame(['CAPTURED'], array_column($order['payments'], 'reference'));
         self::assertNull($order['invoice']);
+
+        $clerk = $this->staff(['orders.view']);
+        $restricted = $this->send("GET /crm/orders/$id", cookies: $clerk['cookies']);
+        self::assertSame(200, $restricted->status);
+        self::assertNull(json_decode($restricted->body, true)['userId']);
     }
 }

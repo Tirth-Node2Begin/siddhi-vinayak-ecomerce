@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { User } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -98,12 +99,21 @@ function Totals({ order }: { order: OrderDetail }) {
   );
 }
 
-function SideCards({ order }: { order: OrderDetail }) {
-  const { address, delivery, invoice } = order;
+function BuyerCards({ order }: { order: OrderDetail }) {
+  const { can } = usePermissions();
+  const { address } = order;
   return (
     <>
       <Card>
-        <CardTitle className="mb-4">Buyer</CardTitle>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <CardTitle>Buyer details</CardTitle>
+          {order.userId && can("customers.view") && (
+            <Link href={`/crm/customers/view/?id=${order.userId}`} className={buttonClass({ size: "sm" })}>
+              <User aria-hidden className="size-4" />
+              Customer profile
+            </Link>
+          )}
+        </div>
         <KeyValueList
           rows={[
             ["Name", order.buyerName],
@@ -114,26 +124,39 @@ function SideCards({ order }: { order: OrderDetail }) {
           ]}
         />
         {order.customerNote && (
-          <p className="mt-4 rounded-field bg-bg-muted p-3 text-sm">
+          <p className="mt-4 rounded-field bg-bg-muted p-3 text-sm wrap-anywhere">
             <span className="block font-semibold">Note from the buyer</span>
             {order.customerNote}
           </p>
         )}
       </Card>
       <Card>
+        <CardTitle className="mb-4">Home</CardTitle>
+        <address className="text-sm leading-6 wrap-anywhere not-italic">
+          {[address.line1, address.line2, address.landmark].filter(Boolean).join(", ")}
+          <br />
+          {address.city} {address.pincode}
+          <br />
+          {STATES[address.stateCode]}
+        </address>
+      </Card>
+    </>
+  );
+}
+
+function SideCards({ order }: { order: OrderDetail }) {
+  const { delivery, invoice } = order;
+  return (
+    <>
+      <Card>
         <CardTitle className="mb-4">Delivery</CardTitle>
+        {!delivery && !order.receiverName && (
+          <p className="text-sm text-text-muted">
+            {order.status === "CANCELLED" ? "Order cancelled." : "Delivery details will appear at dispatch."}
+          </p>
+        )}
         <KeyValueList
           rows={[
-            [
-              "Address",
-              <>
-                {[address.line1, address.line2, address.landmark].filter(Boolean).join(", ")}
-                <br />
-                {address.city} {address.pincode}
-                <br />
-                {STATES[address.stateCode]}
-              </>,
-            ],
             ["Sent by", delivery && DELIVERY_METHODS[delivery.method]],
             [delivery?.method === "TRANSPORT" ? "Transporter" : "Courier", delivery?.carrierName],
             [
@@ -273,6 +296,7 @@ export function OrderView() {
       />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          <BuyerCards order={order} />
           <DataTable
             label="Items"
             columns={ITEM_COLUMNS}
@@ -281,13 +305,13 @@ export function OrderView() {
             heading={<CardTitle>Items</CardTitle>}
             footer={<Totals order={order} />}
           />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <SideCards order={order} />
           <Card>
             <CardTitle className="mb-4">What happened</CardTitle>
             <OrderTimeline events={order.events} />
           </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <SideCards order={order} />
         </div>
       </div>
       {step && <StepDialog key={step.to} {...step} order={order} onClose={close} />}

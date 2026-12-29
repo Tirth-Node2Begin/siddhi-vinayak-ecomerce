@@ -155,8 +155,12 @@ final class VendorTest extends CatalogueTestCase
 
     public function testSearch(): void
     {
-        $gstin = self::gstin();
-        $number = (string) random_int(6000000000, 9999999999);
+        // no 91 in anything random, or the last search here finds it
+        $this->tag = str_replace('91', '92', $this->tag);
+        $number = str_replace('91', '92', (string) random_int(6000000000, 9999999999));
+        do {
+            $gstin = self::gstin();
+        } while (str_contains($gstin, '91'));
         $all = $this->vendor('Volt 100%_Copper', [
             'contactPerson' => "Meera $this->tag", 'mobile' => $number, 'email' => "sales@$this->tag.example.com", 'gstin' => $gstin, 'city' => "Surat$this->tag",
         ]);

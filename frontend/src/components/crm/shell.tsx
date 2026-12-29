@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { LoadError } from "@/components/ui/empty-state";
 import { useMe } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
 import { qk } from "@/lib/query-keys";
+import { firstPage } from "./menu";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 
@@ -17,10 +18,12 @@ const isLoggedOut = (error: unknown) => error instanceof ApiError && error.statu
 function makeQueryClient() {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
-      // the login ran out, or a right was taken away, while the CRM was open: asking for the account again leads to the
-      // login page or clears what this person may no longer see (useMe)
+      // the login ran out, a right was taken away, or the password was reset, while the CRM was open: asking for the
+      // account again leads to the login page or the new password, or clears what this person may no longer see (useMe)
       onError: (error, { queryKey }) => {
-        const refused = isLoggedOut(error) || (error instanceof ApiError && error.code === "FORBIDDEN");
+        const refused =
+          isLoggedOut(error) ||
+          (error instanceof ApiError && ["FORBIDDEN", "PASSWORD_CHANGE_REQUIRED"].includes(error.code));
         if (refused && queryKey[1] !== "me") void client.invalidateQueries({ queryKey: qk.crm.me() });
       },
     }),
@@ -48,23 +51,28 @@ function Page({ children }: { children: ReactNode }) {
     setPerson({ id: me.id, changes: person.id === undefined ? 0 : person.changes + 1 });
   }
 
+  const router = useRouter();
+  const pathname = usePathname();
+  // a temporary password opens nothing else, and a role of the shop's own may leave out the dashboard
+  const elsewhere = !me
+    ? undefined
+    : me.mustChangePassword
+      ? "/crm/account/"
+      : pathname === "/crm/" && !me.permissions.includes("dashboard.view")
+        ? firstPage(me.permissions).href
+        : undefined;
+  const moving = elsewhere !== undefined && elsewhere !== pathname;
+  useEffect(() => {
+    if (moving) router.replace(elsewhere);
+  }, [moving, elsewhere, router]);
+
   const loggedOut = isLoggedOut(error);
   useEffect(() => {
     // a new document, so nothing of this login stays in memory. A form with unsaved changes asks first.
     if (loggedOut) location.replace(`/crm/login/?next=${encodeURIComponent(location.pathname + location.search)}`);
   }, [loggedOut]);
 
-  if (me?.mustChangePassword) {
-    return (
-      <Card className="mt-4 flex flex-col gap-2 lg:mt-15">
-        <h1 className="text-lg">Choose a new password first</h1>
-        <p>
-          Your password is a temporary one. The page to change it isn&apos;t built yet, so please use another account
-          for now.
-        </p>
-      </Card>
-    );
-  }
+  if (moving) return null;
   if (me || !error) return <Fragment key={person.changes}>{children}</Fragment>;
   if (loggedOut) return null;
   return (

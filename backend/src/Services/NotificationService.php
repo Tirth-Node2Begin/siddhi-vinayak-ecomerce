@@ -24,26 +24,44 @@ final class NotificationService
      */
     public function queueForBuyer(string $template, array $user, array $payload): void
     {
+        $this->queue($template, 'EMAIL', $user['email'], $payload, $user['id']);
+        if (SettingsService::read($this->db, 'notifications')['smsEnabled'] && $user['mobile'] !== null) {
+            $this->queue($template, 'SMS', $user['mobile'], $payload, $user['id']);
+        }
+    }
+
+    /**
+     * An email to the alert addresses in the settings. Without any, to every Owner who can log in.
+     * Call it inside the transaction of the change, like queueForBuyer().
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function queueForStaff(string $template, array $payload): void
+    {
+        $emails = SettingsService::read($this->db, 'notifications')['staffAlertEmails'] ?: array_column($this->db->all(
+            "SELECT s.email FROM staff s JOIN roles r ON r.id = s.roleId WHERE r.isSystem = 1 AND s.status = 'ACTIVE'",
+        ), 'email');
+        foreach ($emails as $email) {
+            $this->queue($template, 'EMAIL', $email, $payload);
+        }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function queue(string $template, string $channel, string $to, array $payload, ?string $userId = null): void
+    {
         if (!$this->db->inTransaction()) {
             throw new \LogicException("$template must be queued in the transaction that makes the change.");
         }
-        $settings = json_decode((string) $this->db->value("SELECT value FROM settings WHERE `key` = 'notifications'"), true);
-        $to = ['EMAIL' => $user['email']];
-        if (($settings['smsEnabled'] ?? false) && $user['mobile'] !== null) {
-            $to['SMS'] = $user['mobile'];
-        }
-        foreach ($to as $channel => $address) {
-            $this->db->insert('notifications', [
-                'id' => Uuid::v7(),
-                'channel' => $channel,
-                'template' => $template,
-                'to' => $address,
-                'userId' => $user['id'],
-                'payload' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                'status' => 'QUEUED',
-                'sendAfter' => Clock::now(),
-                'createdAt' => Clock::now(),
-            ]);
-        }
+        $this->db->insert('notifications', [
+            'id' => Uuid::v7(),
+            'channel' => $channel,
+            'template' => $template,
+            'to' => $to,
+            'userId' => $userId,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'status' => 'QUEUED',
+            'sendAfter' => Clock::now(),
+            'createdAt' => Clock::now(),
+        ]);
     }
 }

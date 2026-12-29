@@ -10,7 +10,7 @@ import { FILES, UploadRow, useUploads } from "./uploads";
 type Props = {
   /** "Photo", "Logo" */
   label: string;
-  purpose: "CATEGORY_IMAGE" | "BRAND_LOGO";
+  purpose: "CATEGORY_IMAGE" | "BRAND_LOGO" | "COMPANY_LOGO";
   value: Picture | null;
   onChange: (value: Picture | null) => void;
   /** Whether a chosen file is on its way or failed: saving now would leave it out (FormDialog) */

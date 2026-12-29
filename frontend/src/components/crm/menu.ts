@@ -23,11 +23,9 @@ export type MenuEntry = {
   icon: LucideIcon;
   /** Without it the entry is left out of the menu. */
   permission: PermissionKey;
-  /** Only while the section isn't built: "it will …" */
-  soon?: string;
 };
 
-/** The whole menu: docs/frontend.md §7.1. A section that gets its own page loses its `soon`. */
+/** The whole menu: docs/frontend.md §7.1. */
 const MENU: { label?: string; entries: MenuEntry[] }[] = [
   {
     entries: [{ href: "/crm/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" }],
@@ -59,42 +57,12 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
   {
     label: "Admin",
     entries: [
-      {
-        href: "/crm/staff/",
-        label: "Staff",
-        icon: UserCog,
-        permission: "staff.manage",
-        soon: "show who can log in here, and with which role",
-      },
-      {
-        href: "/crm/roles/",
-        label: "Roles",
-        icon: ShieldCheck,
-        permission: "staff.manage",
-        soon: "decide what each role can see and change",
-      },
-      {
-        href: "/crm/settings/",
-        label: "Settings",
-        icon: Settings,
-        permission: "settings.manage",
-        soon: "hold your company details, invoice numbers, delivery charges and payment options",
-      },
-      {
-        href: "/crm/activity/",
-        label: "Activity log",
-        icon: History,
-        permission: "activity.view",
-        soon: "show who changed what, and when",
-      },
+      { href: "/crm/staff/", label: "Staff", icon: UserCog, permission: "staff.manage" },
+      { href: "/crm/roles/", label: "Roles", icon: ShieldCheck, permission: "staff.manage" },
+      { href: "/crm/settings/", label: "Settings", icon: Settings, permission: "settings.manage" },
+      { href: "/crm/activity/", label: "Activity log", icon: History, permission: "activity.view" },
     ],
   },
-];
-
-/** The sections that aren't built yet. "Change password" is in the profile menu. */
-export const SOON = [
-  ...MENU.flatMap((group) => group.entries.flatMap(({ href, label, soon }) => (soon ? [{ href, label, soon }] : []))),
-  { href: "/crm/account/", label: "Change password", soon: "let you choose a new password" },
 ];
 
 /** What this person may open. A group that ends up empty is left out. */
@@ -103,6 +71,10 @@ export const menuFor = (permissions: readonly PermissionKey[]) =>
     ...group,
     entries: group.entries.filter((entry) => permissions.includes(entry.permission)),
   })).filter((group) => group.entries.length > 0);
+
+/** Where the CRM starts for this person. A role of the shop's own may leave out the dashboard, or everything. */
+export const firstPage = (permissions: readonly PermissionKey[]): Pick<MenuEntry, "href" | "label"> =>
+  menuFor(permissions)[0]?.entries[0] ?? { href: "/crm/account/", label: "Your account" };
 
 /** The entry of the page that is open, also when it is a page inside that section. */
 export const isOpen = (entry: MenuEntry, pathname: string) =>

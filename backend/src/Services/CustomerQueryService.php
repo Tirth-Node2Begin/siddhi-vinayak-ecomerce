@@ -27,8 +27,8 @@ final class CustomerQueryService
     }
 
     /**
-     * @param array{q: ?string, type: ?string, sort: string, page: int, pageSize: int} $query
-     * @return array{items: list<array<string, mixed>>, page: int, pageSize: int, total: int}
+     * @param array{q: ?string, type: ?string, city: ?string, from: ?string, to: ?string, minOrders: ?int, maxOrders: ?int, sort: string, page: int, pageSize: int} $query
+     * @return array{items: list<array<string, mixed>>, cities: list<string>, maxOrderCount: int, page: int, pageSize: int, total: int}
      */
     public function list(StaffActor $actor, array $query): array
     {
@@ -38,19 +38,45 @@ final class CustomerQueryService
             $where .= ' AND u.type = ?';
             $params[] = $query['type'];
         }
-        $from = "FROM users u LEFT JOIN retailer_profiles p ON p.userId = u.id WHERE $where";
+        $buyers = 'FROM users u LEFT JOIN retailer_profiles p ON p.userId = u.id
+                   LEFT JOIN addresses a ON a.userId = u.id AND a.defaultFlag = 1';
+        $city = 'COALESCE(a.city, p.city)';
+        if ($query['city'] !== null) {
+            $where .= " AND $city = ?";
+            $params[] = $query['city'];
+        }
+        if ($query['from'] !== null) {
+            $where .= ' AND u.createdAt >= ?';
+            $params[] = Clock::istDay($query['from']);
+        }
+        if ($query['to'] !== null) {
+            $where .= ' AND u.createdAt < ?';
+            $params[] = Clock::istDay($query['to'])->modify('+1 day');
+        }
+        $orderCount = '(SELECT COUNT(*) FROM orders o WHERE o.userId = u.id)';
+        if ($query['minOrders'] !== null) {
+            $where .= " AND $orderCount >= ?";
+            $params[] = $query['minOrders'];
+        }
+        if ($query['maxOrders'] !== null) {
+            $where .= " AND $orderCount <= ?";
+            $params[] = $query['maxOrders'];
+        }
+        $from = "$buyers WHERE $where";
 
         $rows = $this->db->all(
             "SELECT u.id, u.type, u.name, p.businessName, u.mobile, u.email,
-                COALESCE((SELECT a.city FROM addresses a WHERE a.userId = u.id AND a.isDefault = 1), p.city) AS city,
+                $city AS city,
                 u.status AS accountStatus, p.status AS retailerStatus, u.createdAt,
-                (SELECT COUNT(*) FROM orders o WHERE o.userId = u.id) AS orderCount
+                $orderCount AS orderCount
              $from ORDER BY " . self::SORTS[$query['sort']] . ' LIMIT ? OFFSET ?',
             [...$params, $query['pageSize'], ($query['page'] - 1) * $query['pageSize']],
         );
 
         return [
             'items' => array_map(fn (array $row) => ['createdAt' => Clock::toApi($row['createdAt'])] + $row, $rows),
+            'cities' => array_column($this->db->all("SELECT DISTINCT $city AS city $buyers WHERE $city <> '' ORDER BY city"), 'city'),
+            'maxOrderCount' => (int) $this->db->value('SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM orders GROUP BY userId) counts'),
             'page' => $query['page'],
             'pageSize' => $query['pageSize'],
             'total' => $this->db->value("SELECT COUNT(*) $from", $params),

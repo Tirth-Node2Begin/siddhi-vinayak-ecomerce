@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { newOrdersLamp, stockLamp, waitingLamp } from "@/app/crm/(app)/lamps";
 import { compare } from "@/app/crm/(app)/sales";
-import { isOpen, menuFor, SOON } from "@/components/crm/menu";
+import { firstPage, isOpen, menuFor } from "@/components/crm/menu";
 import { pageNumbers } from "@/components/crm/pagination";
 import { DEFAULT_ROLES } from "@/shared/permissions";
 import { orderStepSchema, type OrderStepForm } from "@/shared/schemas/order-step";
@@ -31,9 +31,11 @@ test("a page inside a section keeps the section marked, the dashboard only itsel
   expect([isOpen(orders, "/crm/orders/view/"), isOpen(orders, "/crm/")]).toEqual([true, false]);
 });
 
-test("a section with its own page gets no placeholder page", () => {
-  const soon = SOON.map((entry) => entry.href);
-  expect(soon).toEqual(["staff", "roles", "settings", "activity", "account"].map((name) => `/crm/${name}/`));
+test("the CRM starts on the first page a role may open", () => {
+  expect(firstPage(DEFAULT_ROLES.Manager).href).toBe("/crm/");
+  expect(firstPage(["orders.view", "activity.view"]).href).toBe("/crm/orders/");
+  expect(firstPage(["activity.view"]).href).toBe("/crm/activity/");
+  expect(firstPage([]).href).toBe("/crm/account/");
 });
 
 const form = (delivery: Partial<OrderStepForm["delivery"]>): OrderStepForm => ({

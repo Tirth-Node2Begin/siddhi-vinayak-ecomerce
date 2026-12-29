@@ -5,7 +5,7 @@ import { CircleAlert, Download, ExternalLink, ZoomIn, ZoomOut } from "lucide-rea
 import { Tabs } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
 import { fileUrl, type RetailerDetail, type RetailerDocument } from "@/lib/crm-api";
@@ -16,8 +16,7 @@ import { RETAILER_DOCUMENTS, type RetailerDocumentKind } from "@/shared/constant
 const KINDS = Object.keys(RETAILER_DOCUMENTS) as RetailerDocumentKind[];
 const ZOOMS = [100, 150, 200, 300, 400];
 
-// from 1024 px it takes the height that is left (RetailerView)
-const STAGE = "h-[65dvh] min-h-80 rounded-field bg-bg-muted lg:h-auto lg:min-h-0 lg:flex-1";
+const STAGE = "h-[65dvh] min-h-80 rounded-field bg-bg-muted";
 
 type State = "loading" | "ready" | "failed";
 type FileProps = { file: RetailerDocument; onRetry: () => void };
@@ -151,8 +150,9 @@ function Preview({ file, profileId }: { file: RetailerDocument; profileId: strin
 
 export function DocumentViewer({ retailer }: { retailer: RetailerDetail }) {
   return (
-    <Card className="lg:min-h-0 lg:flex-1">
-      <Tabs.Root defaultValue={KINDS[0]} className="flex h-full flex-col gap-4">
+    <Card className="min-w-0 md:col-span-2">
+      <CardTitle className="mb-4">Documents</CardTitle>
+      <Tabs.Root defaultValue={KINDS[0]} className="flex flex-col gap-4">
         <Tabs.List aria-label="Documents" className="flex flex-wrap gap-1 rounded-control bg-control p-1">
           {KINDS.map((kind) => (
             <Tabs.Trigger
@@ -173,11 +173,7 @@ export function DocumentViewer({ retailer }: { retailer: RetailerDetail }) {
         {KINDS.map((kind) => {
           const file = retailer.documents.find((document) => document.kind === kind);
           return (
-            <Tabs.Content
-              key={kind}
-              value={kind}
-              className="flex min-h-0 flex-1 flex-col gap-3 data-[state=inactive]:hidden"
-            >
+            <Tabs.Content key={kind} value={kind} className="flex flex-col gap-3 data-[state=inactive]:hidden">
               {file ? (
                 // a replaced document has a new ID and starts afresh
                 <Preview key={file.uploadId} file={file} profileId={retailer.id} />

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type {
+  ActivityQuery,
   CustomerQuery,
   InventoryQuery,
   MovementQuery,
@@ -8,6 +9,7 @@ import type {
   ProductQuery,
   PurchaseQuery,
   RetailerQuery,
+  StaffQuery,
   VendorQuery,
 } from "@/lib/crm-api";
 
@@ -36,6 +38,12 @@ export const qk = {
     vendor: (...id: [string?]) => ["crm", "vendor", ...id] as const,
     purchases: (...query: [PurchaseQuery?]) => ["crm", "purchases", ...query] as const,
     purchase: (...id: [string?]) => ["crm", "purchase", ...id] as const,
+    staff: (...query: [StaffQuery?]) => ["crm", "staff", ...query] as const,
+    staffMember: (...id: [string?]) => ["crm", "staff-member", ...id] as const,
+    roles: () => ["crm", "roles"] as const,
+    role: (...id: [string?]) => ["crm", "role", ...id] as const,
+    settings: () => ["crm", "settings"] as const,
+    activity: (...query: [ActivityQuery?]) => ["crm", "activity", ...query] as const,
   },
 };
 
@@ -72,3 +80,14 @@ export const refreshVendors = (client: QueryClient) =>
 /** After a change to a category or brand. Products show both names, and search and filters go by them. */
 export const refreshCatalogue = (client: QueryClient) =>
   Promise.all([refreshProductLists(client), refresh(client, qk.crm.product())]);
+
+/**
+ * After a change to a staff member or a role. Staff show the name of their role, and roles count their staff.
+ * The own account too: the name, the role and the rights in the menu come from it.
+ */
+export const refreshStaffAndRoles = (client: QueryClient) =>
+  refresh(client, qk.crm.staff(), qk.crm.staffMember(), qk.crm.roles(), qk.crm.role(), qk.crm.activity(), qk.crm.me());
+
+/** After saving settings. Products choose from the GST rates, and the retailer review from the reasons. */
+export const refreshSettings = (client: QueryClient) =>
+  refresh(client, qk.crm.settings(), qk.crm.gstRates(), ["crm", "retailer"], qk.crm.activity());

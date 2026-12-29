@@ -237,6 +237,7 @@ How it works:
 | `POST /auth/otp/send` | 1 per 60 s and 5 per hour per mobile; 20 per hour per IP | mobile, IP |
 | `POST /auth/otp/verify` | 5 wrong codes per challenge, then the challenge is dead | challenge |
 | `POST /auth/login`, `POST /crm/auth/login` | 10 per 15 min per IP + identifier | IP, identifier |
+| `POST /crm/auth/password/change` | 10 per 15 min | staff member |
 | Sign-up / application uploads | 20 per hour | verification token or session |
 | `POST /store/orders` | 10 per 10 min | user |
 | `GET /store/search/suggest` | 60 per min | IP |
@@ -245,7 +246,7 @@ How it works:
 - **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front.
 - **Counters are saved on their own** (rate limits, failed logins, wrong OTP tries), outside the business transaction, so a rollback can't undo them.
 
-**Account lockout:** after 5 failed logins in a row, the account is locked for 15 minutes and the owner is told by SMS or email. Successful login resets the counter.
+**Account lockout:** after 5 failed logins in a row, the account is locked for 15 minutes. Successful login resets the counter. For a staff account the transaction that locks it also puts one `account.locked` email per address into the outbox (7.12).
 
 ### 4.10 Access levels used in section 8
 
@@ -337,10 +338,12 @@ The two cookies are separate: a store session can never open a CRM page or endpo
 - **DLT requirement:** Indian SMS rules (TRAI DLT) require a registered sender ID and pre-approved templates. Register them **before launch**; approval can take several days.
 
 ### 5.4 Passwords
-- Use at least 8 characters and reject the 10,000 most common passwords. The bcrypt helper rejects null bytes and passwords longer than 72 bytes during hashing and verification.
+- Use at least 8 characters and reject the 10,000 most common passwords of that length, in any mix of capital and small letters (`backend/src/Auth/common-passwords.txt`). The bcrypt helper rejects null bytes and passwords longer than 72 bytes during hashing and verification.
 - **Changing your own password** needs the current one and revokes all other sessions.
 - **Staff passwords:**
   - The Owner can reset a staff password. That makes a temporary password, shown once, and sets `mustChangePassword`.
+  - The temporary password is in that one answer only. The endpoints that make one (`POST /crm/staff`, `…/reset-password`) are not idempotent, because the idempotency table keeps answers.
+  - A login checks the password and the status again on the locked staff row before it starts a session, so a reset or a deactivation in the same moment wins.
   - Until the password is changed, every CRM endpoint except `/crm/auth/me`, change-password and logout answers `PASSWORD_CHANGE_REQUIRED`.
 - **Phase 2:** two-step login (TOTP) for Owner and Manager.
 
@@ -398,7 +401,9 @@ Defined once in `backend/src/Rbac/Permissions.php`, seeded into `permissions` ([
 - **Permission caching:** a staff member's permissions are loaded with the session on each request (one indexed query). Role edits take effect on the next request, and a role change on a staff member revokes their sessions.
 - **Owner safety:** the Owner role (`isSystem`) can't be edited or deleted. The last active Owner can't be deactivated, demoted or have their role changed. Only an Owner may give the Owner role to somebody, or edit, deactivate or reset the password of an Owner.
 - **Nobody hands out more than they have:** staff can only put permissions they hold themselves into a role, and only give a role whose permissions they all hold. The same goes for resetting a password, because the new one is shown to them. Without this, `staff.manage` would quietly mean Owner.
-- **Self-protection:** staff can't change their own role or deactivate themselves.
+- **Self-protection:** staff can't change their own role or deactivate themselves. Except for an Owner, nobody can edit or delete the role they have.
+- **A role stronger than your own is closed to you:** it can't be given, edited or deleted, and the people who have it can't be edited, deactivated or reset.
+- **One lock:** `App\Rbac\StaffPolicy::begin()` starts every change to staff and roles. It locks the row of the Owner role and reads the caller's login, role and permissions again, so these changes run one after the other and never go by rights that were just taken away. That also keeps the last active Owner: only an active Owner may touch an Owner, and never themselves.
 - **Buyer ownership:** buyer endpoints only ever touch the caller's own records. Order lookups use `orderNumber` **and** `userId`; a mismatch gives `404`, not `403`.
 
 ---
@@ -710,7 +715,7 @@ Every change writes a `retailer_review_events` row and an `audit_logs` row. The 
 Built so far: the staff side (queue, detail, the four changes and their messages in the outbox). The sign-up and the resubmission are part of the store. The resubmission has to lock the profile row first too and set its `updatedAt`, or an approval could overlap a change of the documents.
 
 ### 7.12 Notifications (`NotificationService.php`)
-Built so far: putting the messages about a retailer's status into the outbox. Nothing sends them yet.
+Built so far: putting the messages about a retailer's status and about a locked staff account into the outbox. Nothing sends them yet.
 
 - **The outbox:**
   - Business transactions insert `notifications` rows.
@@ -730,7 +735,7 @@ Built so far: putting the messages about a retailer's status into the outbox. No
 | `order.confirmed`, `order.dispatched`, `order.cancelled` | SMS + Email | buyer |
 | `order.delivered` | Email | buyer |
 | `payment.needs_refund` | Email | staff alert emails |
-| `account.locked` | SMS or Email | user / staff |
+| `account.locked` | SMS or Email (buyer); Email (staff account) | the buyer; for a staff account the staff alert emails, or every active Owner when none are set |
 
 - SMS text must match the DLT-approved templates word for word, and email templates are plain and readable.
 - Turning SMS or WhatsApp off is controlled by `settings.notifications` (info.md Q7). WhatsApp (Meta template messages) is phase 2.
@@ -747,15 +752,24 @@ Written in the same transaction as the change, with `before` and `after` showing
 | Vendors | `vendor.created`, `vendor.updated`, `vendor.deactivated`, `vendor.reactivated` |
 | Retailers | `retailer.approved`, `retailer.rejected`, `retailer.suspended`, `retailer.reactivated` |
 | Orders | `order.cancelled_by_staff`, `order.refund_recorded`, `order.payment_recorded` |
-| Staff and roles | `staff.created`, `staff.role_changed`, `staff.deactivated`, `staff.password_reset`, `role.created`, `role.updated`, `role.deleted` |
+| Staff and roles | `staff.created`, `staff.updated`, `staff.role_changed`, `staff.deactivated`, `staff.reactivated`, `staff.password_reset`, `staff.password_changed`, `role.created`, `role.updated`, `role.deleted` |
 | Settings and logins | `settings.updated`, `staff.login`, `staff.login_failed` |
 
 Order status steps are already recorded in `order_events`, with who and when, and shown on the order itself, so they are not repeated here (info.md §5.9).
 
+**What is never kept:** passwords, tokens, OTPs and keys are taken out before writing. Of bank details only "they changed" is written, because the log can't be cleaned up afterwards.
+
+**What is shown** (`ActivityQueryService.php`): `activity.view` opens the log, and the other permissions still count.
+- GSTIN, PAN and bank details are never shown, only that they changed.
+- Cost prices need `cost_price.view`; the email and mobile of staff need `staff.manage`; the alert emails need `settings.manage`.
+- For vendors, purchases, orders and retailers both the name and the values need the permission of that record. Their names can't be found with the search either.
+- Everything else (catalogue, stock, staff, roles, settings) can be read with `activity.view`. The record is a link only for people who may open it.
+- IDs of brands, categories, vendors and variants are answered as names.
+
 ### 7.14 Settings (`SettingsService.php`)
-- Each key has its own validator (database.md §6), and every save writes the audit log.
-- Settings are read from the database on each request, so there is no cache to clear (frontend.md §4.2).
-- **When reading, the saved value is laid over the defaults of its key**, field by field. `seed.php` adds only whole missing keys, so a field that a later version adds to a key isn't in the shop's saved value yet.
+- Each key has its own validator (database.md §6), and every save writes the audit log. After writing, still inside the transaction, it reads the caller's login and permission again, so a right that was taken away in the same moment undoes the save.
+- Settings are read from the database on each request, so there is no cache to clear (frontend.md §4.2). Every reader goes through `SettingsService::read()`.
+- **When reading, the saved value is laid over the defaults of its key**, field by field. `seed.php` adds only whole missing keys, so a field that a later version adds to a key isn't in the shop's saved value yet. The defaults are `SettingsService::DEFAULTS`, which `seed.php` uses too.
 
 ### 7.15 Listing, filters and search (`CatalogService.php`, `SearchService.php`)
 - **Base set:** published, not archived, in the category (including its subcategories) or brand, with at least one active, priced variant.
@@ -866,7 +880,7 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 | POST | `/crm/auth/login` | public | `{ email, password }` | Staff login (separate cookie) |
 | POST | `/crm/auth/logout` | staff session | — | Ends the session |
 | GET | `/crm/auth/me` | staff session | — | `{ id, name, role, permissions: [...], mustChangePassword }` |
-| POST | `/crm/auth/password/change` | staff session (allowed even when a change is required) | `{ currentPassword, newPassword }` | Changes the password |
+| POST | `/crm/auth/password/change` | staff session (allowed even when a change is required) | `{ currentPassword, newPassword }` | Changes the password, ends all other logins of this person and answers like `/crm/auth/me` |
 | GET | `/crm/dashboard` | `staff:dashboard.view` | `period` (`week` \| `month` \| `year`) | Everything on the dashboard (below), without the parts the caller may not see |
 
 The dashboard answer. `period` changes only `sales`; all other parts are "now":
@@ -981,7 +995,7 @@ How the purchase endpoints behave (`PurchaseQueryService.php`, `PurchaseService.
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
 | GET | `/crm/orders` | `staff:orders.view` | `status` (one, or several with commas), `from`, `to` (days in India, both included), `buyerType`, `paymentStatus`, `paymentMethod`, `q` (order number / name / mobile), `page`, `sort` | Order list |
-| GET | `/crm/orders/{id}` | `staff:orders.view` | — | Full order, timeline (all events), payments, refunds, invoice |
+| GET | `/crm/orders/{id}` | `staff:orders.view` | — | Full order, timeline (all events), payments, refunds, invoice. `userId` identifies the buyer's customer account and is null without `customers.view`. |
 | POST | `/crm/orders/{id}/status` | `staff:orders.update_status` | `{ from, to, note?, delivery?, receiverName?, proofUploadId? }` | Next step (7.6) |
 | PATCH | `/crm/orders/{id}/delivery` | `staff:orders.update_status` | delivery fields | Corrects delivery details after dispatch |
 | POST | `/crm/orders/{id}/notes` | `staff:orders.update_status` | `{ note, visibleToBuyer }` | Adds a note to the timeline |
@@ -998,14 +1012,16 @@ The exact shapes of a list row and of a full order are the types `OrderListItem`
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/customers` | `staff:customers.view` | `type` (`CUSTOMER` \| `RETAILER`), `q`, `sort` (`createdAt`, `name` or `orderCount` with `:asc` or `:desc`; default `createdAt:desc`), `page`, `pageSize` | Customer list |
+| GET | `/crm/customers` | `staff:customers.view` | `type` (`CUSTOMER` \| `RETAILER`), `city` (up to 80 characters), `from`, `to` (joined dates), `minOrders`, `maxOrders` (inclusive, zero allowed), `q`, `sort` (`createdAt`, `name` or `orderCount` with `:asc` or `:desc`; default `createdAt:desc`), `page`, `pageSize` | Customer list and sorted `cities` for the entire directory. `maxOrderCount` is the highest order count across all customers before filtering. The filter matches the displayed city exactly, using the default address first and the business city as a fallback for retailers. |
 | GET | `/crm/customers/{id}` | `staff:customers.view` | `ordersPage` | Profile, addresses, number of orders, and with `orders.view` the order history, 25 a page |
-| GET | `/crm/retailers` | `staff:customers.view` | `status` (one), `q`, `page`, `pageSize` | Retailer queue / list: Pending first with the oldest application on top, then the others with the newest on top |
+| GET | `/crm/retailers` | `staff:customers.view` | `status` (one), `city` (up to 80 characters), `from`, `to` (submission dates), `q`, `page`, `pageSize` | Retailer queue / list: Pending first with the oldest application on top, then the others with the newest on top. `cities` lists all distinct business cities alphabetically across the full queue. |
 | GET | `/crm/retailers/{id}` | `staff:customers.view` | — | Details, automatic checks, active documents, review history |
 | POST | `/crm/retailers/{id}/approve` | `staff:retailers.approve` | `{ from: "PENDING", updatedAt }` | Approves |
 | POST | `/crm/retailers/{id}/reject` | `staff:retailers.approve` | `{ from: "PENDING", updatedAt, reason }` | Rejects |
 | POST | `/crm/retailers/{id}/suspend` | `staff:retailers.approve` | `{ from: "APPROVED", updatedAt, reason }` | Suspends |
 | POST | `/crm/retailers/{id}/reactivate` | `staff:retailers.approve` | `{ from: "SUSPENDED", updatedAt }` | Re-activates |
+
+The two lists accept either date bound on its own. Both dates are inclusive Indian calendar days (`YYYY-MM-DD`). Customers use `users.createdAt` and retailers use `retailer_profiles.submittedAt`.
 
 Retailer documents open through `GET /crm/files/{uploadId}`.
 
@@ -1021,10 +1037,10 @@ The exact shapes are the types `CustomerListItem`, `CustomerDetail`, `RetailerLi
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/staff` | `staff:staff.manage` | `q`, `status`, `role`, `page` | Staff list |
+| GET | `/crm/staff` | `staff:staff.manage` | `q`, `state` (`ACTIVE` \| `LOCKED` \| `DEACTIVATED`), `roleId`, `page`, `pageSize` | Staff list |
 | POST | `/crm/staff` | `staff:staff.manage` | `{ name, email, mobile?, roleId }` | Adds staff; the temporary password is returned **once** |
-| GET | `/crm/staff/{id}` | `staff:staff.manage` | — | Staff detail and recent activity |
-| PATCH | `/crm/staff/{id}` | `staff:staff.manage` | `{ name?, mobile?, roleId? }` | Edits (rules in 6.2) |
+| GET | `/crm/staff/{id}` | `staff:staff.manage` | — | Staff detail. Recent activity comes from `/crm/activity?staffId=` |
+| PATCH | `/crm/staff/{id}` | `staff:staff.manage` | `{ updatedAt, name?, mobile?, roleId? }` | Edits (rules in 6.2). The email is the login name and stays |
 | POST | `/crm/staff/{id}/deactivate` | `staff:staff.manage` | — | Deactivates and revokes sessions |
 | POST | `/crm/staff/{id}/reactivate` | `staff:staff.manage` | — | Re-activates |
 | POST | `/crm/staff/{id}/reset-password` | `staff:staff.manage` | — | New temporary password returned **once**; sessions revoked |
@@ -1035,8 +1051,12 @@ The exact shapes are the types `CustomerListItem`, `CustomerDetail`, `RetailerLi
 | PATCH | `/crm/roles/{id}` | `staff:staff.manage` | `{ version, name?, description?, permissionKeys? }` | Edits (not the Owner role) |
 | DELETE | `/crm/roles/{id}` | `staff:staff.manage` | — | Only if not a system role and nobody has it |
 | GET | `/crm/settings` | `staff:settings.manage` | — | All settings |
-| PUT | `/crm/settings/{key}` | `staff:settings.manage` | the key's JSON value | Validates and saves one settings key |
-| GET | `/crm/activity` | `staff:activity.view` | `entityType`, `entityId`, `staffId`, `action`, `from`, `to`, `page` | Activity log |
+| PUT | `/crm/settings/{key}` | `staff:settings.manage` | `{ updatedAt, value }`: the whole JSON value of the key | Validates and saves one settings key |
+| GET | `/crm/activity` | `staff:activity.view` | `q`, `entityType`, `entityId`, `staffId`, `action`, `from`, `to`, `page`, `pageSize` | Activity log (7.13), newest first. `q` looks for every word in the action, the staff member and the name of the record |
+
+Notes:
+- `updatedAt` and `version` are what the form was opened with; an older one answers `409 VERSION_CONFLICT`. `updatedAt` is `null` for a settings key that was never saved.
+- The activity answer also has `staff`, the ID and name of everyone, so the filter works for a role without `staff.manage`.
 
 ### 8.13 Webhooks
 

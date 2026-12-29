@@ -8,6 +8,7 @@ use App\Auth\StaffSessions;
 use App\Http\Request;
 use App\Http\Response;
 use App\Services\StaffAuthService;
+use App\Validators\ActivityQueryValidator;
 use App\Validators\BrandCreateValidator;
 use App\Validators\BrandUpdateValidator;
 use App\Validators\CategoryCreateValidator;
@@ -17,6 +18,7 @@ use App\Validators\CustomerListQueryValidator;
 use App\Validators\FileQueryValidator;
 use App\Validators\InventoryListQueryValidator;
 use App\Validators\MovementListQueryValidator;
+use App\Validators\PasswordChangeValidator;
 use App\Validators\ProductCreateValidator;
 use App\Validators\ProductImagesValidator;
 use App\Validators\ProductListQueryValidator;
@@ -30,8 +32,14 @@ use App\Validators\PurchaseVersionValidator;
 use App\Validators\RetailerListQueryValidator;
 use App\Validators\RetailerReasonValidator;
 use App\Validators\RetailerStepValidator;
+use App\Validators\RoleChangesValidator;
+use App\Validators\RoleValidator;
+use App\Validators\SettingValidator;
+use App\Validators\StaffChangesValidator;
+use App\Validators\StaffListQueryValidator;
 use App\Validators\StaffLoginValidator;
 use App\Validators\StaffUploadValidator;
+use App\Validators\StaffValidator;
 use App\Validators\StockAdjustValidator;
 use App\Validators\VariantCreateValidator;
 use App\Validators\VariantPricesValidator;
@@ -88,6 +96,11 @@ return fn (App $app): array => [
     'GET /crm/auth/me' => [
         'access' => 'staff-session',
         'handler' => fn (Request $r) => StaffAuthService::me($r->actor),
+    ],
+    'POST /crm/auth/password/change' => [
+        'access' => 'staff-session',
+        'body' => PasswordChangeValidator::class,
+        'handler' => fn (Request $r) => $app->staffAuth()->changePassword($r->actor, $r->ctx, $r->body['currentPassword'], $r->body['newPassword']),
     ],
 
     // ---- CRM: catalogue ----
@@ -342,6 +355,90 @@ return fn (App $app): array => [
         'params' => ['id' => 'uuid'],
         'body' => RetailerStepValidator::class,
         'handler' => fn (Request $r) => $app->retailers()->reactivate($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+
+    // ---- CRM: staff, roles, settings, activity ----
+
+    'GET /crm/staff' => [
+        'access' => ['staff' => 'staff.manage'],
+        'query' => StaffListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->staff()->list($r->actor, $r->query),
+    ],
+    // not idempotent: that would keep the answer, with the temporary password in it, in the database
+    'POST /crm/staff' => [
+        'access' => ['staff' => 'staff.manage'],
+        'body' => StaffValidator::class,
+        'handler' => fn (Request $r) => $app->staff()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'GET /crm/staff/{id}' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->staff()->detail($r->actor, $r->params['id']),
+    ],
+    'PATCH /crm/staff/{id}' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => StaffChangesValidator::class,
+        'handler' => fn (Request $r) => $app->staff()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'POST /crm/staff/{id}/deactivate' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->staff()->deactivate($r->actor, $r->ctx, $r->params['id']),
+    ],
+    'POST /crm/staff/{id}/reactivate' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->staff()->reactivate($r->actor, $r->ctx, $r->params['id']),
+    ],
+    'POST /crm/staff/{id}/reset-password' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->staff()->resetPassword($r->actor, $r->ctx, $r->params['id']),
+    ],
+    'GET /crm/permissions' => [
+        'access' => ['staff' => 'staff.manage'],
+        'handler' => fn (Request $r) => $app->roles()->permissions($r->actor),
+    ],
+    'GET /crm/roles' => [
+        'access' => ['staff' => 'staff.manage'],
+        'handler' => fn (Request $r) => $app->roles()->list($r->actor),
+    ],
+    'POST /crm/roles' => [
+        'access' => ['staff' => 'staff.manage'],
+        'idempotent' => true,
+        'body' => RoleValidator::class,
+        'handler' => fn (Request $r) => $app->roles()->create($r->actor, $r->ctx, $r->body),
+    ],
+    'GET /crm/roles/{id}' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->roles()->detail($r->actor, $r->params['id']),
+    ],
+    'PATCH /crm/roles/{id}' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => RoleChangesValidator::class,
+        'handler' => fn (Request $r) => $app->roles()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
+    'DELETE /crm/roles/{id}' => [
+        'access' => ['staff' => 'staff.manage'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->roles()->delete($r->actor, $r->ctx, $r->params['id']),
+    ],
+    'GET /crm/settings' => [
+        'access' => ['staff' => 'settings.manage'],
+        'handler' => fn (Request $r) => $app->settings()->all($r->actor),
+    ],
+    'PUT /crm/settings/{key}' => [
+        'access' => ['staff' => 'settings.manage'],
+        'body' => SettingValidator::class,
+        'handler' => fn (Request $r) => $app->settings()->save($r->actor, $r->ctx, $r->params['key'], $r->body),
+    ],
+    'GET /crm/activity' => [
+        'access' => ['staff' => 'activity.view'],
+        'query' => ActivityQueryValidator::class,
+        'handler' => fn (Request $r) => $app->activity()->list($r->actor, $r->query),
     ],
 
     // ---- CRM: files ----

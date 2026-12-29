@@ -6,7 +6,7 @@ import { TopBar } from "@/components/crm/top-bar";
 
 const dashboard = vi.hoisted(() => ({ attention: [] as unknown[] }));
 vi.mock("@/hooks/use-permissions", () => ({
-  useMe: () => ({ data: { name: "Kiran Demo", role: "Owner", permissions: [] } }),
+  useMe: () => ({ data: { name: "Kiran Demo", role: "Owner", permissions: ["dashboard.view"] } }),
 }));
 vi.mock("@/hooks/use-dashboard", () => ({
   useDashboard: () => ({ data: { attention: dashboard.attention, attentionTotal: dashboard.attention.length } }),

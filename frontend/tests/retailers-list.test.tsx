@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import type { ComponentProps } from "react";
@@ -40,7 +40,13 @@ const DEMO: api.RetailerListItem = {
 };
 
 const serve = (items: api.RetailerListItem[], total = items.length) =>
-  vi.mocked(api.getRetailers).mockImplementation(async ({ page = 1 }) => ({ items, page, pageSize: 25, total }));
+  vi.mocked(api.getRetailers).mockImplementation(async ({ page = 1 }) => ({
+    items,
+    cities: ["New Delhi", "Surat"],
+    page,
+    pageSize: 25,
+    total,
+  }));
 
 const signIn = (permissions: readonly PermissionKey[]) =>
   vi.mocked(api.getMe).mockResolvedValue({
@@ -81,7 +87,7 @@ beforeEach(() => {
   signIn(DEFAULT_ROLES.Manager);
   serve([DEMO]);
   const nothing = { items: [], page: 1, pageSize: 25, total: 0 };
-  vi.mocked(api.getCustomers).mockResolvedValue(nothing);
+  vi.mocked(api.getCustomers).mockResolvedValue({ ...nothing, cities: [], maxOrderCount: 0 });
   vi.mocked(api.getProducts).mockResolvedValue(nothing);
   vi.mocked(api.getOrders).mockResolvedValue(nothing);
   vi.mocked(api.getVendors).mockResolvedValue(nothing);
@@ -105,7 +111,7 @@ test("a row shows the application and leads to it by the profile ID", async () =
 test("the status in the address is the filter, and Back finds the list as it was", async () => {
   show("/crm/retailers/?status=PENDING");
   await screen.findByRole("link", { name: /Demo Switch/ });
-  expect(lastQuery()).toEqual({ q: "", status: "PENDING", page: 1 });
+  expect(lastQuery()).toEqual({ q: "", status: "PENDING", city: null, from: null, to: null, page: 1 });
   expect(lastRetailerList()).toBe("/crm/retailers/?status=PENDING");
   await userEvent.click(screen.getByRole("button", { name: "Remove filter Status: Pending" }));
   await waitFor(() => expect(lastQuery()).toMatchObject({ status: null }));
@@ -114,7 +120,7 @@ test("the status in the address is the filter, and Back finds the list as it was
 test("what the address can't mean is left out", async () => {
   show("/crm/retailers/?q=demo&status=nonsense&page=0");
   await screen.findByRole("link", { name: /Demo Switch/ });
-  expect(lastQuery()).toEqual({ q: "demo", status: null, page: 1 });
+  expect(lastQuery()).toEqual({ q: "demo", status: null, city: null, from: null, to: null, page: 1 });
 });
 
 test("a filter starts at page 1 and keeps the search", async () => {
@@ -131,13 +137,42 @@ test("a filter starts at page 1 and keeps the search", async () => {
   await waitFor(() => expect(params()).toEqual({ q: "demo", status: "SUSPENDED" }));
 });
 
+test("City combines with status and search, resets pagination and can be removed independently", async () => {
+  const user = userEvent.setup();
+  serve([DEMO], 60);
+  show("/crm/retailers/?q=demo&status=PENDING&page=2");
+  await screen.findByRole("link", { name: /Demo Switch/ });
+  await user.click(screen.getByRole("button", { name: /Filters/ }));
+  await user.type(screen.getByRole("combobox", { name: "City" }), "DEL");
+  expect(screen.queryByRole("option", { name: "Surat" })).toBeNull();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(params()).toEqual({ q: "demo", status: "PENDING", city: "New Delhi" }));
+  await waitFor(() => expect(lastQuery()).toMatchObject({ q: "demo", status: "PENDING", city: "New Delhi", page: 1 }));
+  await user.click(screen.getByRole("button", { name: "Show 60 retailers" }));
+  await user.click(screen.getByRole("button", { name: "Remove filter City: New Delhi" }));
+  await waitFor(() => expect(params()).toEqual({ q: "demo", status: "PENDING" }));
+});
+
+test("submission dates combine with city and can be cleared from the filter menu", async () => {
+  const user = userEvent.setup();
+  show("/crm/retailers/?city=Surat&from=2026-12-01");
+  await screen.findByRole("link", { name: /Demo Switch/ });
+  await user.click(screen.getByRole("button", { name: /Filters/ }));
+  fireEvent.change(screen.getByLabelText("Submitted to"), { target: { value: "2026-12-24" } });
+  await waitFor(() => expect(lastQuery()).toMatchObject({ city: "Surat", from: "2026-12-01", to: "2026-12-24" }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Filters" })).getByRole("button", { name: "Clear filters" }),
+  );
+  await waitFor(() => expect(params()).toEqual({}));
+});
+
 test("nobody applied, no match, and a page past the end are told apart", async () => {
   serve([]);
   show();
   await screen.findByText("No applications yet.");
   cleanup();
 
-  show("/crm/retailers/?q=zzz&status=REJECTED");
+  show("/crm/retailers/?city=Surat");
   await userEvent.click(await screen.findByRole("button", { name: "Clear search and filters" }));
   await waitFor(() => expect(params()).toEqual({}));
   cleanup();

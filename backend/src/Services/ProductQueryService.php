@@ -210,10 +210,7 @@ final class ProductQueryService
     /** @return list<int> basis points */
     public static function allowedGstRates(Db $db): array
     {
-        $saved = json_decode((string) $db->value("SELECT value FROM settings WHERE `key` = 'pricing'"), true);
-
-        // the default of seed.php, for a shop whose saved settings are older than this field (backend.md §7.14)
-        return $saved['allowedGstRatesBp'] ?? [0, 500, 1800, 4000];
+        return SettingsService::read($db, 'pricing')['allowedGstRatesBp'];
     }
 
     /** @param array<string, mixed> $product with isPublished and archivedAt */

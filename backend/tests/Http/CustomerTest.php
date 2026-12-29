@@ -41,6 +41,31 @@ final class CustomerTest extends ApiTestCase
         self::assertSame(['Surat', null, null, 0], [$row['city'], $row['businessName'], $row['retailerStatus'], $row['orderCount']]);
     }
 
+    public function testCityMatchesTheDisplayedCityAcrossPages(): void
+    {
+        $city = "New Town $this->tag";
+        $customer = $this->customer();
+        $this->address($customer, ['city' => $city, 'isDefault' => true]);
+        $this->address($customer, ['city' => "Other $this->tag"]);
+        $retailer = RetailerTest::addRetailer($this->db, ['city' => $city], ['name' => "Shop $this->tag"]);
+        $this->customer(); // no address
+
+        $path = "/crm/customers?q=$this->tag&city=" . rawurlencode($city);
+        $first = $this->ok("$path&pageSize=1");
+        self::assertSame(2, $first['total']);
+        self::assertCount(1, $first['items']);
+        self::assertSame([$retailer['userId']], array_column($this->ok("$path&type=RETAILER")['items'], 'id'));
+        self::assertSame([], $this->rows('&city=New'));
+        self::assertSame([], $this->rows("&city=Other%20$this->tag"));
+
+        $this->address($retailer['userId'], ['city' => "Office $this->tag", 'isDefault' => true]);
+        $filtered = $this->ok($path);
+        self::assertSame([$customer], array_column($filtered['items'], 'id'));
+        self::assertContains($city, $filtered['cities']);
+        self::assertContains("Office $this->tag", $filtered['cities']);
+        self::assertNotContains("Other $this->tag", $filtered['cities']);
+    }
+
     public function testTwoBuyersWithTheSameNameKeepTheirOwnOrders(): void
     {
         [$first, $second] = [$this->customer(), $this->customer()];
@@ -118,6 +143,30 @@ final class CustomerTest extends ApiTestCase
         self::assertGreaterThan(2, $this->ok('/crm/customers?q=%20')['total']); // only a space is no search
     }
 
+    public function testJoinedDaysInIndiaAndInclusiveOrderCounts(): void
+    {
+        $this->customer(['createdAt' => '2026-12-01 18:29:59.999999']);
+        $first = $this->customer(['createdAt' => '2026-12-01 18:30:00']);
+        $last = $this->customer(['createdAt' => '2026-12-02 18:29:59.999999']);
+        $next = $this->customer(['createdAt' => '2026-12-02 18:30:00']);
+        $this->order($first, '2026-12-03 00:00:00');
+        $this->order($first, '2026-12-04 00:00:00');
+        $this->order($next, '2026-12-04 00:00:00');
+
+        $day = '&from=2026-12-02&to=2026-12-02';
+        self::assertSame([$last, $first], array_column($this->rows($day), 'id'));
+        self::assertSame([$last], array_column($this->rows("$day&maxOrders=0"), 'id'));
+        self::assertSame([$first], array_column($this->rows("$day&minOrders=2&maxOrders=2"), 'id'));
+        self::assertSame([$next], array_column($this->rows('&minOrders=1&maxOrders=1'), 'id'));
+        $page = $this->ok("/crm/customers?q=$this->tag&minOrders=1&pageSize=1&page=2");
+        self::assertSame(2, $page['total']);
+        self::assertSame([$first], array_column($page['items'], 'id'));
+        self::assertGreaterThanOrEqual(2, $this->ok("/crm/customers?q=$this->tag&maxOrders=0")['maxOrderCount']);
+        foreach (['from=2026-02-30', 'minOrders=-1', 'maxOrders=1.5'] as $query) {
+            self::assertSame('VALIDATION_FAILED', self::code($this->get("/crm/customers?$query")), $query);
+        }
+    }
+
     public function testFiltersSortsAndPages(): void
     {
         $asha = $this->customer(['name' => "Asha $this->tag", 'createdAt' => '2026-12-02 00:00:00']);
@@ -141,7 +190,7 @@ final class CustomerTest extends ApiTestCase
         }
         self::assertSame(3, $this->ok("/crm/customers?q=$this->tag&pageSize=2")['total']);
         self::assertSame('DISABLED', $this->rows()[0]['accountStatus']);
-        foreach (['type=STAFF', 'sort=email:asc', 'page=0', 'pageSize=101'] as $query) {
+        foreach (['type=STAFF', 'city=' . str_repeat('a', 81), 'sort=email:asc', 'page=0', 'pageSize=101'] as $query) {
             self::assertSame('VALIDATION_FAILED', self::code($this->get("/crm/customers?$query")), $query);
         }
     }

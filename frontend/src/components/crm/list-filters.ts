@@ -3,6 +3,18 @@ import { createParser } from "nuqs";
 import type { Filter } from "@/components/crm/filter-bar";
 import { getBrands, getCategories } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
+import { date } from "@/shared/schemas/common";
+
+export const parseAsDay = createParser({ parse: (text) => date.safeParse(text).data ?? null, serialize: String });
+
+export const cityFilter = (cities: string[]): Filter => ({
+  kind: "one",
+  key: "city",
+  label: "City",
+  all: "All cities",
+  searchable: true,
+  options: cities.map((city) => ({ value: city, label: city })),
+});
 
 /** The server refuses anything else, so a mistyped address shows the whole list instead of an error. */
 export const parseAsId = createParser({

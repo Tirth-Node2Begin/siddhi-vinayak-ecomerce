@@ -236,6 +236,34 @@ final class Input
     }
 
     /**
+     * A list of plain values, such as permission keys. Mistakes are reported as permissionKeys.0.
+     *
+     * @template T
+     * @param callable(self, string): T $read is called with each place in the list: fn (Input $in, string $i) => $in->text($i, 60)
+     * @return list<T>
+     */
+    public function values(string $key, callable $read, int $min = 0, int $max = 200): array
+    {
+        $values = $this->values[$key] ?? [];
+        if (!is_array($values) || !array_is_list($values) || count($values) < $min || count($values) > $max) {
+            $this->fail($key, $min > 0 ? "Add $min to $max." : "Add at most $max.");
+
+            return [];
+        }
+        $list = new self($values, "$this->path$key.", $this->errors);
+
+        return array_map(fn (int $i) => $read($list, (string) $i), array_keys($values));
+    }
+
+    /** Refuses fields that don't exist, instead of leaving them out without a word. */
+    public function only(string ...$keys): void
+    {
+        foreach (array_diff(array_map(strval(...), array_keys($this->values)), $keys) as $key) {
+            $this->fail($key, 'There is no such field.');
+        }
+    }
+
+    /**
      * An object inside the body, such as the delivery details.
      *
      * @template T

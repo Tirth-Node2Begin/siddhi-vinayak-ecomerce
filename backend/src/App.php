@@ -9,6 +9,8 @@ use App\Auth\StaffSessions;
 use App\Auth\StoreSessions;
 use App\Http\Idempotency;
 use App\Http\RateLimit;
+use App\Rbac\StaffPolicy;
+use App\Services\ActivityQueryService;
 use App\Services\AuditService;
 use App\Services\BrandService;
 use App\Services\CategoryService;
@@ -22,7 +24,10 @@ use App\Services\PurchaseQueryService;
 use App\Services\PurchaseService;
 use App\Services\RetailerQueryService;
 use App\Services\RetailerService;
+use App\Services\RoleService;
+use App\Services\SettingsService;
 use App\Services\StaffAuthService;
+use App\Services\StaffService;
 use App\Services\StockService;
 use App\Services\UploadService;
 use App\Services\VendorQueryService;
@@ -76,7 +81,32 @@ final class App
 
     public function staffAuth(): StaffAuthService
     {
-        return new StaffAuthService($this->db(), $this->staffSessions(), $this->rateLimit(), $this->audit());
+        return new StaffAuthService($this->db(), $this->staffSessions(), $this->rateLimit(), $this->notifications(), $this->audit());
+    }
+
+    public function staffPolicy(): StaffPolicy
+    {
+        return new StaffPolicy($this->db(), $this->staffSessions());
+    }
+
+    public function staff(): StaffService
+    {
+        return new StaffService($this->db(), $this->staffPolicy(), $this->staffSessions(), $this->audit());
+    }
+
+    public function roles(): RoleService
+    {
+        return new RoleService($this->db(), $this->staffPolicy(), $this->audit());
+    }
+
+    public function settings(): SettingsService
+    {
+        return new SettingsService($this->db(), $this->staffSessions(), $this->audit());
+    }
+
+    public function activity(): ActivityQueryService
+    {
+        return new ActivityQueryService($this->db());
     }
 
     public function uploads(): UploadService

@@ -18,10 +18,12 @@ import type {
   PurchaseStatus,
   RetailerDocumentKind,
   RetailerStatus,
+  StaffState,
   StateCode,
   StockStatus,
 } from "@/shared/constants";
 import type { PermissionKey } from "@/shared/permissions";
+import type { Settings, SettingsKey } from "@/shared/schemas/settings";
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -72,6 +74,8 @@ export type OrderListItem = {
 
 /** GET /crm/orders/{id} */
 export type OrderDetail = OrderListItem & {
+  /** The customer's account, when the staff member can view it. Older sample orders omit it. */
+  userId?: string | null;
   /** Only on an order of sample-data.json. The steps work on those alone until POST /crm/orders/{id}/status exists. */
   isSample?: true;
   version: number;
@@ -193,6 +197,10 @@ export const logIn = (email: string, password: string) =>
   api<Me>("POST", "/crm/auth/login", { body: { email, password } });
 
 export const logOut = () => api("POST", "/crm/auth/logout");
+
+/** Answers with the account as it is now. Every other login of this person ends. */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  api<Me>("POST", "/crm/auth/password/change", { body: { currentPassword, newPassword } });
 
 const WAITING: Partial<Record<OrderStatus, AttentionKind>> = {
   PLACED: "CONFIRM_ORDER",
@@ -539,7 +547,7 @@ export const updateVariantPrices = (id: string, prices: Versioned<VariantPrices>
 
 export async function uploadFile(
   file: File,
-  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO" | "PURCHASE_INVOICE",
+  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO" | "COMPANY_LOGO" | "PURCHASE_INVOICE",
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ) {
@@ -570,6 +578,11 @@ export type CustomerQuery = {
   /** Name, business name, mobile or email */
   q?: string;
   type?: BuyerType | null;
+  city?: string | null;
+  from?: string | null;
+  to?: string | null;
+  minOrders?: number | null;
+  maxOrders?: number | null;
   /** createdAt:desc when left out */
   sort?: CustomerSort;
   page?: number;
@@ -638,6 +651,9 @@ export type RetailerQuery = {
   /** Business, contact or mobile */
   q?: string;
   status?: RetailerStatus | null;
+  city?: string | null;
+  from?: string | null;
+  to?: string | null;
   page?: number;
   /** 25 when left out, at most 100 */
   pageSize?: number;
@@ -719,12 +735,14 @@ export type RetailerDetail = {
 
 export type RetailerAction = "approve" | "reject" | "suspend" | "reactivate";
 
-export const getCustomers = (query: CustomerQuery) => api<Page<CustomerListItem>>("GET", "/crm/customers", { query });
+export const getCustomers = (query: CustomerQuery) =>
+  api<Page<CustomerListItem> & { cities: string[]; maxOrderCount: number }>("GET", "/crm/customers", { query });
 
 export const getCustomer = (id: string, ordersPage = 1) =>
   orNull(api<CustomerDetail>("GET", `/crm/customers/${encodeURIComponent(id)}`, { query: { ordersPage } }));
 
-export const getRetailers = (query: RetailerQuery) => api<Page<RetailerListItem>>("GET", "/crm/retailers", { query });
+export const getRetailers = (query: RetailerQuery) =>
+  api<Page<RetailerListItem> & { cities: string[] }>("GET", "/crm/retailers", { query });
 
 export const getRetailer = (id: string) =>
   orNull(api<RetailerDetail>("GET", `/crm/retailers/${encodeURIComponent(id)}`));
@@ -985,3 +1003,124 @@ export const receivePurchase = (id: string, version: number, idempotencyKey: str
   api<SavedPurchase>("POST", `/crm/purchases/${id}/receive`, { body: { version }, idempotencyKey });
 export const cancelPurchase = (id: string, version: number) =>
   api<SavedPurchase>("POST", `/crm/purchases/${id}/cancel`, { body: { version } });
+
+// ---- staff, roles, settings and the activity log ----
+
+export type StaffMember = {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string | null;
+  role: { id: string; name: string; isSystem: boolean };
+  state: StaffState;
+  /** While the state is LOCKED */
+  lockedUntil: string | null;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  /** false: this person has a stronger role than the one who is looking */
+  canManage: boolean;
+  createdAt: string;
+  deactivatedAt: string | null;
+  updatedAt: string;
+};
+
+export type StaffQuery = {
+  q?: string;
+  state?: StaffState | null;
+  roleId?: string | null;
+  page?: number;
+  pageSize?: number;
+};
+
+/** `email` only when adding: it is the login name and stays. */
+export type StaffFields = { name: string; mobile: string | null; roleId: string };
+
+export const getStaff = (query: StaffQuery) => api<Page<StaffMember>>("GET", "/crm/staff", { query });
+export const getStaffMember = (id: string) => orNull(api<StaffMember>("GET", `/crm/staff/${encodeURIComponent(id)}`));
+/** The temporary password comes only this once. Never put this answer into a query or mutation cache. */
+export const createStaff = (fields: StaffFields & { email: string }) =>
+  api<Changed & { temporaryPassword: string }>("POST", "/crm/staff", { body: fields });
+export const updateStaff = (id: string, change: Change<StaffFields>) =>
+  api<Changed>("PATCH", `/crm/staff/${id}`, { body: change });
+export const deactivateStaff = (id: string) => api<Changed>("POST", `/crm/staff/${id}/deactivate`);
+export const reactivateStaff = (id: string) => api<Changed>("POST", `/crm/staff/${id}/reactivate`);
+/** Like createStaff: shown once, never cached. */
+export const resetStaffPassword = (id: string) =>
+  api<Changed & { temporaryPassword: string }>("POST", `/crm/staff/${id}/reset-password`);
+
+export type Role = {
+  id: string;
+  version: number;
+  name: string;
+  description: string | null;
+  /** The Owner role: nobody can change it */
+  isSystem: boolean;
+  /** In the order of PERMISSIONS */
+  permissionKeys: PermissionKey[];
+  /** Everyone who has it, deactivated accounts too */
+  staffCount: number;
+  activeStaffCount: number;
+  /** Whether the one who is looking may give it to somebody, or change it */
+  canAssign: boolean;
+  canEdit: boolean;
+  updatedAt: string;
+};
+
+export type RoleFields = { name: string; description: string | null; permissionKeys: PermissionKey[] };
+
+export const getRoles = () => items<Role>("/crm/roles");
+export const getRole = (id: string) => orNull(api<Role>("GET", `/crm/roles/${encodeURIComponent(id)}`));
+export const createRole = (fields: RoleFields, idempotencyKey: string) =>
+  api<Saved>("POST", "/crm/roles", { body: fields, idempotencyKey });
+export const updateRole = (id: string, change: Versioned<Partial<RoleFields>>) =>
+  api<Saved>("PATCH", `/crm/roles/${id}`, { body: change });
+export const deleteRole = (id: string) => api<{ id: string }>("DELETE", `/crm/roles/${id}`);
+
+export type Setting<K extends SettingsKey> = {
+  value: Settings[K];
+  /** null while the starting value was never saved */
+  updatedAt: string | null;
+  /** null: nobody of the staff changed it yet */
+  updatedBy: string | null;
+};
+export type AllSettings = { [K in SettingsKey]: Setting<K> } & { logoUrl: string | null };
+
+export const getSettings = () => api<AllSettings>("GET", "/crm/settings");
+/** Saves one key as a whole. Mistakes come back as "value.address.city". */
+export const saveSetting = <K extends SettingsKey>(key: K, value: Settings[K], updatedAt: string | null) =>
+  api<Setting<K> & { logoUrl: string | null }>("PUT", `/crm/settings/${key}`, { body: { updatedAt, value } });
+
+export type ActivityEntry = {
+  id: string;
+  createdAt: string;
+  actor: { type: "STAFF" | "USER" | "SYSTEM"; id: string | null; name: string | null };
+  /** "product.updated" */
+  action: string;
+  record: {
+    type: string;
+    id: string;
+    /** null: it is gone, or not for this person to see */
+    label: string | null;
+    /** The page to open: the record itself, or the product of a variant. null: it can't be opened. */
+    openId: string | null;
+  };
+  /** Only what changed. `hidden`: that it changed may be seen, but not the values. */
+  changes: { field: string; before: unknown; after: unknown; hidden: boolean }[];
+};
+
+export type ActivityQuery = {
+  q?: string;
+  staffId?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  action?: string | null;
+  from?: string | null;
+  to?: string | null;
+  page?: number;
+  pageSize?: number;
+};
+
+/** `staff`: everyone who can be chosen in the filter, also those who left */
+export type Activity = Page<ActivityEntry> & { staff: { id: string; name: string }[] };
+
+export const getActivity = (query: ActivityQuery) => api<Activity>("GET", "/crm/activity", { query });

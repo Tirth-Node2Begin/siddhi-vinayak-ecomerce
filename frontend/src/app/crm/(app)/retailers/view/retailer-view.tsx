@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NotAllowed } from "@/components/crm/not-allowed";
-import { PageActions, PageHeader } from "@/components/crm/page-header";
+import { CrmSearch } from "@/components/crm/crm-search";
+import { PageHeader } from "@/components/crm/page-header";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -62,7 +63,34 @@ function Review({ retailer }: { retailer: RetailerDetail }) {
         back={{ href: lastRetailerList(), label: "Retailers" }}
         title={retailer.businessName}
         badge={<StatusBadge status={status} />}
-        note={`Submitted ${formatDateInSentence(retailer.submittedAt)}`}
+        note={
+          <>
+            Submitted {formatDateInSentence(retailer.submittedAt)} · <span>{missing || note}</span>
+          </>
+        }
+        toolbar={
+          <>
+            <CrmSearch page />
+            {actions.map((action) => {
+              const off = notAllowed || (action === "approve" ? missing : "");
+              return (
+                <Tooltip key={action} label={off}>
+                  <Button
+                    className="max-sm:px-3"
+                    variant={DECISIONS[action].danger ? "danger" : "crm-action"}
+                    aria-disabled={off !== ""}
+                    onClick={() => {
+                      setConflict(undefined);
+                      setStep({ action, from: status, updatedAt: retailer.updatedAt, open: true });
+                    }}
+                  >
+                    {DECISIONS[action].action}
+                  </Button>
+                </Tooltip>
+              );
+            })}
+          </>
+        }
       />
       {conflict && (
         <p role="alert" className="mb-4 flex gap-2.5 rounded-card bg-warning-bg p-4 text-warning">
@@ -75,39 +103,9 @@ function Review({ retailer }: { retailer: RetailerDetail }) {
           </span>
         </p>
       )}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4">
-          <RetailerCards retailer={retailer} />
-        </div>
-        {/* From 1024 px as high as the window, with the buttons above the document, so both stay in view and neither
-            covers the other. Below that the buttons go to the bottom of the screen. */}
-        <div className="min-w-0 max-lg:contents lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:min-h-140 lg:flex-col lg:gap-4">
-          <Card className="flex flex-wrap items-center justify-between gap-3 max-lg:order-last md:max-lg:sticky md:max-lg:bottom-4 md:max-lg:z-10 md:max-lg:shadow-float">
-            <p className="min-w-0 flex-1 basis-52 text-sm">{missing || note}</p>
-            {actions.length > 0 && (
-              <PageActions>
-                {actions.map((action) => {
-                  const off = notAllowed || (action === "approve" ? missing : "");
-                  return (
-                    <Tooltip key={action} label={off}>
-                      <Button
-                        variant={DECISIONS[action].danger ? "danger" : "crm-action"}
-                        aria-disabled={off !== ""}
-                        onClick={() => {
-                          setConflict(undefined);
-                          setStep({ action, from: status, updatedAt: retailer.updatedAt, open: true });
-                        }}
-                      >
-                        {DECISIONS[action].action}
-                      </Button>
-                    </Tooltip>
-                  );
-                })}
-              </PageActions>
-            )}
-          </Card>
-          <DocumentViewer retailer={retailer} />
-        </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <RetailerCards retailer={retailer} />
+        <DocumentViewer retailer={retailer} />
       </div>
       {step && (
         <DecisionDialog

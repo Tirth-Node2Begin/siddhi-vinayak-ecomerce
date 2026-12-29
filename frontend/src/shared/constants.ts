@@ -78,6 +78,13 @@ export const ACCOUNT_STATUSES = {
   DISABLED: { label: "Disabled", tone: "neutral" },
 } as const;
 
+/** Of a staff member. LOCKED: active, but after five wrong passwords nobody can log in for 15 minutes. */
+export const STAFF_STATES = {
+  ACTIVE: { label: "Active", tone: "success" },
+  LOCKED: { label: "Locked", tone: "warning" },
+  DEACTIVATED: { label: "Deactivated", tone: "neutral" },
+} as const;
+
 /** Of a variant */
 export const STOCK_STATUSES = {
   IN_STOCK: { label: "In stock", tone: "success" },
@@ -124,6 +131,7 @@ export const RETAILER_DOCUMENTS = {
 
 export type RetailerStatus = keyof typeof RETAILER_STATUSES;
 export type AccountStatus = keyof typeof ACCOUNT_STATUSES;
+export type StaffState = keyof typeof STAFF_STATES;
 export type BusinessType = keyof typeof BUSINESS_TYPES;
 export type RetailerDocumentKind = keyof typeof RETAILER_DOCUMENTS;
 export type StockStatus = keyof typeof STOCK_STATUSES;

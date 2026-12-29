@@ -48,6 +48,19 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+test("Buyer details links to the customer's account when the clerk can view customers", async () => {
+  const userId = "50000000-0000-4000-8000-000000000009";
+  vi.mocked(api.getOrder).mockResolvedValue({ ...order, userId });
+  show(["orders.view", "customers.view"]);
+  const profile = await screen.findByRole("link", { name: "Customer profile" });
+  expect(profile.getAttribute("href")).toBe(`/crm/customers/view/?id=${userId}`);
+  cleanup();
+
+  show(["orders.view"]);
+  await screen.findByText("Buyer details");
+  expect(screen.queryByRole("link", { name: "Customer profile" })).toBeNull();
+});
+
 test("a real order doesn't pretend that its steps work; a sample order can still be tried", async () => {
   vi.mocked(api.getOrder).mockResolvedValue({ ...order, isSample: undefined });
   show();

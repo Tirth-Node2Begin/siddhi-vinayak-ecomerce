@@ -26,6 +26,9 @@ function subscribe(changed: () => void) {
 
 const isPinned = () => document.documentElement.classList.contains(PINNED_CLASS);
 
+/** In a low window the menu scrolls, and the open entry could be below the edge. jsdom has no scrollIntoView. */
+const showEntry = (link: HTMLAnchorElement | null) => link?.scrollIntoView?.({ block: "nearest" });
+
 /** The entries this person may use. */
 export function MainMenu({ onChoose }: { onChoose?: () => void }) {
   const id = useId();
@@ -48,7 +51,7 @@ export function MainMenu({ onChoose }: { onChoose?: () => void }) {
   }
   return (
     <nav aria-label="Main menu" className="@container">
-      {menuFor(me.permissions).map((group, index) => (
+      {menuFor(me.mustChangePassword ? [] : me.permissions).map((group, index) => (
         <div key={group.label ?? "top"}>
           {group.label && (
             <div className="relative mt-2 flex h-8 items-center px-4">
@@ -75,6 +78,7 @@ export function MainMenu({ onChoose }: { onChoose?: () => void }) {
               return (
                 <li key={entry.href}>
                   <Link
+                    ref={open ? showEntry : undefined}
                     href={entry.href}
                     onClick={onChoose}
                     aria-current={open ? "page" : undefined}

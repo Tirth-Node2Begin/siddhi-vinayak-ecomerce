@@ -7,6 +7,7 @@ import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, ty
 import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
+import { cityFilter, parseAsDay } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -18,7 +19,7 @@ import { getCustomers, type CustomerListItem } from "@/lib/crm-api";
 import { formatDate, formatPhone } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { BUYER_TYPES } from "@/shared/constants";
-import { BuyerTypeBadge, DisabledBadge } from "./customer-badges";
+import { DisabledBadge } from "./customer-badges";
 import { rememberCustomerList } from "./last-list";
 
 const COLUMNS: Column<CustomerListItem>[] = [
@@ -45,7 +46,7 @@ const COLUMNS: Column<CustomerListItem>[] = [
     key: "type",
     head: "Type",
     card: "1 right",
-    cell: (customer) => <BuyerTypeBadge type={customer.type} approval={customer.retailerStatus} />,
+    cell: (customer) => BUYER_TYPES[customer.type],
   },
   {
     key: "contact",
@@ -108,6 +109,11 @@ export function CustomersTable(
 const ADDRESS = {
   q: parseAsString.withDefault(""),
   type: parseAsStringLiteral(["CUSTOMER", "RETAILER"]),
+  city: parseAsString,
+  from: parseAsDay,
+  to: parseAsDay,
+  minOrders: parseAsInteger,
+  maxOrders: parseAsInteger,
   sort: parseAsStringLiteral([
     "createdAt:desc",
     "createdAt:asc",
@@ -120,9 +126,9 @@ const ADDRESS = {
 };
 type Query = inferParserType<typeof ADDRESS>;
 
-const NO_FILTERS = { type: null, page: null };
+const NO_FILTERS = { type: null, city: null, from: null, to: null, minOrders: null, maxOrders: null, page: null };
 
-const FILTERS: Filter[] = [
+const filters = (cities: string[], maxOrderCount: number): Filter[] => [
   {
     kind: "one",
     key: "type",
@@ -133,6 +139,10 @@ const FILTERS: Filter[] = [
       { value: "RETAILER", label: BUYER_TYPES.RETAILER },
     ],
   },
+  cityFilter(cities),
+  { kind: "range", key: "minOrders", endKey: "maxOrders", label: "Orders", max: maxOrderCount },
+  { kind: "date", key: "from", label: "Joined from" },
+  { kind: "date", key: "to", label: "Joined to" },
 ];
 
 export function CustomersList() {
@@ -158,7 +168,10 @@ export function CustomersList() {
   const change = (next: Partial<Query>) => setAddress({ page: null, ...next }, { history: "push" });
 
   const total = data?.total ?? 0;
-  const filtered = !!(address.q || address.type);
+  const filtered =
+    !!(address.q || address.type || address.city || address.from || address.to) ||
+    address.minOrders !== null ||
+    address.maxOrders !== null;
   return (
     <>
       <PageHeader
@@ -166,7 +179,7 @@ export function CustomersList() {
         badge={data && <span className="text-2xl text-text-secondary">{total.toLocaleString("en-IN")}</span>}
         toolbar={
           <FilterBar
-            filters={FILTERS}
+            filters={filters(data?.cities ?? [], data?.maxOrderCount ?? 0)}
             value={address}
             onChange={change}
             onClearSearch={() => change({ q: "" })}

@@ -43,7 +43,7 @@ final class SeedTest extends TestCase
             ), 'permissionKey');
         }
         self::assertEquals(Permissions::defaultRoles(), $roles);
-        self::assertSame(Permissions::ALL, $this->db->all('SELECT `key`, module, label FROM permissions ORDER BY sortOrder'));
+        self::assertSame(Permissions::ALL, $this->db->all('SELECT `key`, module, label, description FROM permissions ORDER BY sortOrder'));
         self::assertSame([Permissions::OWNER_ROLE], array_column($this->db->all('SELECT name FROM roles WHERE isSystem = 1'), 'name'));
 
         self::assertSame(

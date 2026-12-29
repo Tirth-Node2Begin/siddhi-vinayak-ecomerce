@@ -108,7 +108,7 @@ final class CategoryService
             $this->db->run('DELETE FROM categories WHERE id = ?', [$id]);
             $this->db->run("DELETE FROM slug_redirects WHERE entity = 'CATEGORY' AND entityId = ?", [$id]);
             $this->records->release([$category['imageUploadId']]);
-            $this->audit->write($actor, $ctx, 'category.deleted', 'category', $id, $category);
+            $this->audit->write($actor, $ctx, 'category.deleted', 'category', $id, array_intersect_key($category, array_flip(['name', 'slug', 'parentId', 'description', 'sortOrder'])));
 
             return ['id' => $id];
         });

@@ -68,6 +68,46 @@ final class StaffLoginTest extends ApiTestCase
         self::assertSame(200, $this->login($staff['id'], self::PASSWORD)->status);
     }
 
+    public function testLoginsLeaveTheVersionOfTheEditFormAlone(): void
+    {
+        $staff = $this->account();
+        $updatedAt = fn () => $this->db->value('SELECT updatedAt FROM staff WHERE id = ?', [$staff['id']]);
+        $before = $updatedAt();
+        $this->login($staff['id'], 'wrong');
+        self::assertSame(200, $this->login($staff['id'], self::PASSWORD)->status);
+        self::assertSame($before, $updatedAt());
+        for ($i = 0; $i < 5; $i++) {
+            $this->login($staff['id'], 'wrong');
+        }
+        self::assertSame('ACCOUNT_LOCKED', self::code($this->login($staff['id'], self::PASSWORD)));
+        self::assertSame($before, $updatedAt());
+    }
+
+    public function testEachLockIsToldOnce(): void
+    {
+        $this->rolledBack(function (): void {
+            // the seeded Owner too: only made-up addresses may be in this test
+            $this->db->run("UPDATE staff SET status = 'DEACTIVATED'");
+            $ownerRole = $this->db->value('SELECT id FROM roles WHERE isSystem = 1');
+            $owners = [$this->staff(staff: ['roleId' => $ownerRole])['id'], $this->staff(staff: ['roleId' => $ownerRole])['id']];
+            $this->staff(staff: ['roleId' => $ownerRole, 'status' => 'DEACTIVATED']);
+            $this->alertEmails([]);
+            Clock::fix('2026-11-24 04:00:00');
+            $staff = $this->account();
+            $this->lock($staff['id']);
+            $this->login($staff['id'], 'wrong');
+            $alert = ['channel' => 'EMAIL', 'userId' => null, 'payload' => ['staffName' => 'Test Staff', 'lockedUntil' => '2026-11-24T04:15:00.000Z']];
+            self::assertEqualsCanonicalizing(array_map(fn (string $id) => ['to' => "$id@example.com"] + $alert, $owners), $this->alerts());
+
+            // the next lock is another one, now with addresses in the settings
+            Clock::fix('2026-11-24 04:15:01');
+            $this->alertEmails(['alerts@example.com']);
+            $this->lock($staff['id']);
+            $alert['payload']['lockedUntil'] = '2026-11-24T04:30:01.000Z';
+            self::assertEquals([['to' => 'alerts@example.com'] + $alert], array_slice($this->alerts(), 2));
+        });
+    }
+
     public function testADeactivatedAccountIsToldSoOnlyWithTheRightPassword(): void
     {
         $staff = $this->account([], ['status' => 'DEACTIVATED']);
@@ -81,6 +121,42 @@ final class StaffLoginTest extends ApiTestCase
         self::assertTrue(json_decode($this->send('GET /crm/auth/me', cookies: $staff['cookies'])->body, true)['mustChangePassword']);
         $upload = $this->send('POST /crm/uploads', cookies: $staff['cookies'], form: ['purpose' => 'PRODUCT_IMAGE']);
         self::assertSame('PASSWORD_CHANGE_REQUIRED', self::code($upload));
+    }
+
+    private function lock(string $id): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            self::assertSame('UNAUTHENTICATED', self::code($this->login($id, 'wrong')));
+        }
+    }
+
+    /** @param list<string> $emails */
+    private function alertEmails(array $emails): void
+    {
+        $this->db->run("UPDATE settings SET value = JSON_SET(value, '$.staffAlertEmails', JSON_EXTRACT(?, '$')) WHERE `key` = 'notifications'", [json_encode($emails)]);
+    }
+
+    /** @return list<array<string, mixed>> those of this test, in the order they were queued */
+    private function alerts(): array
+    {
+        return array_map(
+            fn (array $row) => ['payload' => json_decode($row['payload'], true)] + $row,
+            $this->db->all("SELECT `to`, channel, userId, payload FROM notifications WHERE template = 'account.locked' AND createdAt < '2026-11-25' AND `to` LIKE '%@example.com' ORDER BY createdAt"),
+        );
+    }
+
+    /** For a test that changes what others need. Everything inside joins this transaction. */
+    private function rolledBack(callable $test): void
+    {
+        $done = new \RuntimeException();
+        try {
+            $this->db->transaction(function () use ($test, $done): never {
+                $test();
+                throw $done;
+            });
+        } catch (\RuntimeException $error) {
+            $error === $done || throw $error;
+        }
     }
 
     /** @param list<string> $permissions */

@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/select";
 import { Popover } from "@/components/ui/popover";
 import { dateHint, formatDateInSentence } from "@/lib/format";
 import { CrmSearch } from "./crm-search";
+import { Lookup } from "./lookup";
+import { RangeFilter } from "./range-filter";
 import { PageActions } from "./page-header";
 
 type Option = { value: string; label: string };
@@ -16,7 +18,8 @@ type Option = { value: string; label: string };
 /** `key` is its name in the address. */
 export type Filter = { key: string; label: string } & (
   | { kind: "several"; /** "All statuses" */ all: string; options: Option[] }
-  | { kind: "one"; all: string; options: Option[]; hint?: string }
+  | { kind: "one"; all: string; options: Option[]; hint?: string; searchable?: boolean }
+  | { kind: "range"; endKey: string; max: number }
   | { kind: "date" }
 );
 
@@ -36,7 +39,7 @@ type Props<Query> = {
   action?: ReactNode;
 };
 
-type Values = Record<string, string | string[] | null>;
+type Values = Record<string, string | string[] | number | null>;
 type FieldProps = { filter: Filter; values: Values; onChange: (change: Values) => void };
 
 /** The address may hold a day that doesn't exist, and formatting that throws. */
@@ -45,7 +48,20 @@ const realDate = (day: string | null) => (day && !Number.isNaN(Date.parse(day)) 
 /** One chip for each chosen value, with what is left of its filter without it. */
 const chipsOf = (filters: Filter[], values: Values) =>
   filters.flatMap((filter) => {
-    const chosen = values[filter.key] || [];
+    if (filter.kind === "range") {
+      const low = values[filter.key];
+      const high = values[filter.endKey];
+      if (low == null && high == null) return [];
+      return [
+        {
+          key: `${filter.key}=${low}-${high}`,
+          label: filter.label,
+          value: high == null ? `${low}+` : `${low ?? 0}–${high}`,
+          without: { [filter.key]: null, [filter.endKey]: null },
+        },
+      ];
+    }
+    const chosen = (values[filter.key] as string | string[] | null) || [];
     return [chosen].flat().map((value) => {
       const day = realDate(value);
       return {
@@ -82,11 +98,27 @@ function Choices({ filter, values, onChange }: FieldProps) {
 
 function OneOf({ filter, values, onChange, id }: FieldProps & { id?: string }) {
   if (filter.kind !== "one") return null;
+  const value = (values[filter.key] as string | null) ?? "";
+  if (filter.searchable) {
+    return (
+      <Lookup
+        id={id}
+        aria-label={filter.label}
+        placeholder={filter.all}
+        local={[{ id: "", label: filter.all }, ...filter.options.map(({ value, label }) => ({ id: value, label }))]}
+        value={value ? { id: value, label: value } : null}
+        onChange={(option) => onChange({ [filter.key]: option.id || null })}
+        text={(option) => option.label}
+        option={(option) => option.label}
+        none="No matches found."
+      />
+    );
+  }
   return (
     <Select
       id={id}
       aria-label={filter.label}
-      value={(values[filter.key] as string | null) ?? ""}
+      value={value}
       onValueChange={(value) => onChange({ [filter.key]: value || null })}
       placeholder={filter.all}
       options={[{ value: "", label: filter.all }, ...filter.options]}
@@ -95,6 +127,17 @@ function OneOf({ filter, values, onChange, id }: FieldProps & { id?: string }) {
 }
 
 function LabelledFilter({ filter, values, onChange }: FieldProps) {
+  if (filter.kind === "range") {
+    return (
+      <RangeFilter
+        label={filter.label}
+        max={filter.max}
+        low={values[filter.key] as number | null}
+        high={values[filter.endKey] as number | null}
+        onChange={(low, high) => onChange({ [filter.key]: low, [filter.endKey]: high })}
+      />
+    );
+  }
   if (filter.kind === "several") {
     return (
       <fieldset>

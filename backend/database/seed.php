@@ -9,51 +9,13 @@ declare(strict_types=1);
 
 use App\Auth\Passwords;
 use App\Rbac\Permissions;
+use App\Services\SettingsService;
 use App\Support\Clock;
 use App\Support\Db;
 use App\Support\Uuid;
 use App\Validators\Input;
 
 $config = require __DIR__ . '/cli.php';
-
-$settings = [
-    'company' => [
-        'legalName' => 'Siddhi Vinayak Power Solutions Pvt. Ltd.',
-        'gstin' => null, // from the client; no order can be dispatched before it is filled in
-        'pan' => null,
-        'stateCode' => '24',
-        'address' => [
-            'line1' => 'Shop No. 7, First Floor, Shreeji Aastha Complex',
-            'line2' => 'Palsana–Bardoli Road, Palsana',
-            'city' => 'Surat',
-            'pincode' => '394315',
-        ],
-        'phone' => '+919998320254',
-        'whatsapp' => '+919998320254',
-        'email' => 'info@siddhivinayak.cloud',
-        'bank' => null,
-        'logoUploadId' => null,
-    ],
-    'invoice' => ['prefix' => 'SV', 'footerNote' => '', 'terms' => ''],
-    'pricing' => ['customerDisplay' => 'INCL_GST', 'retailerDisplay' => 'PLUS_GST', 'allowedGstRatesBp' => [0, 500, 1800, 4000]],
-    'delivery' => ['flatChargePaise' => 0, 'freeAboveTaxablePaise' => 0, 'gstRateBp' => 1800, 'serviceablePincodePrefixes' => []],
-    'payments' => ['onlineEnabled' => true, 'codEnabled' => false, 'codPincodePrefixes' => ['394', '395'], 'paymentWindowMinutes' => 30],
-    'orders' => [
-        'buyerCanCancelUntil' => 'CONFIRMED',
-        'buyerCancelReasons' => ['Ordered by mistake', 'Found a better price', 'Delivery takes too long', 'Other'],
-        'staffCancelReasons' => ['Item not available', 'Buyer asked to cancel', "Can't deliver to this address", 'Other'],
-        'roundTotalToRupee' => true,
-    ],
-    'retailers' => [
-        'rejectReasons' => [
-            'GST certificate is not clear',
-            'PAN does not match GSTIN',
-            'Shop photo is not clear',
-            'Business address does not match the GST certificate',
-        ],
-    ],
-    'notifications' => ['smsEnabled' => true, 'whatsappEnabled' => false, 'staffAlertEmails' => []],
-];
 
 $categories = [
     'Wires & Cables' => [],
@@ -68,15 +30,15 @@ $brands = [
     'Secure', 'Siddhi Vinayak',
 ];
 
-$temporaryPassword = connectAsOwner($config)->transaction(function (Db $db) use ($config, $settings, $categories, $brands): ?string {
+$temporaryPassword = connectAsOwner($config)->transaction(function (Db $db) use ($config, $categories, $brands): ?string {
     $isEmpty = fn (string $table): bool => $db->value("SELECT 1 FROM $table LIMIT 1") === null;
     $slug = fn (string $name): string => strtolower(str_replace([' & ', ' '], ['-and-', '-'], $name));
 
     foreach (Permissions::ALL as $order => $permission) {
         $db->run(
-            'INSERT INTO permissions (`key`, module, label, sortOrder) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE module = VALUES(module), label = VALUES(label), sortOrder = VALUES(sortOrder)',
-            [$permission['key'], $permission['module'], $permission['label'], $order],
+            'INSERT INTO permissions (`key`, module, label, description, sortOrder) VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE module = VALUES(module), label = VALUES(label), description = VALUES(description), sortOrder = VALUES(sortOrder)',
+            [$permission['key'], $permission['module'], $permission['label'], $permission['description'], $order],
         );
     }
 
@@ -116,8 +78,8 @@ $temporaryPassword = connectAsOwner($config)->transaction(function (Db $db) use 
     );
 
     $saved = array_column($db->all('SELECT `key` FROM settings'), 'key');
-    foreach (array_diff(array_keys($settings), $saved) as $key) {
-        $db->insert('settings', ['key' => $key, 'value' => json_encode($settings[$key], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+    foreach (array_diff(array_keys(SettingsService::DEFAULTS), $saved) as $key) {
+        $db->insert('settings', ['key' => $key, 'value' => json_encode(SettingsService::DEFAULTS[$key], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
     }
 
     $saved = array_column($db->all('SELECT `key` FROM document_sequences'), 'key');

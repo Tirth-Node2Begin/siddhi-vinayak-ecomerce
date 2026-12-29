@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { Check, Plus, Search } from "lucide-react";
 import { Popover as Radix } from "radix-ui";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
@@ -28,8 +28,6 @@ export type LookupProps<T> = {
 
 type Props<T> = LookupProps<T> & {
   placeholder: string;
-  queryKey: (search: Search) => readonly unknown[];
-  queryFn: (search: Search) => Promise<Page<T>>;
   /** What the field shows for the chosen one */
   text: (value: T) => string;
   option: (value: T) => ReactNode;
@@ -37,11 +35,14 @@ type Props<T> = LookupProps<T> & {
   none: string;
   /** Always the last entry of the list, such as "Add new vendor" */
   action?: { label: string; onSelect: () => void };
-};
+} & (
+    | { queryKey: (search: Search) => readonly unknown[]; queryFn: (search: Search) => Promise<Page<T>>; local?: never }
+    | { local: T[]; queryKey?: never; queryFn?: never }
+  );
 
-/** A field that finds one record on the server while someone types: arrows and Enter choose, Escape closes. */
+/** Find a record on the server or among the loaded choices. Arrows and Enter choose, Escape closes. */
 export function Lookup<T extends { id: string }>(props: Props<T>) {
-  const { value, onChange, onBlur, queryKey, queryFn, text, option, none, action, ...input } = props;
+  const { value, onChange, onBlur, queryKey, queryFn, local, text, option, none, action, ...input } = props;
   const list = useId();
   const box = useRef<HTMLDivElement>(null);
   const options = useRef<HTMLDivElement>(null);
@@ -50,16 +51,17 @@ export function Lookup<T extends { id: string }>(props: Props<T>) {
   const [typed, setTyped] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const words = (typed ?? "").trim();
+  const match = words.toLowerCase();
   const search = { q: useDebounce(words), pageSize: 10 };
   const { data, error, isPlaceholderData, refetch } = useQuery({
-    queryKey: queryKey(search),
-    queryFn: () => queryFn(search),
+    queryKey: queryKey?.(search) ?? ["local-lookup"],
+    queryFn: queryFn ? () => queryFn(search) : skipToken,
     placeholderData: keepPreviousData,
-    enabled: open,
+    enabled: open && !!queryFn,
   });
   // while the next letters are on their way, Enter must not choose what the letters before found
-  const settled = search.q === words && !isPlaceholderData && !error;
-  const found = data?.items ?? [];
+  const settled = !!local || (search.q === words && !isPlaceholderData && !error);
+  const found = local ? local.filter((item) => text(item).toLowerCase().includes(match)) : (data?.items ?? []);
   const count = found.length + (action ? 1 : 0);
 
   function close() {
@@ -126,7 +128,10 @@ export function Lookup<T extends { id: string }>(props: Props<T>) {
             autoComplete="off"
             spellCheck={false}
             value={typed ?? (value ? text(value) : "")}
-            onClick={show}
+            onClick={(event) => {
+              if (local && !open) event.currentTarget.select();
+              show();
+            }}
             onChange={(event) => {
               setTyped(event.target.value);
               setActive(0);
@@ -178,7 +183,7 @@ export function Lookup<T extends { id: string }>(props: Props<T>) {
               "Searching…"
             ) : found.length === 0 ? (
               none
-            ) : data!.total > found.length ? (
+            ) : data && data.total > found.length ? (
               `The first ${found.length} of ${data!.total.toLocaleString("en-IN")}. Type more to narrow it down.`
             ) : null}
           </div>

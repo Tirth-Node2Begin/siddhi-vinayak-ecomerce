@@ -7,6 +7,7 @@ import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, ty
 import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
+import { cityFilter, parseAsDay } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -91,11 +92,16 @@ const STATUSES = Object.keys(RETAILER_STATUSES) as RetailerStatus[];
 const ADDRESS = {
   q: parseAsString.withDefault(""),
   status: parseAsStringLiteral(STATUSES),
+  city: parseAsString,
+  from: parseAsDay,
+  to: parseAsDay,
   page: parseAsInteger.withDefault(1),
 };
 type Query = inferParserType<typeof ADDRESS>;
 
-const FILTERS: Filter[] = [
+const NO_FILTERS = { status: null, city: null, from: null, to: null };
+
+const filters = (cities: string[]): Filter[] => [
   {
     kind: "one",
     key: "status",
@@ -103,6 +109,9 @@ const FILTERS: Filter[] = [
     all: "All statuses",
     options: STATUSES.map((value) => ({ value, label: RETAILER_STATUSES[value].label })),
   },
+  cityFilter(cities),
+  { kind: "date", key: "from", label: "Submitted from" },
+  { kind: "date", key: "to", label: "Submitted to" },
 ];
 
 export function RetailersList() {
@@ -135,11 +144,11 @@ export function RetailersList() {
         note={QUEUE_NOTE}
         toolbar={
           <FilterBar
-            filters={FILTERS}
+            filters={filters(data?.cities ?? [])}
             value={address}
             onChange={change}
             onClearSearch={() => change({ q: "" })}
-            onClear={() => change({ status: null })}
+            onClear={() => change(NO_FILTERS)}
             total={data?.total}
             settled={!!data && !isPlaceholderData && !isError}
             noun={["retailer", "retailers"]}
@@ -165,10 +174,10 @@ export function RetailersList() {
               title="This page is empty now."
               action={<Button onClick={() => change({})}>Go to page 1</Button>}
             />
-          ) : address.q || address.status ? (
+          ) : address.q || address.status || address.city || address.from || address.to ? (
             <EmptyState
               title="No retailers match this search or filter."
-              action={<Button onClick={() => change({ q: "", status: null })}>Clear search and filters</Button>}
+              action={<Button onClick={() => change({ q: "", ...NO_FILTERS })}>Clear search and filters</Button>}
             />
           ) : (
             <StackedEmptyState

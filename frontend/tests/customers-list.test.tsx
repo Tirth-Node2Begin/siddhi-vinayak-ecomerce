@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import type { ComponentProps } from "react";
@@ -52,7 +52,14 @@ const ASHA: api.CustomerListItem = {
 };
 
 const serve = (items: api.CustomerListItem[], total = items.length) =>
-  vi.mocked(api.getCustomers).mockImplementation(async ({ page = 1 }) => ({ items, page, pageSize: 25, total }));
+  vi.mocked(api.getCustomers).mockImplementation(async ({ page = 1 }) => ({
+    items,
+    cities: ["New Delhi", "Surat"],
+    maxOrderCount: 12,
+    page,
+    pageSize: 25,
+    total,
+  }));
 
 const signIn = (permissions: readonly PermissionKey[]) =>
   vi.mocked(api.getMe).mockResolvedValue({
@@ -113,13 +120,7 @@ test("a row shows who it is and leads to the customer by the user's ID", async (
       .slice(1)
       .map((cell) => cell.textContent);
   // the joined date is the one in India
-  expect(cells(ravi)).toEqual([
-    "RetailerPending",
-    "+91 90000 00207ravi.demo@example.com",
-    "Surat",
-    "25-12-2026",
-    "0 orders",
-  ]);
+  expect(cells(ravi)).toEqual(["Retailer", "+91 90000 00207ravi.demo@example.com", "Surat", "25-12-2026", "0 orders"]);
   // the login that is off is said by name, and only then
   const asha = screen.getByRole("link", { name: /Asha Demo/ });
   expect(asha.textContent).toContain("Account disabled");
@@ -130,7 +131,17 @@ test("a row shows who it is and leads to the customer by the user's ID", async (
 test("the address goes to the API as it is, and what it can't mean is left out", async () => {
   show("/crm/customers/?q=ravi&type=nonsense&sort=email&page=0");
   await screen.findByRole("link", { name: /Ravi/ });
-  expect(lastQuery()).toEqual({ q: "ravi", type: null, sort: "createdAt:desc", page: 1 });
+  expect(lastQuery()).toEqual({
+    q: "ravi",
+    type: null,
+    city: null,
+    from: null,
+    to: null,
+    minOrders: null,
+    maxOrders: null,
+    sort: "createdAt:desc",
+    page: 1,
+  });
   expect(lastCustomerList()).toContain("/crm/customers/?q=ravi");
 });
 
@@ -163,6 +174,51 @@ test("a filter, the sorting and the page go into the address, and Back undoes th
   await waitFor(() => expect(params()).toEqual({ q: "demo", sort: "orderCount:desc", page: "3" }));
 });
 
+test("City offers choices beyond this page and keeps the search and type when selected or removed", async () => {
+  const user = userEvent.setup();
+  serve([RAVI], 60);
+  show("/crm/customers/?q=demo&type=RETAILER&page=2");
+  await screen.findByRole("link", { name: /Ravi/ });
+  await user.click(screen.getByRole("button", { name: /Filters/ }));
+  await user.type(screen.getByRole("combobox", { name: "City" }), "del");
+  expect(screen.queryByRole("option", { name: "Surat" })).toBeNull();
+  await user.click(screen.getByRole("option", { name: "New Delhi" }));
+  await waitFor(() => expect(params()).toEqual({ q: "demo", type: "RETAILER", city: "New Delhi" }));
+  await waitFor(() => expect(lastQuery()).toMatchObject({ type: "RETAILER", city: "New Delhi", page: 1 }));
+  await user.click(screen.getByRole("button", { name: /Show 60 customers/ }));
+  await user.click(screen.getByRole("button", { name: "Remove filter City: New Delhi" }));
+  await waitFor(() => expect(params()).toEqual({ q: "demo", type: "RETAILER" }));
+});
+
+test("joining dates and both order handles filter from page one and clear together", async () => {
+  const user = userEvent.setup();
+  serve([RAVI], 60);
+  show("/crm/customers/?q=demo&page=2");
+  await screen.findByRole("link", { name: /Ravi/ });
+  await user.click(screen.getByRole("button", { name: /Filters/ }));
+  fireEvent.change(screen.getByLabelText("Joined from"), { target: { value: "2026-12-01" } });
+  fireEvent.change(screen.getByLabelText("Joined to"), { target: { value: "2026-12-24" } });
+  screen.getByRole("slider", { name: "Minimum orders" }).focus();
+  await user.keyboard("{ArrowRight}");
+  screen.getByRole("slider", { name: "Maximum orders" }).focus();
+  await user.keyboard("{ArrowLeft}");
+  await waitFor(() =>
+    expect(lastQuery()).toMatchObject({
+      q: "demo",
+      page: 1,
+      from: "2026-12-01",
+      to: "2026-12-24",
+      minOrders: 1,
+      maxOrders: 11,
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: /Show 60 customers/ }));
+  await user.click(screen.getByRole("button", { name: /Remove filter Orders/ }));
+  await waitFor(() => expect(params()).toEqual({ q: "demo", from: "2026-12-01", to: "2026-12-24" }));
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(params()).toEqual({ q: "demo" }));
+});
+
 test("search and filter are cleared on their own", async () => {
   const user = userEvent.setup();
   show("/crm/customers/?q=demo&type=RETAILER&page=2");
@@ -181,7 +237,7 @@ test("no customers at all, no matches and a page past the end say different thin
   await screen.findByText("No customers yet.");
   cleanup();
 
-  show("/crm/customers/?q=zzz&type=RETAILER&sort=name:asc");
+  show("/crm/customers/?city=Surat&sort=name:asc");
   await userEvent.click(await screen.findByRole("button", { name: "Clear search and filters" }));
   await waitFor(() => expect(params()).toEqual({ sort: "name:asc" }));
   cleanup();

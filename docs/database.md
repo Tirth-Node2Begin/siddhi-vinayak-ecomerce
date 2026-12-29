@@ -1032,6 +1032,14 @@ Each key holds one JSON object. The PHP API checks each shape on every save. The
 
 The API reads settings from the database on each request; there is no cache to clear. Every change is written to `audit_logs`.
 
+Rules beyond the type of each field (`SettingRules.php` and `schemas/settings.ts`):
+- A save sends the whole value of one key. A missing or unknown field is refused, so nothing is lost without a word.
+- `company`: with a GSTIN, the PAN and the state must be the ones in it. `bank` is `null` or complete.
+- Reasons, GST rates, pincode prefixes and alert emails have no doubles. Reasons keep their order, GST rates are sorted.
+- `codPincodePrefixes` can't be empty while `codEnabled` is on. For `serviceablePincodePrefixes` an empty list means all of India.
+- `freeAboveTaxablePaise: 0` means that every delivery is free, also with a flat charge.
+- `logoUploadId` is a `COMPANY_LOGO` upload (JPG or PNG, up to 2 MB). A new logo releases the old file for the clean-up.
+
 ---
 
 ## 7. Rules and triggers (SQL)

@@ -3,13 +3,14 @@ import { exFromIncl, inclGst, isValidGstin } from "@/shared/gst";
 import { DEFAULT_ROLES, PERMISSIONS } from "@/shared/permissions";
 import { priceErrors } from "@/shared/pricing";
 import * as rules from "@/shared/schemas/common";
+import { accountNumber, ifsc, invoicePrefix, pincodePrefix } from "@/shared/schemas/settings";
 import fields from "../../shared-tests/fields.json";
 import gstins from "../../shared-tests/gstin.json";
 import access from "../../shared-tests/permissions.json";
 import money from "../../shared-tests/prices.json";
 
 // The same examples run against PHP in backend/tests/Unit/
-const schemas = { ...rules, state: rules.stateCode };
+const schemas = { ...rules, state: rules.stateCode, ifsc, accountNumber, invoicePrefix, pincodePrefix };
 
 test.each(Object.entries(fields))("%s", (field, examples) => {
   for (const [typed, stored] of examples) {

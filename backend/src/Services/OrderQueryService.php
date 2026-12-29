@@ -50,6 +50,7 @@ final class OrderQueryService
 
         return [
             ...$pick('id', 'orderNumber', 'buyerType', 'buyerName', 'status', 'paymentMethod', 'paymentStatus', 'totalPaise', 'version'),
+            'userId' => $actor->can('customers.view') ? $row['userId'] : null,
             'createdAt' => Clock::toApi($row['createdAt']),
             'city' => $row['shipCity'],
             'itemCount' => count($items),

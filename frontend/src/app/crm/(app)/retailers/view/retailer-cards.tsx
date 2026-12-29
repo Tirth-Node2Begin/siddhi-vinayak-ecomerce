@@ -82,13 +82,13 @@ function History({ history }: { history: RetailerDetail["history"] }) {
   );
 }
 
-/** What the retailer wrote, to compare with the documents beside it. */
+/** The business and the contact/history stack share one grid row on wider screens. */
 export function RetailerCards({ retailer }: { retailer: RetailerDetail }) {
   const { address, submissionCount } = retailer;
   return (
     <>
-      <Card>
-        <CardTitle className="mb-4">Business</CardTitle>
+      <Card className="min-w-0">
+        <CardTitle className="mb-4">Business info</CardTitle>
         <KeyValueList
           rows={[
             ["Name", retailer.businessName],
@@ -119,32 +119,34 @@ export function RetailerCards({ retailer }: { retailer: RetailerDetail }) {
         />
         <Checks retailer={retailer} />
       </Card>
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>Contact</CardTitle>
-          <Link href={`/crm/customers/view/?id=${retailer.userId}`} className={buttonClass({ size: "sm" })}>
-            <User aria-hidden className="size-4" />
-            Customer profile
-          </Link>
-        </div>
-        <KeyValueList
-          rows={[
-            ["Name", retailer.contactName],
-            ["Phone", retailer.mobile && <PhoneLink number={retailer.mobile} />],
-            ["Email", retailer.email],
-            ["Login", retailer.accountStatus === "DISABLED" && <StatusBadge status="DISABLED" />],
-          ]}
-        />
-      </Card>
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>History</CardTitle>
-          <span className="text-sm text-text-secondary">
-            Submitted {submissionCount === 1 ? "once" : `${submissionCount} times`}
-          </span>
-        </div>
-        <History history={retailer.history} />
-      </Card>
+      <div className="flex min-w-0 flex-col gap-4">
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <CardTitle>Contact</CardTitle>
+            <Link href={`/crm/customers/view/?id=${retailer.userId}`} className={buttonClass({ size: "sm" })}>
+              <User aria-hidden className="size-4" />
+              Customer profile
+            </Link>
+          </div>
+          <KeyValueList
+            rows={[
+              ["Name", retailer.contactName],
+              ["Phone", retailer.mobile && <PhoneLink number={retailer.mobile} />],
+              ["Email", retailer.email],
+              ["Login", retailer.accountStatus === "DISABLED" && <StatusBadge status="DISABLED" />],
+            ]}
+          />
+        </Card>
+        <Card className="flex-1">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <CardTitle>History</CardTitle>
+            <span className="text-sm text-text-secondary">
+              Submitted {submissionCount === 1 ? "once" : `${submissionCount} times`}
+            </span>
+          </div>
+          <History history={retailer.history} />
+        </Card>
+      </div>
     </>
   );
 }

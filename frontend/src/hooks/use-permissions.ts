@@ -3,6 +3,9 @@ import { getMe } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
+/** Rights to look at something. Staff, roles and settings have only one right, for looking and changing. */
+const LOOK = /\.view$|^(staff|settings)\.manage$/;
+
 /** Who is logged in. Asked again when the tab or the window (shell.tsx) gets the focus, because someone else may have logged in in another tab. */
 export const useMe = () =>
   useQuery({
@@ -11,7 +14,7 @@ export const useMe = () =>
       const before = client.getQueryData<Awaited<ReturnType<typeof getMe>>>(qk.crm.me());
       const me = await getMe();
       const others = { predicate: ({ queryKey }: Query) => queryKey[1] !== "me" };
-      const lostView = before?.permissions.some((key) => key.endsWith(".view") && !me.permissions.includes(key));
+      const lostView = before?.permissions.some((key) => LOOK.test(key) && !me.permissions.includes(key));
       // what was loaded for another person, or before a right to look was taken away, may hold prices this one may not see
       if (before && (before.id !== me.id || lostView)) void client.resetQueries(others);
       // with any other change the pages stay, and with them what is being typed

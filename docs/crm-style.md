@@ -161,7 +161,7 @@ block-beta
 
 - **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four rounded corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white tile with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
 - **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. The page always makes room for it; it never covers the page (client request, 26-12-2026).
-- The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it.
+- The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it, and the open entry is always scrolled into view.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
 - Menu order and permissions: [frontend.md §7.1](frontend.md).
 
@@ -370,7 +370,7 @@ One card in the middle of the ground. From 768 px it has two halves: a charcoal 
 - **After an action** the page shows the new state straight away and a toast says what happened: "Order SV-000318 marked as packed."
 - Filters, sorting and the page number are in the address, so Back works and a list can be shared.
 - Focus moves to a dialog when it opens and returns to the button that opened it.
-- `/` or Ctrl+K opens the shared search. It also finds customers, retailers, products, stock, purchases and vendors through the API, each only with the permission to see them. On every list page the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
+- `/` or Ctrl+K opens the shared search. It also finds customers, retailers, products, stock, purchases, vendors, staff and roles through the API, each only with the permission to see them. On every list page the first result filters the current list; with the text of an active search removed, it shows the list without a search. Esc closes whatever is on top.
 
 ---
 

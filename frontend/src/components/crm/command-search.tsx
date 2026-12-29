@@ -119,6 +119,9 @@ const LISTS: Record<string, { name: string; prompt: string }> = {
   "/crm/inventory": { name: "inventory", prompt: "Search by SKU, product, model or variant" },
   "/crm/purchases": { name: "purchases", prompt: "Search by purchase number, vendor or invoice" },
   "/crm/vendors": { name: "vendors", prompt: "Search by business, contact, phone or GSTIN" },
+  "/crm/staff": { name: "staff", prompt: "Search by name, email or mobile" },
+  "/crm/roles": { name: "roles", prompt: "Search by role name or description" },
+  "/crm/activity": { name: "the activity log", prompt: "Search by person, action or record" },
 };
 
 /** A list query uses the full API search, even when the record is outside the quick links. */

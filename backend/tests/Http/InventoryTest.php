@@ -225,7 +225,7 @@ final class InventoryTest extends CatalogueTestCase
 
     public function testReceivingAddsEveryLineOrNone(): void
     {
-        $actor = new StaffActor($this->clerk['id'], Uuid::v7(), 'Test Clerk', 'Test', false, ['purchases.manage']);
+        $actor = new StaffActor($this->clerk['id'], Uuid::v7(), 'Test Clerk', 'Test', false, ['purchases.manage'], $this->clerk['roleId'], false);
         $purchase = $this->purchase();
         $ids = [$this->variant('A', ['stockOnHand' => 2, 'costPricePaise' => 1]), $this->variant('B')];
         $lines = array_map(fn (string $id) => ['variantId' => $id, 'quantity' => 5, 'costPricePaise' => 10_000], $ids);

@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Http\AppError;
 use App\Validators\Input;
+use App\Validators\SettingRules;
 use PHPUnit\Framework\TestCase;
 
 final class FieldRulesTest extends TestCase
@@ -19,6 +20,10 @@ final class FieldRulesTest extends TestCase
             'catalogueSlug' => fn (Input $in) => $in->slug('field', max: 100),
             'categoryDescription' => fn (Input $in) => $in->multiline('field', 500, required: false),
             'sortOrder' => fn (Input $in) => $in->int('field', 0, 9999),
+            'ifsc' => fn (Input $in) => SettingRules::ifsc($in, 'field'),
+            'accountNumber' => fn (Input $in) => SettingRules::accountNumber($in, 'field'),
+            'invoicePrefix' => fn (Input $in) => SettingRules::invoicePrefix($in, 'field'),
+            'pincodePrefix' => fn (Input $in) => SettingRules::pincodePrefix($in, 'field'),
         ];
         $file = dirname(__DIR__, 3) . '/shared-tests/fields.json';
         foreach (json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR) as $rule => $examples) {

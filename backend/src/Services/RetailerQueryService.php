@@ -22,8 +22,8 @@ final class RetailerQueryService
     /**
      * Who waits longest comes first; after the waiting ones the latest application first.
      *
-     * @param array{q: ?string, status: ?string, page: int, pageSize: int} $query
-     * @return array{items: list<array<string, mixed>>, page: int, pageSize: int, total: int}
+     * @param array{q: ?string, status: ?string, city: ?string, from: ?string, to: ?string, page: int, pageSize: int} $query
+     * @return array{items: list<array<string, mixed>>, cities: list<string>, page: int, pageSize: int, total: int}
      */
     public function list(StaffActor $actor, array $query): array
     {
@@ -32,6 +32,18 @@ final class RetailerQueryService
         if ($query['status'] !== null) {
             $where .= ' AND p.status = ?';
             $params[] = $query['status'];
+        }
+        if ($query['city'] !== null) {
+            $where .= ' AND p.city = ?';
+            $params[] = $query['city'];
+        }
+        if ($query['from'] !== null) {
+            $where .= ' AND p.submittedAt >= ?';
+            $params[] = Clock::istDay($query['from']);
+        }
+        if ($query['to'] !== null) {
+            $where .= ' AND p.submittedAt < ?';
+            $params[] = Clock::istDay($query['to'])->modify('+1 day');
         }
         $from = "FROM retailer_profiles p JOIN users u ON u.id = p.userId WHERE $where";
 
@@ -55,6 +67,7 @@ final class RetailerQueryService
                 'status' => $row['status'],
                 'submittedAt' => Clock::toApi($row['submittedAt']),
             ], $rows),
+            'cities' => array_column($this->db->all("SELECT DISTINCT city FROM retailer_profiles WHERE city <> '' ORDER BY city"), 'city'),
             'page' => $query['page'],
             'pageSize' => $query['pageSize'],
             'total' => $this->db->value("SELECT COUNT(*) $from", $params),
@@ -146,6 +159,6 @@ final class RetailerQueryService
     /** @return list<string> */
     private function rejectReasons(): array
     {
-        return json_decode((string) $this->db->value("SELECT value FROM settings WHERE `key` = 'retailers'"), true)['rejectReasons'] ?? [];
+        return SettingsService::read($this->db, 'retailers')['rejectReasons'];
     }
 }

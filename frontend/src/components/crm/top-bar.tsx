@@ -65,6 +65,7 @@ function Account() {
   const { data: me } = useMe();
   const { data } = useDashboard();
   const waiting = !!data?.attention.length;
+  const hasBell = !!me && !me.mustChangePassword && me.permissions.includes("dashboard.view");
   // the bell's list takes the place of the account's; closing it leads back there
   const [panel, setPanel] = useState<"account" | "bell" | null>(null);
   const open = panel !== null;
@@ -91,27 +92,29 @@ function Account() {
       >
         <div className="flex min-w-0 justify-end gap-2 *:last:mr-2">
           <ThemeSwitch />
-          <Popover
-            label="Needs attention"
-            open={panel === "bell"}
-            onOpenChange={(next) => setPanel((now) => (next ? "bell" : now && "account"))}
-            onInteractOutside={(event) => (isOurs(event.target) ? event.preventDefault() : close())}
-            trigger={
-              <Tooltip label="Needs attention" side="bottom">
-                <Button
-                  size="icon"
-                  aria-label={waiting ? "Needs attention: work is waiting" : "Needs attention"}
-                  className="relative rounded-full"
-                >
-                  <Bell aria-hidden className="size-5" />
-                  {waiting && <Dot className="top-2.5 right-2.5" />}
-                </Button>
-              </Tooltip>
-            }
-          >
-            <CardTitle className="mb-1">Needs attention</CardTitle>
-            <AttentionList onChoose={close} />
-          </Popover>
+          {hasBell && (
+            <Popover
+              label="Needs attention"
+              open={panel === "bell"}
+              onOpenChange={(next) => setPanel((now) => (next ? "bell" : now && "account"))}
+              onInteractOutside={(event) => (isOurs(event.target) ? event.preventDefault() : close())}
+              trigger={
+                <Tooltip label="Needs attention" side="bottom">
+                  <Button
+                    size="icon"
+                    aria-label={waiting ? "Needs attention: work is waiting" : "Needs attention"}
+                    className="relative rounded-full"
+                  >
+                    <Bell aria-hidden className="size-5" />
+                    {waiting && <Dot className="top-2.5 right-2.5" />}
+                  </Button>
+                </Tooltip>
+              }
+            >
+              <CardTitle className="mb-1">Needs attention</CardTitle>
+              <AttentionList onChoose={close} />
+            </Popover>
+          )}
         </div>
       </div>
       <Popover

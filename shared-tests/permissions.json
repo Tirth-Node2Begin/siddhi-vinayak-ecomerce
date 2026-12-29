@@ -1,22 +1,107 @@
 {
   "permissions": [
-    { "key": "dashboard.view", "module": "Dashboard", "label": "See the dashboard" },
-    { "key": "catalog.view", "module": "Products", "label": "View products and stock" },
-    { "key": "catalog.edit", "module": "Products", "label": "Add and edit products, categories and brands; show or hide on the website" },
-    { "key": "prices.edit", "module": "Products", "label": "Change customer and retailer prices" },
-    { "key": "cost_price.view", "module": "Products", "label": "See cost prices" },
-    { "key": "stock.adjust", "module": "Stock and purchases", "label": "Make manual stock adjustments" },
-    { "key": "purchases.view", "module": "Stock and purchases", "label": "View vendors and purchases" },
-    { "key": "purchases.manage", "module": "Stock and purchases", "label": "Add vendors; create and receive purchases" },
-    { "key": "orders.view", "module": "Orders", "label": "View orders" },
-    { "key": "orders.update_status", "module": "Orders", "label": "Move orders to the next step and add delivery details" },
-    { "key": "orders.cancel", "module": "Orders", "label": "Cancel orders" },
-    { "key": "payments.record", "module": "Orders", "label": "Record payments received and refunds" },
-    { "key": "customers.view", "module": "Customers and retailers", "label": "View customers, retailers and their documents" },
-    { "key": "retailers.approve", "module": "Customers and retailers", "label": "Approve, reject and suspend retailers" },
-    { "key": "activity.view", "module": "Admin", "label": "View the activity log" },
-    { "key": "staff.manage", "module": "Admin", "label": "Manage staff and roles" },
-    { "key": "settings.manage", "module": "Admin", "label": "Change settings" }
+    {
+      "key": "dashboard.view",
+      "module": "Dashboard",
+      "label": "See the dashboard",
+      "description": "Opens the dashboard after login. Its figures still follow the other permissions."
+    },
+    {
+      "key": "catalog.view",
+      "module": "Products",
+      "label": "View products and stock",
+      "description": "Opens products, categories, brands, stock levels and stock history. Changes nothing."
+    },
+    {
+      "key": "catalog.edit",
+      "module": "Products",
+      "label": "Add and edit products, categories and brands; show or hide on the website",
+      "description": "Changes product details, photos, categories and brands, and what the website shows. Prices need their own permission."
+    },
+    {
+      "key": "prices.edit",
+      "module": "Products",
+      "label": "Change customer and retailer prices",
+      "description": "Sets the MRP, customer price and retailer price. Other product details need their own permission."
+    },
+    {
+      "key": "cost_price.view",
+      "module": "Products",
+      "label": "See cost prices",
+      "description": "Shows what products cost us, on products and stock. Purchases show their own amounts without it."
+    },
+    {
+      "key": "stock.adjust",
+      "module": "Stock and purchases",
+      "label": "Make manual stock adjustments",
+      "description": "Corrects stock by hand, with a reason. Stock from purchases doesn't need it."
+    },
+    {
+      "key": "purchases.view",
+      "module": "Stock and purchases",
+      "label": "View vendors and purchases",
+      "description": "Opens vendors and purchases, with what was paid. Changes nothing."
+    },
+    {
+      "key": "purchases.manage",
+      "module": "Stock and purchases",
+      "label": "Add vendors; create and receive purchases",
+      "description": "Adds and edits vendors and purchases, and puts received goods into stock."
+    },
+    {
+      "key": "orders.view",
+      "module": "Orders",
+      "label": "View orders",
+      "description": "Opens orders with their invoices and packing slips. Changes nothing."
+    },
+    {
+      "key": "orders.update_status",
+      "module": "Orders",
+      "label": "Move orders to the next step and add delivery details",
+      "description": "Moves an order forward, for example to packed or dispatched, and records returns. Can't cancel it."
+    },
+    {
+      "key": "orders.cancel",
+      "module": "Orders",
+      "label": "Cancel orders",
+      "description": "Cancels an order and puts its stock back. Recording the refund needs its own permission."
+    },
+    {
+      "key": "payments.record",
+      "module": "Orders",
+      "label": "Record payments received and refunds",
+      "description": "Records COD and bank payments that arrived, and refunds that were paid. Can't change an order's status."
+    },
+    {
+      "key": "customers.view",
+      "module": "Customers and retailers",
+      "label": "View customers, retailers and their documents",
+      "description": "Opens buyer details and the documents of retailers. Can't decide about a retailer."
+    },
+    {
+      "key": "retailers.approve",
+      "module": "Customers and retailers",
+      "label": "Approve, reject and suspend retailers",
+      "description": "Decides which retailers get trade prices, and can suspend them."
+    },
+    {
+      "key": "activity.view",
+      "module": "Admin",
+      "label": "View the activity log",
+      "description": "Shows who changed what, and when. Nobody can change this log."
+    },
+    {
+      "key": "staff.manage",
+      "module": "Admin",
+      "label": "Manage staff and roles",
+      "description": "Adds staff, resets passwords and changes roles, but never beyond the permissions the person has."
+    },
+    {
+      "key": "settings.manage",
+      "module": "Admin",
+      "label": "Change settings",
+      "description": "Changes company details, invoices, GST rates, delivery, payments and messages for the whole business."
+    }
   ],
   "roles": {
     "Owner": [

@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => location.pathname,
   useSearchParams: () => new URLSearchParams(location.search),
 }));
-vi.mock("@/components/crm/crm-search", () => ({ CrmSearch: () => null }));
+vi.mock("@/components/crm/crm-search", () => ({ CrmSearch: () => <button>Search</button> }));
 vi.mock("@/lib/crm-api", async (original) => ({
   ...(await original<typeof api>()),
   getMe: vi.fn(),
@@ -146,6 +146,14 @@ afterEach(() => {
 test("shows the business, its numbers and history, and leads to the customer by the user ID", async () => {
   show();
   await screen.findByRole("heading", { level: 1, name: "Demo Switch House" });
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+    "Business info",
+    "Contact",
+    "History",
+    "Documents",
+  ]);
+  expect(button("Search").parentElement).toBe(button("Reject").parentElement);
+  expect(button("Search").parentElement).toBe(button("Approve").parentElement);
   expect(document.title).toBe("Demo Switch House | Siddhi Vinayak CRM");
   expect(screen.getByRole("link", { name: "Customer profile" }).getAttribute("href")).toBe(
     `/crm/customers/view/?id=${USER}`,

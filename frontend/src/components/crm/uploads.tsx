@@ -31,6 +31,12 @@ export const FILES = {
   },
   CATEGORY_IMAGE: PICTURE,
   BRAND_LOGO: PICTURE,
+  COMPANY_LOGO: {
+    accept: "image/png,image/jpeg",
+    hint: "PNG or JPG, up to 2 MB",
+    wrong: "This is not a PNG or JPG picture.",
+    maxMb: 2,
+  },
 };
 
 export type Purpose = keyof typeof FILES;

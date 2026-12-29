@@ -13,6 +13,7 @@ final class PermissionMatrixTest extends ApiTestCase
     /** null = any staff member */
     private const ENDPOINTS = [
         'GET /crm/auth/me' => null,
+        'POST /crm/auth/password/change' => null,
         'GET /crm/products' => 'catalog.view',
         'GET /crm/products/{id}' => 'catalog.view',
         'GET /crm/categories' => 'catalog.view',
@@ -56,6 +57,22 @@ final class PermissionMatrixTest extends ApiTestCase
         'POST /crm/retailers/{id}/reject' => 'retailers.approve',
         'POST /crm/retailers/{id}/suspend' => 'retailers.approve',
         'POST /crm/retailers/{id}/reactivate' => 'retailers.approve',
+        'GET /crm/staff' => 'staff.manage',
+        'POST /crm/staff' => 'staff.manage',
+        'GET /crm/staff/{id}' => 'staff.manage',
+        'PATCH /crm/staff/{id}' => 'staff.manage',
+        'POST /crm/staff/{id}/deactivate' => 'staff.manage',
+        'POST /crm/staff/{id}/reactivate' => 'staff.manage',
+        'POST /crm/staff/{id}/reset-password' => 'staff.manage',
+        'GET /crm/permissions' => 'staff.manage',
+        'GET /crm/roles' => 'staff.manage',
+        'POST /crm/roles' => 'staff.manage',
+        'GET /crm/roles/{id}' => 'staff.manage',
+        'PATCH /crm/roles/{id}' => 'staff.manage',
+        'DELETE /crm/roles/{id}' => 'staff.manage',
+        'GET /crm/settings' => 'settings.manage',
+        'PUT /crm/settings/{key}' => 'settings.manage',
+        'GET /crm/activity' => 'activity.view',
     ];
     /** They have tests of their own: login is public, the purpose of a file decides the permission, logout ends the login. */
     private const ELSEWHERE = ['POST /crm/auth/login', 'POST /crm/auth/logout', 'POST /crm/uploads', 'GET /crm/files/{id}'];
