@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { ArrowNudge, Button } from "@/components/ui/button";
+import { ArrowNudge, Button } from "@/components/store/ui/button";
 import { Icon } from "@/components/store/icons";
 import type { HeroSlide } from "@/content/home";
 

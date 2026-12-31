@@ -1,0 +1,43 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/3kd0gwfm-w7nu.js"
+3:I[39756,["$2"],"default"]
+4:I[37457,["$2"],"default"]
+7:"/_next/static/chunks/1j23spqc07qo0.js"
+8:"/_next/static/chunks/1apb0ujn415bf.js"
+9:"/_next/static/chunks/1efkh0n8whb2g.js"
+a:"/_next/static/chunks/0v23996_enika.js"
+b:"/_next/static/chunks/2fu0gd7wpjj2r.js"
+c:I[20438,["$7","$8","$9","$a","$b"],"LucideProvider"]
+d:I[87645,["$7","$8","$9","$a","$b"],"MotionProvider"]
+e:I[77855,["$7","$8","$9","$a","$b"],"Toaster"]
+10:"/_next/static/chunks/3_3ik9-jacmyo.js"
+11:"/_next/static/chunks/37zmc645bc0uk.js"
+12:"/_next/static/chunks/3t5wlobzmx6vb.js"
+13:"/_next/static/chunks/0sdfupawi3kx0.js"
+14:"/_next/static/chunks/1fmow4cnw_id-.js"
+15:I[58731,["$7","$8","$9","$a","$b","$10","$11","$12","$13","$14"],"Shell"]
+16:"/_next/static/chunks/1ye5loez543e0.js"
+17:I[93861,["$7","$8","$9","$a","$b","$10","$11","$12","$13","$14","$16"],"default"]
+1b:I[97367,["$2"],"OutletBoundary"]
+1c:"$Sreact.suspense"
+1e:"ViewportBoundary"
+1f:I[97367,["$2"],"$1e"]
+21:"MetadataBoundary"
+22:I[97367,["$2"],"$21"]
+24:I[68027,[],"default",1]
+:HL["/_next/static/chunks/2lnuhcq-235su.css","style"]
+:HL["/_next/static/media/48eea41d8317494f-s.p.0wiir8udbzjvx.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/73c8302d2fdfe340-s.p.30xqm3yldpj47.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+5:X
+19:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":["$L1a",null,["$","$L1b",null,{"children":["$","$1c",null,{"name":"Next.MetadataOutlet","children":"$@1d"}]}]]}],"p":false,"v":null}}]]
+18:[["children",{"s":{"n":"section","t":"d","k":"retailers","s":["gallery","login","orders","vendors"]},"h":131584,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L4",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$5"},"c":"$Q19"}]]
+f:[["children",{"s":"(app)","h":262656,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/3_3ik9-jacmyo.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/37zmc645bc0uk.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/3t5wlobzmx6vb.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/0sdfupawi3kx0.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/1fmow4cnw_id-.js","async":true,"nonce":"$undefined"}]],["$","$L15",null,{"children":["$","$L3",null,{"parallelRouterKey":"children","error":"$17","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/_next/static/chunks/1ye5loez543e0.js","async":true,"nonce":"$undefined"}]],"template":["$","$L4",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]}]]}],"p":false,"v":null},"c":"$Q18"}]]
+6:[["children",{"s":"crm","h":262672,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2lnuhcq-235su.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/1j23spqc07qo0.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1apb0ujn415bf.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/1efkh0n8whb2g.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/0v23996_enika.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/2fu0gd7wpjj2r.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en-IN","className":"crm mGMX8G_variable WJgskq_variable antialiased","suppressHydrationWarning":true,"children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{if(localStorage.getItem(\"sv_crm_theme\")===\"dark\")document.documentElement.classList.add(\"dark\")}catch{}try{if(localStorage.getItem(\"sv_crm_menu\")===\"pinned\")document.documentElement.classList.add(\"menu-pinned\")}catch{}"}}]}],["$","body",null,{"children":["$","$Lc",null,{"strokeWidth":1.75,"children":[["$","$Ld",null,{"children":["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L4",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","$Le",null,{}]]}]}]]}]]}],"p":false,"v":null},"c":"$Qf"}]]
+0:{"P":null,"c":["","crm","retailers",""],"q":"","i":false,"t":{"t":{"s":"","h":262672,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L4",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$5"},"c":"$Q6"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1f",null,{"children":"$L20"}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1c",null,{"name":"Next.Metadata","children":"$L23"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$24",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"NwbaCUN13V-Dy1hKUh6it"}
+25:I[22016,["$7","$8","$9","$a","$b","$10","$11","$12","$13","$14"],""]
+5:C
+1a:[["$","div",null,{"className":"flex flex-col gap-3 pt-2 pb-5 md:pt-4 md:pb-6","children":["$undefined",["$","div",null,{"className":"flex min-h-11 items-center gap-4 lg:mr-[calc(var(--tools)+1rem)]","children":[["$","div",null,{"className":"min-w-0 flex-1","children":[["$","div",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","h1",null,{"tabIndex":-1,"className":"text-2xl/7.5 font-semibold outline-none md:text-[28px]/8.5","children":"Retailers"}],"$undefined"]}],"$undefined"]}],"$undefined"]}]]}],["$","div",null,{"children":[["$","p",null,{"className":"max-w-xl","children":["This section isn't built yet, but it will ","show new retailers with their documents, so you can approve or reject them","."]}],["$","$L25",null,{"href":"/crm/","className":"inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 bg-control text-text hover:bg-control-hover active:brightness-90 min-h-11 gap-2 px-5","children":"Back to the dashboard"}]],"className":"on-card rounded-card bg-bg p-4 transition [a&]:hover:bg-bg-subtle flex flex-col items-start gap-5 md:p-8"}]]
+20:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+26:I[27201,["$2"],"IconMark"]
+1d:null
+23:[["$","title","0",{"children":"Retailers | Siddhi Vinayak CRM"}],["$","meta","1",{"name":"robots","content":"noindex, nofollow"}],["$","link","2",{"rel":"icon","href":"/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","link","3",{"rel":"icon","href":"/crm/icon.svg?icon.44z-7dndcbcwc.svg","sizes":"any","type":"image/svg+xml"}],["$","$L26","4",{}]]

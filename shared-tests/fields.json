@@ -1,0 +1,165 @@
+{
+  "mobile": [
+    ["9998320254", "+919998320254"],
+    ["09998320254", "+919998320254"],
+    ["+91 99983 20254", "+919998320254"],
+    ["99983-20254", "+919998320254"],
+    ["  9998320254 ", "+919998320254"],
+    ["9198320254", "+919198320254"],
+    ["99983", null],
+    ["99983202541", null],
+    ["5998320254", null],
+    ["+1 9998320254", null],
+    ["९९९८३२०२५४", null],
+    ["", null]
+  ],
+  "email": [
+    ["  Owner@Example.COM ", "owner@example.com"],
+    ["first.last+shop@mail.example.co.in", "first.last+shop@mail.example.co.in"],
+    ["o'brien@example.com", "o'brien@example.com"],
+    ["owner@example", null],
+    ["owner.example.com", null],
+    [".owner@example.com", null],
+    ["own..er@example.com", null],
+    ["owner@example.com, other@example.com", null],
+    ["own er@example.com", null],
+    ["", null]
+  ],
+  "pincode": [
+    ["390001", "390001"],
+    [" 390001 ", "390001"],
+    ["090001", null],
+    ["39000", null],
+    ["3900011", null],
+    ["390 001", "390001"],
+    ["390-001", null],
+    ["", null]
+  ],
+  "pan": [
+    ["AAPFU0939F", "AAPFU0939F"],
+    [" aapfu0939f ", "AAPFU0939F"],
+    ["AAPFU0939", null],
+    ["AAPF00939F", null],
+    ["", null]
+  ],
+  "gstin": [
+    ["27AAPFU0939F1ZV", "27AAPFU0939F1ZV"],
+    [" 27aapfu0939f1zv ", "27AAPFU0939F1ZV"],
+    ["27AAPFU0939F1ZW", null],
+    ["27AAPFU0939F1Z", null],
+    ["", null]
+  ],
+  "state": [
+    ["24", "24"],
+    ["01", "01"],
+    ["38", "38"],
+    ["1", null],
+    ["25", null],
+    ["28", null],
+    ["99", null],
+    ["Gujarat", null],
+    ["constructor", null],
+    ["", null]
+  ],
+  "sku": [
+    ["TSL-70-57", "TSL-70-57"],
+    [" tsl-70-57 ", "TSL-70-57"],
+    ["A/1_2.B", "A/1_2.B"],
+    ["AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDD", "AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDD"],
+    ["AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDE", null],
+    ["TSL 70", null],
+    ["-70", null],
+    ["टी-70", null],
+    ["", null]
+  ],
+  "slug": [
+    ["test-led-street-light", "test-led-street-light"],
+    [" fan-450 ", "fan-450"],
+    ["Fan-450", null],
+    ["fan--450", null],
+    ["fan-", null],
+    ["fan 450", null],
+    ["fan/450", null],
+    ["", null]
+  ],
+  "hsn": [
+    ["9405", "9405"],
+    ["940542", "940542"],
+    [" 94054200 ", "94054200"],
+    ["940", null],
+    ["94054", null],
+    ["9405420", null],
+    ["940542001", null],
+    ["94O5", null],
+    ["", null]
+  ],
+  "catalogueName": [
+    ["Street lights", "Street lights"],
+    ["  Crompton ", "Crompton"],
+    ["बल्ब", "बल्ब"],
+    ["NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"],
+    ["NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", null],
+    ["   ", null],
+    ["", null]
+  ],
+  "catalogueSlug": [
+    [" street-lights ", "street-lights"],
+    ["ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"],
+    ["sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss", null],
+    ["Street", null],
+    ["street--lights", null],
+    ["", null]
+  ],
+  "date": [
+    ["2026-12-24", "2026-12-24"],
+    [" 2028-02-29 ", "2028-02-29"],
+    ["2026-02-29", null],
+    ["2026-13-01", null],
+    ["24-12-2026", null],
+    ["2026-1-5", null],
+    ["12026-01-05", null],
+    ["2026-12-24T10:00", null],
+    ["", null]
+  ],
+  "sortOrder": [
+    ["0", 0],
+    [" 12 ", 12],
+    ["9999", 9999],
+    ["10000", null],
+    ["-1", null],
+    ["1.5", null],
+    ["ten", null],
+    ["", null]
+  ],
+  "ifsc": [
+    ["SBIN0001234", "SBIN0001234"],
+    [" sbin0a01234 ", "SBIN0A01234"],
+    ["SBIN1001234", null],
+    ["SBIN000123", null],
+    ["", null]
+  ],
+  "accountNumber": [
+    ["000000000001", "000000000001"],
+    [" 123456 ", "123456"],
+    ["12345", null],
+    ["1234567890123456789", null],
+    ["1234 5678", null],
+    ["", null]
+  ],
+  "invoicePrefix": [
+    [" sv ", "SV"],
+    ["A1B2", "A1B2"],
+    ["ABCDE", null],
+    ["S/V", null],
+    ["", null]
+  ],
+  "pincodePrefix": [
+    ["3", "3"],
+    [" 394 ", "394"],
+    ["394315", "394315"],
+    ["3943150", null],
+    ["039", null],
+    ["39x", null],
+    ["", null]
+  ]
+}

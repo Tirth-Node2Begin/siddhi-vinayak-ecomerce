@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, ShieldCheck } from "lucide-react";
 
-import { ArrowNudge, Button } from "@/components/ui/button";
+import { ArrowNudge, Button } from "@/components/store/ui/button";
 import { Reveal } from "@/components/motion/reveal";
 
 const POINTS = [

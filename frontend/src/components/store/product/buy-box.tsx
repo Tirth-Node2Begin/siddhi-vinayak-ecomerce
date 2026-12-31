@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ShoppingBag } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/store-format";
 import { useCart } from "@/hooks/use-cart";
-import { Button } from "@/components/ui/button";
-import { QuantityStepper } from "@/components/ui/quantity-stepper";
+import { Button } from "@/components/store/ui/button";
+import { QuantityStepper } from "@/components/store/ui/quantity-stepper";
 import { OptionPicker } from "@/components/store/option-picker";
 import { PriceBlock } from "@/components/store/price-block";
 import { StockLine } from "@/components/store/stock-line";

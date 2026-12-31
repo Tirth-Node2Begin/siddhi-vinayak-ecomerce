@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/store/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/store/ui/sheet";
 
 /** Phones and tablets: the filter rail in a bottom sheet with a live result count. */
 export function FilterSheet({ activeCount, total, children }: { activeCount: number; total: number; children: React.ReactNode }) {

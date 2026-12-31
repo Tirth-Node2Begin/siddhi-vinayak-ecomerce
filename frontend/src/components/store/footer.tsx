@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 
 import { Logo } from "@/components/store/logo";
-import { formatPhone } from "@/lib/format";
+import { formatPhone } from "@/lib/store-format";
 import type { PublicSettings } from "@/server/services/settings.service";
 import type { CategoryNode } from "@/shared/types/catalog";
 

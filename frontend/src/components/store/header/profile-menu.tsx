@@ -6,7 +6,7 @@ import { BriefcaseBusiness, ChevronDown, LifeBuoy, PackageSearch, ShoppingBag, U
 
 import { cn } from "@/lib/cn";
 import { useCart } from "@/hooks/use-cart";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/store/ui/button";
 
 const itemClass =
   "flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-4 text-[15px] font-medium text-grey-100 outline-none select-none data-[highlighted]:bg-white/10 data-[highlighted]:text-white";

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { formatMoney, percentOff } from "@/lib/format";
+import { formatMoney, percentOff } from "@/lib/store-format";
 import type { ViewerPrice } from "@/shared/types/catalog";
 
 /**

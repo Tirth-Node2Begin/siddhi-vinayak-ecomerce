@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/store/ui/sheet";
 import { NewTag } from "@/components/store/header/main-nav";
 import { PAGE_LINKS } from "@/components/store/header/nav-links";
 import type { CategoryNode } from "@/shared/types/catalog";

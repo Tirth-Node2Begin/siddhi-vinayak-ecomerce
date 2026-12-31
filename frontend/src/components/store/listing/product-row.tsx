@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, ShoppingBag } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/store-format";
 import { useCart } from "@/hooks/use-cart";
 import { ProductPhoto } from "@/components/store/product-photo";
 import { StockLine } from "@/components/store/stock-line";

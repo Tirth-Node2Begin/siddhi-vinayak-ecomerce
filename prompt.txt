@@ -1,0 +1,10 @@
+UX changes in http://localhost:3030/crm/retailers/view/?id=01a29d36-912f-71c6-85ba-000272f55457 : {
+    - place accept and reject buttons on the same row as the search bar with the same height as search bar
+    - Left : Business info
+    - Right : {
+        Contact 
+        History
+    }
+    - Keep the height of left and right containers same 
+    - bottom (full width) : documents
+}

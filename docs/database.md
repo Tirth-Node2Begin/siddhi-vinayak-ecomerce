@@ -1,6 +1,6 @@
 # Database — Siddhi Vinayak Power Solutions Store + CRM
 
-The data model for the store and the CRM. Built from [info.md](info.md) (business rules) and [frontend.md](frontend.md) (screens and data each screen needs). [backend.md](backend.md) explains how the PHP API reads and writes this data. Only the PHP backend connects to the database; the Next.js frontend never does.
+The data model for the store and the CRM. Built from [info.md](info.md) (business rules) and [frontend.md](frontend.md) (screens and data each screen needs). [backend.md](backend.md) explains how the PHP API reads and writes this data.
 
 Last updated: 26 Dec 2026.
 
@@ -10,40 +10,21 @@ Last updated: 26 Dec 2026.
 
 | Topic | Decision |
 |---|---|
-| Database | **MySQL 8.4 LTS** (Community Server), InnoDB tables only. CHECK constraints need MySQL 8.0.16 or newer; 8.0 itself is out of support, so use 8.4. |
-| Installation | Installed **directly** on the server and on each developer's computer. **No Docker** or other containers (backend.md §16). |
-| Access from code | Plain **PDO** (`pdo_mysql`) with prepared statements and bound parameters. **No ORM** and no query builder library. |
-| Migrations | Numbered plain SQL files in `backend/database/migrations/` (`0001_init.sql`, `0002_…sql`), applied in order by `php bin/migrate.php`, which records each file and its checksum in `schema_migrations` (§13). |
-| IDs | **UUID v7 stored as `BINARY(16)`**: sortable by time (so inserts stay fast), not guessable, and compact. PHP makes them (`Uuid::v7()` in `backend/src/Db/Uuid.php`) and converts them to the 36-character text form at the API edge. To query by hand in MySQL: `WHERE id = UUID_TO_BIN('0193f…')`, and `BIN_TO_UUID(id)` to read. Human-facing numbers are separate (§2.3). |
-| Table and column names | `snake_case`, tables plural (`product_variants.stock_on_hand`). The API maps them to `camelCase` JSON (backend.md §4.2). |
-| Text | The database default is `utf8mb4` with `utf8mb4_0900_ai_ci`. Codes (IDs as text, slugs, SKUs, mobiles, token hashes, storage keys) use the `ascii` character set. GSTIN and PAN use `ascii_bin`, so the upper-case pattern checks are case-sensitive. |
-| Money | **Whole paise in `INT`** (₹1,180.00 = `118000`). Never `FLOAT`, never `DECIMAL` in app code. A signed 32-bit integer holds up to ₹2.14 crore per value, which is above any single price or order here; the API rejects anything larger. PHP integers are 64-bit, so paise × basis points never overflows. |
+| Database | **MySQL 8.0+ or MariaDB 10.6+**, InnoDB, `utf8mb4`, managed in phpMyAdmin. Bluehost's exact version is not confirmed: run `SELECT VERSION()` there first. MySQL 5.7 won't do, because it ignores CHECK rules. The SQL must run on both, since XAMPP ships MariaDB: the migrations, the demo data and the tests pass on MariaDB 10.11 and on MySQL 8.0.46. |
+| Access from PHP | PDO with prepared statements; no ORM |
+| Migrations | Numbered `.sql` files in `backend/database/migrations`, tracked in `schema_migrations` (§13) |
+| IDs | UUID v7 in `CHAR(36)`, made in PHP before the insert: sortable by time and not guessable. Human-facing numbers are separate (§2.3). |
+| Table names | `snake_case`, plural (`product_variants`), always typed in lower case: table names are case-sensitive on Bluehost (Linux) but not in XAMPP on Windows |
+| Column names | camelCase (`stockOnHand`). Reserved words such as `key` and `to` go in backticks. |
+| Money | **Whole paise in a signed `INT`** (₹1,180.00 = `118000`). Never `float`, never `decimal` in app code. A 32-bit integer holds up to ₹2.14 crore per value, which is above any single price or order here; the API rejects anything larger. Prices of variants (customer, retailer, cost, MRP) are kept **without GST**. |
 | GST rates | Basis points in `INT` (18% = `1800`) |
 | Quantities | Whole numbers (`INT`) in the product's unit (piece, metre, coil, set) |
-| Time | `DATETIME(3)` holding **UTC**. Every connection runs `SET time_zone = '+00:00'`, so `CURRENT_TIMESTAMP(3)` defaults are UTC too. The frontend shows IST. Calendar-only values (invoice date, expected delivery) use `DATE`. `TIMESTAMP` is not used (it stops in 2038). |
-| Booleans | `BOOLEAN` (`TINYINT(1)`): 1 or 0 |
-| Fixed lists | MySQL `ENUM` columns with the values in §3. Adding a value is a migration. |
+| Time | `DATETIME(6)`, always UTC, shown in IST by the frontend. PHP sets every connection to UTC, because the server's own time zone may differ. Calendar-only values (invoice date, expected delivery) use `DATE`. |
 | Mobile numbers | `+91XXXXXXXXXX` (13 characters), unique per account |
-| Emails | Stored lower-case in a `utf8mb4_bin` column, unique per account. A CHECK refuses upper-case. |
-| State | 2-digit GST state code (`"24"` = Gujarat), checked against the list in the backend (`backend/src/Support/IndianStates.php`) |
+| Emails | Stored lower-case, unique per account |
+| State | 2-digit GST state code (`"24"` = Gujarat), checked by the PHP API against its list; the frontend keeps a copy for its forms |
 | Deleting | Business records (orders, purchases, stock movements, invoices, audit log) are **never deleted**. Products, variants, vendors and staff are archived or deactivated instead. |
 | Copies on orders | Order lines copy name, SKU, HSN, price, GST rate and tax amounts, and orders copy the address and GSTIN, so old orders never change when the catalogue does. |
-
-### 1.1 Connection settings
-
-Set once in `backend/src/Db/Db.php` for every connection (web requests, cron, scripts):
-
-| Setting | Value | Why |
-|---|---|---|
-| DSN | `mysql:host=127.0.0.1;port=3306;dbname=sv_store;charset=utf8mb4` | Full Unicode, including ₹ |
-| `PDO::ATTR_ERRMODE` | `PDO::ERRMODE_EXCEPTION` | A failed query always throws |
-| `PDO::ATTR_EMULATE_PREPARES` | `false` | Real server-side prepared statements |
-| `PDO::ATTR_DEFAULT_FETCH_MODE` | `PDO::FETCH_ASSOC` | |
-| `PDO::MYSQL_ATTR_FOUND_ROWS` | `true` | `rowCount()` counts matched rows, so "0 rows" always means "no row matched" (§8) |
-| `SET time_zone` | `'+00:00'` | All times in UTC |
-| `SET SESSION TRANSACTION ISOLATION LEVEL` | `READ COMMITTED` | Fewer gap locks; every rule in §8 is written for it |
-| `SET SESSION sql_mode` | `STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION` | Bad data is an error, never silently truncated |
-| `SET SESSION innodb_lock_wait_timeout` | `10` | A stuck lock fails in 10 s instead of 50 |
 
 ---
 
@@ -54,14 +35,13 @@ Set once in `backend/src/Db/Db.php` for every connection (web requests, cron, sc
 | Area | Tables |
 |---|---|
 | Store accounts | `users`, `retailer_profiles`, `retailer_documents`, `retailer_review_events`, `addresses`, `user_sessions`, `otp_challenges` |
-| Files | `uploads` (the files themselves are on the server's disk; backend.md §7.10) |
-| Catalogue | `categories`, `brands`, `products`, `product_images`, `product_specs`, `product_variants`, `variant_options`, `slug_redirects` |
+| Files | `uploads` |
+| Catalogue | `categories`, `brands`, `products`, `product_images`, `product_specs`, `product_variants`, `slug_redirects` |
 | Cart | `carts`, `cart_items` (guest carts live in the browser only; see frontend.md §11.3) |
-| Orders and money | `orders`, `order_items`, `order_events`, `payments`, `refunds`, `payment_webhook_events`, `invoices`, `document_sequences`, `order_number_seq` |
-| Stock and buying | `stock_movements`, `vendors`, `purchases`, `purchase_items`, `purchase_number_seq` |
+| Orders and money | `orders`, `order_items`, `order_events`, `payments`, `refunds`, `payment_webhook_events`, `invoices`, `document_sequences` |
+| Stock and buying | `stock_movements`, `vendors`, `purchases`, `purchase_items` |
 | Staff and access | `staff`, `staff_sessions`, `roles`, `permissions`, `role_permissions` |
-| System | `audit_logs`, `notifications`, `cache_revalidations`, `idempotency_keys`, `settings`, `rate_limits`, `job_runs` |
-| Created by the migration runner | `schema_migrations` (file name, checksum, applied at) |
+| System | `audit_logs`, `notifications`, `idempotency_keys`, `settings`, `rate_limits`, `schema_migrations` |
 
 ### 2.2 Relationships
 
@@ -82,10 +62,9 @@ erDiagram
   CATEGORIES ||--o{ CATEGORIES : "parent of"
   CATEGORIES ||--o{ PRODUCTS : groups
   BRANDS ||--o{ PRODUCTS : makes
-  PRODUCTS ||--o{ PRODUCT_VARIANTS : "sold as"
+  PRODUCTS ||--|{ PRODUCT_VARIANTS : "sold as"
   PRODUCTS ||--o{ PRODUCT_IMAGES : shows
   PRODUCTS ||--o{ PRODUCT_SPECS : describes
-  PRODUCT_VARIANTS ||--o{ VARIANT_OPTIONS : "picked by"
   PRODUCT_VARIANTS ||--o{ CART_ITEMS : "in carts"
   PRODUCT_VARIANTS ||--o{ ORDER_ITEMS : "ordered as"
   PRODUCT_VARIANTS ||--o{ STOCK_MOVEMENTS : moves
@@ -100,60 +79,53 @@ erDiagram
 
 ### 2.3 Human-facing numbers
 
-MySQL has no sequences, so numbers come from small helper tables.
-
 | Number | Format | Source | Gaps allowed? |
 |---|---|---|---|
-| Order | `SV-000123` | `INSERT INTO order_number_seq () VALUES ()`, then `LAST_INSERT_ID()` | Yes (an AUTO_INCREMENT value is not given back on rollback) |
-| Purchase | `PUR-000045` | the same, with `purchase_number_seq` | Yes |
-| GST invoice | `SV/26-27/00001` (≤ 16 characters, as GST rules require) | `document_sequences` row per financial year (April–March, IST), taken with `SELECT … FOR UPDATE` | **No.** Invoice numbers must be continuous within a financial year. |
+| Order | `SV-000123` | `document_sequences` row `ORDER`, taken with a row lock | Yes |
+| Purchase | `PUR-000045` | `document_sequences` row `PURCHASE`, taken with a row lock | Yes |
+| GST invoice | `SV/26-27/00001` (≤ 16 characters, as GST rules require) | `document_sequences` row per financial year (April–March, IST), taken with a row lock | **No.** Invoice numbers must be continuous within a financial year. |
 
 ---
 
-## 3. Fixed lists (ENUM values)
+## 3. Enums
 
-| List | Values | Used in |
-|---|---|---|
-| User type | `CUSTOMER`, `RETAILER` | `users.type`, `orders.buyer_type` |
-| Account status | `ACTIVE`, `DISABLED` | `users.status` |
-| Retailer status | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` | `retailer_profiles.status` |
-| Business type | `RETAIL_SHOP`, `ELECTRICAL_CONTRACTOR`, `PANEL_BUILDER`, `OTHER` | |
-| Retailer document kind | `GST_CERTIFICATE`, `PAN_CARD`, `SHOP_PHOTO`, `UDYAM_OR_LICENCE` | |
-| Session scope | `FULL` (normal login), `RETAILER_APPLICATION` (pending/rejected retailer: may only view and re-submit the application) | `user_sessions.scope` |
-| OTP purpose | `SIGNUP`, `PASSWORD_RESET` | |
-| Upload purpose | `RETAILER_DOCUMENT`, `PRODUCT_IMAGE`, `PRODUCT_DATASHEET`, `CATEGORY_IMAGE`, `BRAND_LOGO`, `PURCHASE_INVOICE`, `DELIVERY_PROOF`, `INVOICE_PDF`, `COMPANY_LOGO` | |
-| Upload status | `TEMP` (uploaded, not yet linked), `ATTACHED`, `DELETED` | |
-| Product unit | `PIECE`, `METRE`, `COIL`, `SET` | |
-| Sale mode | `CART` (bought from the cart), `QUOTE` (made to order: "Price on request", no variants or prices; info.md Q3) | `products.sale_mode` |
-| Slug entity | `PRODUCT`, `CATEGORY`, `BRAND` | |
-| Stock movement type | `PURCHASE_RECEIVED`, `ORDER_PLACED`, `ORDER_CANCELLED`, `RETURN`, `ADJUSTMENT` | |
-| Adjustment reason | `DAMAGED`, `COUNT_CORRECTION`, `SAMPLE`, `OTHER` | |
-| Purchase status | `DRAFT`, `RECEIVED`, `CANCELLED` | |
-| Order status | `AWAITING_PAYMENT`, `PLACED`, `CONFIRMED`, `PACKED`, `DISPATCHED`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED` | |
-| Order event kind | `STATUS_CHANGE`, `NOTE`, `PAYMENT`, `REFUND`, `RETURN`, `DELIVERY_UPDATE` | |
-| Payment method | `ONLINE`, `COD` | |
-| Order payment status | `UNPAID`, `PAID`, `REFUND_PENDING`, `REFUNDED` | |
-| Payment provider | `RAZORPAY`, `MANUAL` (COD cash or bank transfer recorded by staff) | |
-| Payment status | `CREATED`, `CAPTURED`, `FAILED` | |
-| Delivery method | `OWN_VEHICLE`, `COURIER`, `TRANSPORT` | |
-| Tax type | `INTRA_STATE` (CGST + SGST), `INTER_STATE` (IGST) | |
-| Actor type | `USER`, `STAFF`, `SYSTEM` | |
-| Staff status | `ACTIVE`, `DEACTIVATED` | |
-| Notification channel | `EMAIL`, `SMS`, `WHATSAPP` | |
-| Notification status | `QUEUED`, `SENT`, `FAILED` | |
-
-The PHP backend keeps the same values as PHP enums (`backend/src/Domain/Enums/*.php`), and the API sends them unchanged (backend.md §4.2).
+| Enum | Values |
+|---|---|
+| `UserType` | `CUSTOMER`, `RETAILER` |
+| `AccountStatus` | `ACTIVE`, `DISABLED` |
+| `RetailerStatus` | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` |
+| `BusinessType` | `RETAIL_SHOP`, `ELECTRICAL_CONTRACTOR`, `PANEL_BUILDER`, `OTHER` |
+| `RetailerDocumentKind` | `GST_CERTIFICATE`, `PAN_CARD`, `SHOP_PHOTO`, `UDYAM_OR_LICENCE` |
+| `SessionScope` | `FULL` (normal login), `RETAILER_APPLICATION` (pending/rejected retailer: may only view and re-submit the application) |
+| `OtpPurpose` | `SIGNUP`, `PASSWORD_RESET` |
+| `UploadPurpose` | `RETAILER_DOCUMENT`, `PRODUCT_IMAGE`, `PRODUCT_DATASHEET`, `CATEGORY_IMAGE`, `BRAND_LOGO`, `PURCHASE_INVOICE`, `DELIVERY_PROOF`, `INVOICE_PDF`, `COMPANY_LOGO` |
+| `UploadStatus` | `TEMP` (uploaded, not yet linked), `ATTACHED`, `DELETED` |
+| `ProductUnit` | `PIECE`, `METRE`, `COIL`, `SET` |
+| `SlugEntity` | `PRODUCT`, `CATEGORY`, `BRAND` |
+| `StockMovementType` | `PURCHASE_RECEIVED`, `ORDER_PLACED`, `ORDER_CANCELLED`, `RETURN`, `ADJUSTMENT` |
+| `AdjustmentReason` | `DAMAGED`, `COUNT_CORRECTION`, `SAMPLE`, `OTHER` |
+| `PurchaseStatus` | `DRAFT`, `RECEIVED`, `CANCELLED` |
+| `OrderStatus` | `AWAITING_PAYMENT`, `PLACED`, `CONFIRMED`, `PACKED`, `DISPATCHED`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED` |
+| `PaymentMethod` | `ONLINE`, `COD` |
+| `OrderPaymentStatus` | `UNPAID`, `PAID`, `REFUND_PENDING`, `REFUNDED` |
+| `PaymentProvider` | `RAZORPAY`, `MANUAL` (COD cash or bank transfer recorded by staff) |
+| `PaymentStatus` | `CREATED`, `CAPTURED`, `FAILED` |
+| `DeliveryMethod` | `OWN_VEHICLE`, `COURIER`, `TRANSPORT` |
+| `TaxType` | `INTRA_STATE` (CGST + SGST), `INTER_STATE` (IGST) |
+| `ActorType` | `USER`, `STAFF`, `SYSTEM` |
+| `StaffStatus` | `ACTIVE`, `DEACTIVATED` |
+| `NotificationChannel` | `EMAIL`, `SMS`, `WHATSAPP` |
+| `NotificationStatus` | `QUEUED`, `SENT`, `FAILED` |
 
 ---
 
 ## 4. Tables in plain words
 
-These are the rules that matter most. The exact columns are in the schema in §5.
+These are the rules that matter most. The exact columns are in the SQL in §5.
 
 **users:** customers and retailers.
 - `type` never changes after sign-up.
 - Login needs `status = ACTIVE`. Retailers also need `retailer_profiles.status = APPROVED` for a `FULL` session.
-- `mobile` and `email` may be empty only after the account is anonymised (§11).
 
 **retailer_profiles:** one per retailer user.
 - `gstin` is unique across all retailers (one GSTIN, one account).
@@ -162,10 +134,10 @@ These are the rules that matter most. The exact columns are in the schema in §5
 - Every status change also writes a `retailer_review_events` row and an `audit_logs` row.
 
 **retailer_documents:** links uploads to a retailer.
-- On re-submission the old document of the same kind gets `superseded_at`, and the new one becomes active.
-- Only one active document per kind (a unique index on a generated column; §7).
+- On re-submission the old document of the same kind gets `supersededAt`, and the new one becomes active.
+- Only one active document per kind (unique index on a generated column, §7).
 
-**addresses:** a user's saved delivery addresses. At most one default per user (a unique index on a generated column; §7).
+**addresses:** a user's saved delivery addresses. At most one default per user (unique index on a generated column, §7).
 
 **user_sessions / staff_sessions:** server-side sessions.
 - Only the SHA-256 hash of the cookie token is stored.
@@ -176,24 +148,23 @@ These are the rules that matter most. The exact columns are in the schema in §5
 - After a correct code, a one-time **verification token** (hashed) is issued. Sign-up and password reset must show it. Sign-up uploads hang off this row until the account exists.
 
 **uploads:** every file anyone uploads.
-- `is_private = 1` for retailer documents, vendor invoices, delivery proofs and invoice PDFs. These files live in `backend/storage/private/`, outside the website, and open only through a permission-checked API request (backend.md §7.10).
-- `storage_key` is the path under `storage/public/` or `storage/private/`. The original file name is kept only as metadata and is never used as a path.
-- `TEMP` files that are never attached are deleted after `expires_at` (24 h).
+- `isPrivate = true` for retailer documents, vendor invoices, delivery proofs and invoice PDFs. These live outside `public_html`, and PHP sends them only after checking the login and permission. Public files go to `public_html/media/`, where PHP can't run.
+- `TEMP` files that are never attached are deleted after `expiresAt` (24 h).
 
-**categories:** two levels at most (enforced by the API). `slug` is unique. `description` is the short line shown under the name on the store.
+**categories:** two levels at most (enforced by the API). `slug` is unique, `name` is not. Deleted only when no product, archived or not, and no subcategory uses it.
 
-**brands:** `name` and `slug` are unique.
+**brands:** `name` and `slug` are unique. Retired with `isActive`, never deleted.
 
 **products:** the item a buyer sees.
-- `is_published` is the "Show on website" switch. The API allows it only when the product has at least one image and, for `CART` products, at least one active variant with both prices (backend.md §7.1).
-- `sale_mode = QUOTE` marks made-to-order items (panels). They have no variants or prices; `lead_time` is required and `quote_types` lists the types shown as chips ("LT panel", "HT panel").
-- `archived_at` hides the product everywhere without deleting it.
-- `search_text` is rebuilt by the API on every save: name, brand, model, category, SKUs and variant labels, lower-cased. A FULLTEXT index makes search fast (§9).
+- `isPublished` is the "Show on website" switch; it can be true only if the product has at least one image, at least one active variant, and both prices on every active variant (checked by the API before publishing).
+- `archivedAt` hides the product everywhere without deleting it.
+- `searchText` is rebuilt by the API on every save, and when its brand or category is renamed or moved: name, brand, model, category and the category above it, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
 - `version` increases on every save; edits must send the version they loaded (optimistic locking, frontend.md §7.4).
 - HSN code and GST rate live on the product and apply to all its variants (info.md §5.2).
 
 **product_variants:** what is actually bought and stocked.
-- `stock_on_hand` is the current stock. It changes **only** together with a `stock_movements` row, in the same transaction.
+- `options` is JSON such as `{"Wattage": "70 W", "Colour temperature": "5700 K"}`. It drives the variant picker and the spec filters on listings.
+- `stockOnHand` is the current stock. It changes **only** together with a `stock_movements` row, in the same transaction.
 - **Prices can be empty until set.** Store staff can add variants without `prices.edit`, so the customer and retailer prices may be empty until a manager sets them. An unpriced variant can't be bought or published.
 - CHECKs:
   - the customer and retailer prices are set together (both empty or both set);
@@ -202,951 +173,855 @@ These are the rules that matter most. The exact columns are in the schema in §5
   - the MRP, when set, is at least the customer price;
   - stock is never below 0.
 
-**variant_options:** the picker values of a variant, one row each: (`Wattage`, `70 W`), (`Colour temperature`, `5700 K`). They drive the variant picker and the spec filters and their counts on listings. The API returns them as an `options` object (`{"Wattage": "70 W"}`). Saving a variant replaces its rows in the same transaction.
-
-**product_images:** ordered photos. `variant_id` is set when a photo belongs to one variant only (frontend.md §6.3).
+**product_images:** ordered photos. `variantId` is set when a photo belongs to one variant only (frontend.md §6.3).
 
 **product_specs:** free name/value rows in display order.
 
 **slug_redirects:** old slugs kept after a rename, so old links redirect with a 308.
 
 **carts / cart_items:** one server cart per logged-in user.
-- Prices are worked out when the cart is read. The only price kept is `seen_unit_price_paise`, the price the buyer last saw, used to show "Price updated" (frontend.md §6.5). It is never used for charging.
+- Prices are worked out when the cart is read. The only price kept is `seenUnitPricePaise`, the price the buyer last saw, used to show "Price updated" (frontend.md §6.5). It is never used for charging.
 - One row per variant in a cart.
 
 **orders:**
 - **Copies at order time:** buyer type, delivery address, invoice GSTIN, tax type and every total.
 - **Current delivery details** (carrier, tracking/LR number, vehicle, e-way bill number, expected date) sit on the order; the full history is in `order_events`.
-- `payment_due_by` is set while the order is `AWAITING_PAYMENT` (a CHECK makes sure).
-- Each lifecycle time (`placed_at`, `confirmed_at` …) is set once when that step happens.
+- `paymentDueBy` is set while the order is `AWAITING_PAYMENT`.
+- Each lifecycle timestamp (`placedAt`, `confirmedAt` …) is set once when that step happens.
 
 **order_items:** an exact copy of what was sold and at what price and tax.
 
 **order_events:** the order timeline.
-- One row per status change, plus staff notes, delivery corrections and payment/refund events.
-- `visible_to_buyer` decides what appears on the buyer's tracking page.
+- One row per status change, plus staff notes and payment/refund events.
+- `visibleToBuyer` decides what appears on the buyer's tracking page.
 
 **payments:** one row per Razorpay order attempt, or per manual payment recorded by staff.
-- A captured payment is unique per `provider_payment_id`.
+- A captured payment is unique per `providerPaymentId`.
 
 **refunds:** in v1, refunds made in the Razorpay dashboard and recorded by staff, with the gateway refund ID.
 
 **payment_webhook_events:** every Razorpay webhook, unique by the event ID, so a repeated delivery is processed only once.
 
-**invoices:** one GST invoice per order, created when the order is dispatched. The number comes from `document_sequences` (gapless, per financial year).
+**invoices:** one GST invoice per order, created when the order is dispatched. The PDF is made on the first download, so `companySnapshot` keeps the company's name, address, GSTIN and bank details as they were at dispatch. The number comes from `document_sequences` (gapless, per financial year).
 
-**document_sequences:** `seq_key` such as `INVOICE:2026-27` with the next value. It is locked with `SELECT … FOR UPDATE` inside the dispatch transaction.
+**document_sequences:** `key` is `ORDER`, `PURCHASE` or `INVOICE:2026-27`, with the next value. The row is locked with `SELECT … FOR UPDATE` inside the transaction that uses the number. A missing row for a new financial year is created first.
 
-**stock_movements:** the stock ledger, append-only (triggers refuse UPDATE and DELETE; §7).
-- `quantity_change` is signed.
-- `stock_after` is the variant stock right after this movement, so history is readable without sums.
+**stock_movements:** the stock ledger, append-only (triggers refuse UPDATE and DELETE).
+- `quantityChange` is signed.
+- `stockAfter` is the variant stock right after this movement, so history is readable without sums.
 - Each row links to the order, purchase or staff member that caused it.
 
 **vendors:** companies stock is bought from. `gstin` is unique when present.
 
 **purchases / purchase_items:** stock purchase entries.
-- A `vendor_invoice_number` can appear only once per vendor among non-cancelled purchases (a unique index on a generated column; §7).
+- A `vendorInvoiceNumber` can appear only once per vendor among non-cancelled purchases (unique index on a generated column, §7).
 - A received purchase is locked.
+- The lines have no order column: their IDs are given out in the order they were typed.
 
 **staff / roles / permissions / role_permissions:** RBAC.
-- `permissions` is seeded from the backend's permission list (`backend/src/Rbac/Permissions.php`) and never edited in the UI.
-- `roles.is_system = 1` marks the Owner role, which can't be edited or deleted.
+- `permissions` is seeded from the backend's permission list and never edited in the UI.
+- `roles.version` increases on every save (optimistic locking).
+- `roles.isSystem = true` marks the Owner role, which can't be edited or deleted.
 
-**audit_logs:** append-only history of sensitive actions (who, what, before/after, when). Triggers refuse UPDATE and DELETE (§7).
+**audit_logs:** append-only history of sensitive actions (who, what, before/after, when). Triggers refuse every UPDATE and DELETE (§7). Don't put buyers' names, mobiles or emails in `before`/`after`, because they could never be removed. The audit writer strips credential fields from nested snapshots before comparing them. Pass only the business fields needed for the event.
 
 **notifications:** an outbox.
 - Rows are written in the same transaction as the business change (e.g. order dispatched).
-- The cron job sends them and records the result, so a crash never loses or double-sends a message.
-
-**cache_revalidations:** an outbox of Next.js cache tags to clear (`product:<id>`, `categories`, `settings:public`). Written in the same transaction as a catalogue or settings change; the backend sends them to the frontend after commit, and cron retries any that fail (backend.md §7.14).
+- PHP tries to send them right after the commit, and a cron script retries the rest every 15 minutes. Whoever sends first claims the row (§8), so two runs don't send the same message. If PHP stops between sending and recording it, that one message can go out twice, but none is lost.
 
 **idempotency_keys:** stores the response of POSTs that carry an `Idempotency-Key`, so a retried request returns the first result instead of acting twice. Kept for 24 h.
 
 **settings:** key → JSON value (§6).
 
-**rate_limits:** one counter per bucket (e.g. "OTP sends for this mobile") with the end of its time window (backend.md §4.9).
-
-**job_runs:** when each cron job last ran, whether it worked, and how many times in a row it failed (backend.md §10).
-
 ---
 
-## 5. Schema (MySQL)
+## 5. Tables (SQL)
 
-Create the database once (as an admin user):
+File `backend/database/migrations/001_tables.sql`. Loaded without errors on MariaDB 10.11 (XAMPP) on 26 Dec 2026; not yet tried on Bluehost.
 
-```sql
-CREATE DATABASE sv_store CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-```
-
-The first migration is below, exactly as it goes into `backend/database/migrations/0001_init.sql`.
-
-**Checked on 26 Dec 2026:** MySQL isn't installed on the development computer yet, so the file was loaded into a throwaway MariaDB 10.4 (the one bundled with XAMPP). All 44 tables, 4 triggers and the CHECKs were created. Then 23 writes that break a rule were tried, and each was refused:
-- bad mobile, upper-case email, missing contact;
-- a second default address, a bad pincode;
-- PAN not matching the GSTIN, a lower-case GSTIN, a rejection without a reason, a second active document of the same kind;
-- a quote product without a lead time, a bad HSN code;
-- prices out of order or half set, a duplicate SKU in other letter case, stock below 0, an adjustment without a reason;
-- an UPDATE or DELETE on either append-only table;
-- a duplicate live vendor invoice;
-- a cart quantity of 0.
-
-The valid writes were all accepted, including a re-used invoice number whose first purchase was cancelled. **Load it into MySQL 8.4 itself before the first release**, because MariaDB and MySQL differ in small ways.
+- PHP fills in `id`, `options` (`{}` when empty, never `[]`) and `searchText`; they have no default.
+- `users.mobile` may be empty only for a deleted, anonymised account (§11).
+- `gstin` and `pan` on `retailer_profiles` compare case-sensitively, so lower case is refused.
+- MySQL returns `SUM()` as text and booleans as 0/1. PHP casts both before sending JSON.
 
 ```sql
--- backend/database/migrations/0001_init.sql
--- MySQL 8.4 LTS · InnoDB · the database default is utf8mb4 / utf8mb4_0900_ai_ci (§1).
--- IDs: UUID v7 in BINARY(16). Times: DATETIME(3) in UTC. Money: INT paise. GST: INT basis points.
+SET time_zone = '+00:00';
 
--- ───────────────────────── Staff and access ─────────────────────────
+CREATE TABLE `users` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `type` ENUM('CUSTOMER', 'RETAILER') NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `mobile` VARCHAR(13) NULL,
+    `mobileVerifiedAt` DATETIME(6) NULL,
+    `email` VARCHAR(254) NOT NULL,
+    `emailVerifiedAt` DATETIME(6) NULL,
+    `passwordHash` VARCHAR(255) NOT NULL,
+    `passwordChangedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `status` ENUM('ACTIVE', 'DISABLED') NOT NULL DEFAULT 'ACTIVE',
+    `failedLoginCount` INTEGER NOT NULL DEFAULT 0,
+    `lockedUntil` DATETIME(6) NULL,
+    `lastLoginAt` DATETIME(6) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE roles (
-  id          BINARY(16)   NOT NULL,
-  name        VARCHAR(60)  NOT NULL,
-  description VARCHAR(200) NULL,
-  is_system   BOOLEAN      NOT NULL DEFAULT FALSE,          -- Owner: locked
-  version     INT          NOT NULL DEFAULT 1,
-  created_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_roles_name (name)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `users_mobile_key`(`mobile`),
+    UNIQUE INDEX `users_email_key`(`email`),
+    INDEX `users_type_createdAt_idx`(`type`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE permissions (
-  perm_key    VARCHAR(60)  CHARACTER SET ascii NOT NULL,    -- "orders.update_status"
-  module      VARCHAR(40)  NOT NULL,                        -- groups the role editor
-  label       VARCHAR(120) NOT NULL,                        -- plain words shown in the CRM
-  description VARCHAR(200) NULL,
-  sort_order  INT          NOT NULL DEFAULT 0,
-  PRIMARY KEY (perm_key)
-) ENGINE=InnoDB;
+CREATE TABLE `retailer_profiles` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `businessName` VARCHAR(160) NOT NULL,
+    `businessType` ENUM('RETAIL_SHOP', 'ELECTRICAL_CONTRACTOR', 'PANEL_BUILDER', 'OTHER') NOT NULL,
+    `gstin` CHAR(15) COLLATE utf8mb4_bin NOT NULL,
+    `pan` CHAR(10) COLLATE utf8mb4_bin NOT NULL,
+    `addressLine1` VARCHAR(160) NOT NULL,
+    `addressLine2` VARCHAR(160) NULL,
+    `city` VARCHAR(80) NOT NULL,
+    `stateCode` CHAR(2) NOT NULL,
+    `pincode` CHAR(6) NOT NULL,
+    `status` ENUM('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED') NOT NULL DEFAULT 'PENDING',
+    `rejectionReason` VARCHAR(500) NULL,
+    `submittedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `submissionCount` INTEGER NOT NULL DEFAULT 1,
+    `reviewedAt` DATETIME(6) NULL,
+    `reviewedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE role_permissions (
-  role_id  BINARY(16)  NOT NULL,
-  perm_key VARCHAR(60) CHARACTER SET ascii NOT NULL,
-  PRIMARY KEY (role_id, perm_key),
-  CONSTRAINT fk_rperm_role FOREIGN KEY (role_id)  REFERENCES roles (id) ON DELETE CASCADE,
-  CONSTRAINT fk_rperm_perm FOREIGN KEY (perm_key) REFERENCES permissions (perm_key) ON DELETE CASCADE
-) ENGINE=InnoDB;
+    UNIQUE INDEX `retailer_profiles_userId_key`(`userId`),
+    UNIQUE INDEX `retailer_profiles_gstin_key`(`gstin`),
+    INDEX `retailer_profiles_status_submittedAt_idx`(`status`, `submittedAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE staff (
-  id                   BINARY(16)   NOT NULL,
-  name                 VARCHAR(120) NOT NULL,
-  email                VARCHAR(254) COLLATE utf8mb4_bin NOT NULL,   -- stored lower-case
-  mobile               CHAR(13)     CHARACTER SET ascii NULL,
-  password_hash        VARCHAR(255) CHARACTER SET ascii NOT NULL,   -- argon2id
-  must_change_password BOOLEAN      NOT NULL DEFAULT TRUE,
-  role_id              BINARY(16)   NOT NULL,
-  status               ENUM('ACTIVE','DEACTIVATED') NOT NULL DEFAULT 'ACTIVE',
-  failed_login_count   INT          NOT NULL DEFAULT 0,
-  locked_until         DATETIME(3)  NULL,
-  last_login_at        DATETIME(3)  NULL,
-  deactivated_at       DATETIME(3)  NULL,
-  created_at           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_staff_email (email),
-  KEY ix_staff_role (role_id),
-  CONSTRAINT fk_staff_role FOREIGN KEY (role_id) REFERENCES roles (id),
-  CONSTRAINT ck_staff_email_lower CHECK (email = LOWER(email))
-) ENGINE=InnoDB;
+CREATE TABLE `retailer_documents` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `retailerProfileId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `kind` ENUM('GST_CERTIFICATE', 'PAN_CARD', 'SHOP_PHOTO', 'UDYAM_OR_LICENCE') NOT NULL,
+    `uploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `supersededAt` DATETIME(6) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE staff_sessions (
-  id           BINARY(16)   NOT NULL,
-  staff_id     BINARY(16)   NOT NULL,
-  token_hash   CHAR(64)     CHARACTER SET ascii NOT NULL,   -- SHA-256 of the cookie value
-  created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  last_seen_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  expires_at   DATETIME(3)  NOT NULL,                       -- absolute limit (12 h)
-  revoked_at   DATETIME(3)  NULL,
-  ip           VARCHAR(45)  CHARACTER SET ascii NULL,
-  user_agent   VARCHAR(300) NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_staff_sessions_token (token_hash),
-  KEY ix_staff_sessions_staff (staff_id, revoked_at),
-  KEY ix_staff_sessions_expires (expires_at),
-  CONSTRAINT fk_staff_sessions_staff FOREIGN KEY (staff_id) REFERENCES staff (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+    UNIQUE INDEX `retailer_documents_uploadId_key`(`uploadId`),
+    INDEX `retailer_documents_retailerProfileId_kind_idx`(`retailerProfileId`, `kind`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- ───────────────────────── Store accounts ─────────────────────────
+CREATE TABLE `retailer_review_events` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `retailerProfileId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `fromStatus` ENUM('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED') NULL,
+    `toStatus` ENUM('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED') NOT NULL,
+    `reason` VARCHAR(500) NULL,
+    `staffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE users (
-  id                  BINARY(16)   NOT NULL,
-  type                ENUM('CUSTOMER','RETAILER') NOT NULL,             -- never changes after sign-up
-  name                VARCHAR(120) NOT NULL,
-  mobile              CHAR(13)     CHARACTER SET ascii NULL,            -- +91XXXXXXXXXX; NULL only after anonymising
-  mobile_verified_at  DATETIME(3)  NULL,
-  email               VARCHAR(254) COLLATE utf8mb4_bin NULL,            -- lower-case; NULL only after anonymising
-  email_verified_at   DATETIME(3)  NULL,
-  password_hash       VARCHAR(255) CHARACTER SET ascii NOT NULL,        -- argon2id
-  password_changed_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  status              ENUM('ACTIVE','DISABLED') NOT NULL DEFAULT 'ACTIVE',
-  failed_login_count  INT          NOT NULL DEFAULT 0,
-  locked_until        DATETIME(3)  NULL,
-  last_login_at       DATETIME(3)  NULL,
-  anonymised_at       DATETIME(3)  NULL,                                -- §11, account deletion request
-  created_at          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_users_mobile (mobile),
-  UNIQUE KEY uq_users_email (email),
-  KEY ix_users_type_created (type, created_at),
-  CONSTRAINT ck_users_contact     CHECK (anonymised_at IS NOT NULL OR (mobile IS NOT NULL AND email IS NOT NULL)),
-  CONSTRAINT ck_users_mobile      CHECK (mobile REGEXP '^[+]91[6-9][0-9]{9}$'),
-  CONSTRAINT ck_users_email_lower CHECK (email = LOWER(email))
-) ENGINE=InnoDB;
+    INDEX `retailer_review_events_retailerProfileId_createdAt_idx`(`retailerProfileId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE otp_challenges (
-  id                      BINARY(16)  NOT NULL,
-  mobile                  CHAR(13)    CHARACTER SET ascii NOT NULL,
-  purpose                 ENUM('SIGNUP','PASSWORD_RESET') NOT NULL,
-  code_hash               CHAR(64)    CHARACTER SET ascii NOT NULL,   -- HMAC-SHA256(code, OTP_SECRET)
-  attempts                INT         NOT NULL DEFAULT 0,
-  expires_at              DATETIME(3) NOT NULL,                       -- code valid 10 min
-  verified_at             DATETIME(3) NULL,
-  verification_token_hash CHAR(64)    CHARACTER SET ascii NULL,       -- issued after a correct code
-  token_expires_at        DATETIME(3) NULL,                           -- 60 min sign-up, 15 min reset
-  token_used_at           DATETIME(3) NULL,
-  ip                      VARCHAR(45) CHARACTER SET ascii NULL,
-  created_at              DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_otp_token (verification_token_hash),
-  KEY ix_otp_mobile (mobile, purpose, created_at)
-) ENGINE=InnoDB;
+CREATE TABLE `addresses` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `label` VARCHAR(40) NULL,
+    `contactName` VARCHAR(120) NOT NULL,
+    `mobile` VARCHAR(13) NOT NULL,
+    `line1` VARCHAR(160) NOT NULL,
+    `line2` VARCHAR(160) NULL,
+    `landmark` VARCHAR(120) NULL,
+    `city` VARCHAR(80) NOT NULL,
+    `stateCode` CHAR(2) NOT NULL,
+    `pincode` CHAR(6) NOT NULL,
+    `isDefault` BOOLEAN NOT NULL DEFAULT false,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE uploads (
-  id                   BINARY(16)   NOT NULL,
-  purpose              ENUM('RETAILER_DOCUMENT','PRODUCT_IMAGE','PRODUCT_DATASHEET','CATEGORY_IMAGE','BRAND_LOGO',
-                            'PURCHASE_INVOICE','DELIVERY_PROOF','INVOICE_PDF','COMPANY_LOGO') NOT NULL,
-  status               ENUM('TEMP','ATTACHED','DELETED') NOT NULL DEFAULT 'TEMP',
-  is_private           BOOLEAN      NOT NULL,
-  storage_key          VARCHAR(300) CHARACTER SET ascii NOT NULL,     -- path under storage/public or storage/private
-  original_name        VARCHAR(200) NOT NULL,                         -- metadata only, never used as a path
-  mime_type            VARCHAR(100) CHARACTER SET ascii NOT NULL,     -- detected from the content, not the name
-  size_bytes           INT          NOT NULL,
-  sha256               CHAR(64)     CHARACTER SET ascii NOT NULL,
-  width                INT          NULL,
-  height               INT          NULL,
-  uploaded_by_staff_id BINARY(16)   NULL,
-  uploaded_by_user_id  BINARY(16)   NULL,
-  otp_challenge_id     BINARY(16)   NULL,                              -- sign-up documents, before the account exists
-  expires_at           DATETIME(3)  NULL,                              -- TEMP files are deleted after this
-  created_at           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_uploads_storage_key (storage_key),
-  KEY ix_uploads_status (status, expires_at),
-  CONSTRAINT fk_uploads_staff FOREIGN KEY (uploaded_by_staff_id) REFERENCES staff (id),
-  CONSTRAINT fk_uploads_user  FOREIGN KEY (uploaded_by_user_id)  REFERENCES users (id),
-  CONSTRAINT fk_uploads_otp   FOREIGN KEY (otp_challenge_id)     REFERENCES otp_challenges (id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+    INDEX `addresses_userId_idx`(`userId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE retailer_profiles (
-  id               BINARY(16)   NOT NULL,
-  user_id          BINARY(16)   NOT NULL,
-  business_name    VARCHAR(160) NOT NULL,
-  business_type    ENUM('RETAIL_SHOP','ELECTRICAL_CONTRACTOR','PANEL_BUILDER','OTHER') NOT NULL,
-  gstin            CHAR(15)     CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  pan              CHAR(10)     CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  address_line1    VARCHAR(160) NOT NULL,
-  address_line2    VARCHAR(160) NULL,
-  city             VARCHAR(80)  NOT NULL,
-  state_code       CHAR(2)      CHARACTER SET ascii NOT NULL,
-  pincode          CHAR(6)      CHARACTER SET ascii NOT NULL,
-  status           ENUM('PENDING','APPROVED','REJECTED','SUSPENDED') NOT NULL DEFAULT 'PENDING',
-  rejection_reason VARCHAR(500) NULL,
-  submitted_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  submission_count INT          NOT NULL DEFAULT 1,
-  reviewed_at      DATETIME(3)  NULL,
-  reviewed_by_id   BINARY(16)   NULL,
-  created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_rp_user (user_id),
-  UNIQUE KEY uq_rp_gstin (gstin),                                        -- one GSTIN, one account
-  KEY ix_rp_queue (status, submitted_at),
-  CONSTRAINT fk_rp_user        FOREIGN KEY (user_id)        REFERENCES users (id),
-  CONSTRAINT fk_rp_reviewed_by FOREIGN KEY (reviewed_by_id) REFERENCES staff (id),
-  CONSTRAINT ck_rp_gstin       CHECK (gstin REGEXP '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'),
-  CONSTRAINT ck_rp_pan_gstin   CHECK (pan = SUBSTRING(gstin, 3, 10)),
-  CONSTRAINT ck_rp_pincode     CHECK (pincode REGEXP '^[1-9][0-9]{5}$'),
-  CONSTRAINT ck_rp_rejection   CHECK (status <> 'REJECTED' OR rejection_reason IS NOT NULL)
-) ENGINE=InnoDB;
+CREATE TABLE `user_sessions` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `scope` ENUM('FULL', 'RETAILER_APPLICATION') NOT NULL DEFAULT 'FULL',
+    `tokenHash` CHAR(64) NOT NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `lastSeenAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `expiresAt` DATETIME(6) NOT NULL,
+    `revokedAt` DATETIME(6) NULL,
+    `ip` VARCHAR(45) NULL,
+    `userAgent` VARCHAR(300) NULL,
 
-CREATE TABLE retailer_documents (
-  id                  BINARY(16)  NOT NULL,
-  retailer_profile_id BINARY(16)  NOT NULL,
-  kind                ENUM('GST_CERTIFICATE','PAN_CARD','SHOP_PHOTO','UDYAM_OR_LICENCE') NOT NULL,
-  upload_id           BINARY(16)  NOT NULL,
-  superseded_at       DATETIME(3) NULL,
-  created_at          DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  active_kind         VARCHAR(20) GENERATED ALWAYS AS (IF(superseded_at IS NULL, kind, NULL)) STORED,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_rd_upload (upload_id),
-  UNIQUE KEY uq_rd_one_active_kind (retailer_profile_id, active_kind),  -- one active document per kind
-  CONSTRAINT fk_rd_profile FOREIGN KEY (retailer_profile_id) REFERENCES retailer_profiles (id),
-  CONSTRAINT fk_rd_upload  FOREIGN KEY (upload_id)           REFERENCES uploads (id)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `user_sessions_tokenHash_key`(`tokenHash`),
+    INDEX `user_sessions_userId_revokedAt_idx`(`userId`, `revokedAt`),
+    INDEX `user_sessions_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE retailer_review_events (
-  id                  BINARY(16)   NOT NULL,
-  retailer_profile_id BINARY(16)   NOT NULL,
-  from_status         ENUM('PENDING','APPROVED','REJECTED','SUSPENDED') NULL,
-  to_status           ENUM('PENDING','APPROVED','REJECTED','SUSPENDED') NOT NULL,
-  reason              VARCHAR(500) NULL,
-  staff_id            BINARY(16)   NULL,                                -- NULL when the retailer re-submitted
-  created_at          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  KEY ix_rre_profile (retailer_profile_id, created_at),
-  CONSTRAINT fk_rre_profile FOREIGN KEY (retailer_profile_id) REFERENCES retailer_profiles (id),
-  CONSTRAINT fk_rre_staff   FOREIGN KEY (staff_id)            REFERENCES staff (id)
-) ENGINE=InnoDB;
+CREATE TABLE `otp_challenges` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `mobile` VARCHAR(13) NOT NULL,
+    `purpose` ENUM('SIGNUP', 'PASSWORD_RESET') NOT NULL,
+    `codeHash` CHAR(64) NOT NULL,
+    `attempts` INTEGER NOT NULL DEFAULT 0,
+    `expiresAt` DATETIME(6) NOT NULL,
+    `verifiedAt` DATETIME(6) NULL,
+    `verificationTokenHash` CHAR(64) NULL,
+    `tokenExpiresAt` DATETIME(6) NULL,
+    `tokenUsedAt` DATETIME(6) NULL,
+    `ip` VARCHAR(45) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE addresses (
-  id           BINARY(16)   NOT NULL,
-  user_id      BINARY(16)   NOT NULL,
-  label        VARCHAR(40)  NULL,                                       -- "Factory", "Shop"
-  contact_name VARCHAR(120) NOT NULL,
-  mobile       CHAR(13)     CHARACTER SET ascii NOT NULL,
-  line1        VARCHAR(160) NOT NULL,
-  line2        VARCHAR(160) NULL,
-  landmark     VARCHAR(120) NULL,
-  city         VARCHAR(80)  NOT NULL,
-  state_code   CHAR(2)      CHARACTER SET ascii NOT NULL,
-  pincode      CHAR(6)      CHARACTER SET ascii NOT NULL,
-  is_default   BOOLEAN      NOT NULL DEFAULT FALSE,
-  created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  default_flag TINYINT      GENERATED ALWAYS AS (IF(is_default, 1, NULL)) STORED,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_addr_one_default (user_id, default_flag),               -- at most one default per user
-  CONSTRAINT fk_addr_user    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT ck_addr_pincode CHECK (pincode REGEXP '^[1-9][0-9]{5}$')
-) ENGINE=InnoDB;
+    UNIQUE INDEX `otp_challenges_verificationTokenHash_key`(`verificationTokenHash`),
+    INDEX `otp_challenges_mobile_purpose_createdAt_idx`(`mobile`, `purpose`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE user_sessions (
-  id           BINARY(16)   NOT NULL,
-  user_id      BINARY(16)   NOT NULL,
-  scope        ENUM('FULL','RETAILER_APPLICATION') NOT NULL DEFAULT 'FULL',
-  token_hash   CHAR(64)     CHARACTER SET ascii NOT NULL,               -- SHA-256 of the cookie value
-  created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  last_seen_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  expires_at   DATETIME(3)  NOT NULL,                                   -- sliding; never past the 90-day hard limit
-  revoked_at   DATETIME(3)  NULL,
-  ip           VARCHAR(45)  CHARACTER SET ascii NULL,
-  user_agent   VARCHAR(300) NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_user_sessions_token (token_hash),
-  KEY ix_user_sessions_user (user_id, revoked_at),
-  KEY ix_user_sessions_expires (expires_at),
-  CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+CREATE TABLE `uploads` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `purpose` ENUM('RETAILER_DOCUMENT', 'PRODUCT_IMAGE', 'PRODUCT_DATASHEET', 'CATEGORY_IMAGE', 'BRAND_LOGO', 'PURCHASE_INVOICE', 'DELIVERY_PROOF', 'INVOICE_PDF', 'COMPANY_LOGO') NOT NULL,
+    `status` ENUM('TEMP', 'ATTACHED', 'DELETED') NOT NULL DEFAULT 'TEMP',
+    `isPrivate` BOOLEAN NOT NULL,
+    `storageKey` VARCHAR(300) NOT NULL,
+    `originalName` VARCHAR(200) NOT NULL,
+    `mimeType` VARCHAR(100) NOT NULL,
+    `sizeBytes` INTEGER NOT NULL,
+    `sha256` CHAR(64) NOT NULL,
+    `width` INTEGER NULL,
+    `height` INTEGER NULL,
+    `uploadedByStaffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `uploadedByUserId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `otpChallengeId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `expiresAt` DATETIME(6) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
--- ───────────────────────── Catalogue ─────────────────────────
+    UNIQUE INDEX `uploads_storageKey_key`(`storageKey`),
+    INDEX `uploads_status_expiresAt_idx`(`status`, `expiresAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE categories (
-  id              BINARY(16)   NOT NULL,
-  parent_id       BINARY(16)   NULL,                                    -- two levels at most (checked by the API)
-  name            VARCHAR(80)  NOT NULL,
-  slug            VARCHAR(100) CHARACTER SET ascii NOT NULL,
-  description     VARCHAR(500) NULL,                                    -- the short line under the name
-  image_upload_id BINARY(16)   NULL,
-  sort_order      INT          NOT NULL DEFAULT 0,
-  is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_categories_slug (slug),
-  UNIQUE KEY uq_categories_image (image_upload_id),
-  KEY ix_categories_parent (parent_id, sort_order),
-  CONSTRAINT fk_categories_parent FOREIGN KEY (parent_id)       REFERENCES categories (id),
-  CONSTRAINT fk_categories_image  FOREIGN KEY (image_upload_id) REFERENCES uploads (id)
-) ENGINE=InnoDB;
+CREATE TABLE `categories` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `parentId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `slug` VARCHAR(100) NOT NULL,
+    `description` VARCHAR(500) NULL,
+    `imageUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
+    `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE brands (
-  id             BINARY(16)   NOT NULL,
-  name           VARCHAR(80)  NOT NULL,
-  slug           VARCHAR(100) CHARACTER SET ascii NOT NULL,
-  logo_upload_id BINARY(16)   NULL,
-  sort_order     INT          NOT NULL DEFAULT 0,
-  is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_brands_name (name),
-  UNIQUE KEY uq_brands_slug (slug),
-  UNIQUE KEY uq_brands_logo (logo_upload_id),
-  CONSTRAINT fk_brands_logo FOREIGN KEY (logo_upload_id) REFERENCES uploads (id)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `categories_slug_key`(`slug`),
+    UNIQUE INDEX `categories_imageUploadId_key`(`imageUploadId`),
+    INDEX `categories_parentId_sortOrder_idx`(`parentId`, `sortOrder`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE products (
-  id                  BINARY(16)    NOT NULL,
-  name                VARCHAR(200)  NOT NULL,
-  slug                VARCHAR(220)  CHARACTER SET ascii NOT NULL,
-  brand_id            BINARY(16)    NOT NULL,
-  category_id         BINARY(16)    NOT NULL,
-  model_number        VARCHAR(80)   NULL,
-  short_description   VARCHAR(300)  NULL,
-  description         TEXT          NULL,                               -- plain text with line breaks; no HTML
-  hsn_code            VARCHAR(8)    CHARACTER SET ascii NOT NULL,       -- 4, 6 or 8 digits
-  gst_rate_bp         INT           NOT NULL,                           -- 1800 = 18%
-  unit                ENUM('PIECE','METRE','COIL','SET') NOT NULL,
-  sale_mode           ENUM('CART','QUOTE') NOT NULL DEFAULT 'CART',     -- QUOTE: made to order, "Price on request"
-  quote_types         JSON          NULL,                               -- QUOTE only: ["LT panel", "HT panel"]
-  lead_time           VARCHAR(60)   NULL,                               -- QUOTE only: "Usually 3–4 weeks"
-  quote_note          VARCHAR(120)  NULL,                               -- QUOTE only: "Site survey and drawing included"
-  is_featured         BOOLEAN       NOT NULL DEFAULT FALSE,             -- shown on the home page
-  is_published        BOOLEAN       NOT NULL DEFAULT FALSE,             -- "Show on website"
-  published_at        DATETIME(3)   NULL,
-  archived_at         DATETIME(3)   NULL,
-  datasheet_upload_id BINARY(16)    NULL,
-  search_text         VARCHAR(2000) NOT NULL DEFAULT '',                -- rebuilt by the API on every save
-  version             INT           NOT NULL DEFAULT 1,
-  updated_by_id       BINARY(16)    NULL,
-  created_at          DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at          DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_products_slug (slug),
-  UNIQUE KEY uq_products_datasheet (datasheet_upload_id),
-  KEY ix_products_category (category_id, is_published),
-  KEY ix_products_brand (brand_id, is_published),
-  KEY ix_products_featured (is_featured, is_published),
-  FULLTEXT KEY ft_products_search (search_text),
-  CONSTRAINT fk_products_brand      FOREIGN KEY (brand_id)            REFERENCES brands (id),
-  CONSTRAINT fk_products_category   FOREIGN KEY (category_id)         REFERENCES categories (id),
-  CONSTRAINT fk_products_datasheet  FOREIGN KEY (datasheet_upload_id) REFERENCES uploads (id),
-  CONSTRAINT fk_products_updated_by FOREIGN KEY (updated_by_id)       REFERENCES staff (id),
-  CONSTRAINT ck_products_gst   CHECK (gst_rate_bp BETWEEN 0 AND 4000),
-  CONSTRAINT ck_products_hsn   CHECK (hsn_code REGEXP '^[0-9]{4}([0-9]{2}){0,2}$'),
-  CONSTRAINT ck_products_quote CHECK (sale_mode = 'CART' OR lead_time IS NOT NULL)
-) ENGINE=InnoDB;
+CREATE TABLE `brands` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `slug` VARCHAR(100) NOT NULL,
+    `logoUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
+    `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE product_variants (
-  id                   BINARY(16)   NOT NULL,
-  product_id           BINARY(16)   NOT NULL,
-  sku                  VARCHAR(40)  CHARACTER SET ascii NOT NULL,
-  label                VARCHAR(120) NOT NULL,              -- "70 W · 5700 K", "1.5 sq mm · Red · 90 m coil"
-  mrp_paise            INT          NULL,
-  customer_price_paise INT          NULL,                  -- excluding GST; empty until a manager sets it
-  retailer_price_paise INT          NULL,                  -- excluding GST, ≤ customer price; set together with it
-  cost_price_paise     INT          NULL,                  -- latest purchase cost, excluding GST
-  stock_on_hand        INT          NOT NULL DEFAULT 0,    -- changed ONLY by StockService, with a stock_movements row
-  low_stock_level      INT          NOT NULL DEFAULT 0,
-  is_active            BOOLEAN      NOT NULL DEFAULT TRUE,
-  sort_order           INT          NOT NULL DEFAULT 0,
-  version              INT          NOT NULL DEFAULT 1,
-  created_at           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_variants_sku (sku),
-  KEY ix_variants_product (product_id, sort_order),
-  CONSTRAINT fk_variants_product FOREIGN KEY (product_id) REFERENCES products (id),
-  CONSTRAINT ck_pv_prices_together     CHECK ((customer_price_paise IS NULL) = (retailer_price_paise IS NULL)),
-  CONSTRAINT ck_pv_prices_positive     CHECK (customer_price_paise IS NULL OR (customer_price_paise > 0 AND retailer_price_paise > 0)),
-  CONSTRAINT ck_pv_retailer_le_customer CHECK (retailer_price_paise <= customer_price_paise),
-  CONSTRAINT ck_pv_mrp                 CHECK (mrp_paise IS NULL OR mrp_paise >= customer_price_paise),
-  CONSTRAINT ck_pv_stock               CHECK (stock_on_hand >= 0),
-  CONSTRAINT ck_pv_low_stock           CHECK (low_stock_level >= 0),
-  CONSTRAINT ck_pv_cost                CHECK (cost_price_paise IS NULL OR cost_price_paise >= 0)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `brands_name_key`(`name`),
+    UNIQUE INDEX `brands_slug_key`(`slug`),
+    UNIQUE INDEX `brands_logoUploadId_key`(`logoUploadId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE variant_options (
-  variant_id BINARY(16)  NOT NULL,
-  name       VARCHAR(60) NOT NULL,                         -- "Wattage"
-  value      VARCHAR(80) NOT NULL,                         -- "70 W"
-  sort_order INT         NOT NULL DEFAULT 0,
-  PRIMARY KEY (variant_id, name),
-  KEY ix_variant_options_filter (name, value, variant_id), -- spec filters and facet counts
-  CONSTRAINT fk_variant_options_variant FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+CREATE TABLE `products` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(200) NOT NULL,
+    `slug` VARCHAR(220) NOT NULL,
+    `brandId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `categoryId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `modelNumber` VARCHAR(80) NULL,
+    `shortDescription` VARCHAR(300) NULL,
+    `description` TEXT NULL,
+    `hsnCode` VARCHAR(8) NOT NULL,
+    `gstRateBp` INTEGER NOT NULL,
+    `unit` ENUM('PIECE', 'METRE', 'COIL', 'SET') NOT NULL,
+    `isFeatured` BOOLEAN NOT NULL DEFAULT false,
+    `isPublished` BOOLEAN NOT NULL DEFAULT false,
+    `publishedAt` DATETIME(6) NULL,
+    `archivedAt` DATETIME(6) NULL,
+    `datasheetUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `searchText` TEXT NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `updatedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE product_images (
-  id         BINARY(16)   NOT NULL,
-  product_id BINARY(16)   NOT NULL,
-  variant_id BINARY(16)   NULL,                            -- set if the photo shows one variant only
-  upload_id  BINARY(16)   NOT NULL,
-  alt        VARCHAR(200) NULL,
-  sort_order INT          NOT NULL DEFAULT 0,              -- the lowest is the main photo
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_product_images_upload (upload_id),
-  KEY ix_product_images_product (product_id, sort_order),
-  CONSTRAINT fk_product_images_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
-  CONSTRAINT fk_product_images_variant FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE SET NULL,
-  CONSTRAINT fk_product_images_upload  FOREIGN KEY (upload_id)  REFERENCES uploads (id)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `products_slug_key`(`slug`),
+    UNIQUE INDEX `products_datasheetUploadId_key`(`datasheetUploadId`),
+    INDEX `products_categoryId_isPublished_idx`(`categoryId`, `isPublished`),
+    INDEX `products_brandId_isPublished_idx`(`brandId`, `isPublished`),
+    INDEX `products_isFeatured_isPublished_idx`(`isFeatured`, `isPublished`),
+    FULLTEXT INDEX `products_searchText_idx`(`searchText`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE product_specs (
-  id         BINARY(16)   NOT NULL,
-  product_id BINARY(16)   NOT NULL,
-  name       VARCHAR(80)  NOT NULL,
-  value      VARCHAR(200) NOT NULL,
-  sort_order INT          NOT NULL DEFAULT 0,
-  PRIMARY KEY (id),
-  KEY ix_product_specs_product (product_id, sort_order),
-  CONSTRAINT fk_product_specs_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+CREATE TABLE `product_images` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `productId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `variantId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `uploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `alt` VARCHAR(200) NULL,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
 
-CREATE TABLE slug_redirects (
-  id         BINARY(16)   NOT NULL,
-  entity     ENUM('PRODUCT','CATEGORY','BRAND') NOT NULL,
-  old_slug   VARCHAR(220) CHARACTER SET ascii NOT NULL,
-  entity_id  BINARY(16)   NOT NULL,
-  created_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_slug_redirects (entity, old_slug)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `product_images_uploadId_key`(`uploadId`),
+    INDEX `product_images_productId_sortOrder_idx`(`productId`, `sortOrder`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- ───────────────────────── Cart ─────────────────────────
+CREATE TABLE `product_specs` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `productId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `value` VARCHAR(200) NOT NULL,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
 
-CREATE TABLE carts (
-  id         BINARY(16)  NOT NULL,
-  user_id    BINARY(16)  NOT NULL,
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_carts_user (user_id),
-  CONSTRAINT fk_carts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+    INDEX `product_specs_productId_sortOrder_idx`(`productId`, `sortOrder`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE cart_items (
-  id                    BINARY(16)  NOT NULL,
-  cart_id               BINARY(16)  NOT NULL,
-  variant_id            BINARY(16)  NOT NULL,
-  quantity              INT         NOT NULL,
-  seen_unit_price_paise INT         NULL,     -- price the buyer last saw: only for the "Price updated" notice, never for charging
-  added_at              DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_cart_items_line (cart_id, variant_id),
-  KEY ix_cart_items_variant (variant_id),
-  CONSTRAINT fk_cart_items_cart    FOREIGN KEY (cart_id)    REFERENCES carts (id) ON DELETE CASCADE,
-  CONSTRAINT fk_cart_items_variant FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE CASCADE,
-  CONSTRAINT ck_cart_items_qty CHECK (quantity BETWEEN 1 AND 9999)
-) ENGINE=InnoDB;
+CREATE TABLE `product_variants` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `productId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `sku` VARCHAR(40) NOT NULL,
+    `label` VARCHAR(120) NOT NULL,
+    `options` JSON NOT NULL,
+    `mrpPaise` INTEGER NULL,
+    `customerPricePaise` INTEGER NULL,
+    `retailerPricePaise` INTEGER NULL,
+    `costPricePaise` INTEGER NULL,
+    `stockOnHand` INTEGER NOT NULL DEFAULT 0,
+    `lowStockLevel` INTEGER NOT NULL DEFAULT 0,
+    `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
--- ───────────────────────── Orders and money ─────────────────────────
+    UNIQUE INDEX `product_variants_sku_key`(`sku`),
+    INDEX `product_variants_productId_sortOrder_idx`(`productId`, `sortOrder`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- Number sources for SV-000123 and PUR-000045 (MySQL has no sequences). Gaps are allowed.
-CREATE TABLE order_number_seq    (n BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, PRIMARY KEY (n)) ENGINE=InnoDB;
-CREATE TABLE purchase_number_seq (n BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, PRIMARY KEY (n)) ENGINE=InnoDB;
+CREATE TABLE `slug_redirects` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `entity` ENUM('PRODUCT', 'CATEGORY', 'BRAND') NOT NULL,
+    `oldSlug` VARCHAR(220) NOT NULL,
+    `entityId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE orders (
-  id                         BINARY(16)   NOT NULL,
-  order_number               VARCHAR(20)  CHARACTER SET ascii NOT NULL,   -- SV-000123
-  user_id                    BINARY(16)   NOT NULL,
-  buyer_type                 ENUM('CUSTOMER','RETAILER') NOT NULL,        -- copy at order time
-  status                     ENUM('AWAITING_PAYMENT','PLACED','CONFIRMED','PACKED','DISPATCHED',
-                                  'OUT_FOR_DELIVERY','DELIVERED','CANCELLED') NOT NULL,
-  payment_method             ENUM('ONLINE','COD') NOT NULL,
-  payment_status             ENUM('UNPAID','PAID','REFUND_PENDING','REFUNDED') NOT NULL DEFAULT 'UNPAID',
-  payment_due_by             DATETIME(3)  NULL,                           -- AWAITING_PAYMENT only
+    UNIQUE INDEX `slug_redirects_entity_oldSlug_key`(`entity`, `oldSlug`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-  -- Totals in paise (copies, never recalculated)
-  subtotal_paise             INT          NOT NULL,                       -- sum of item taxable values
-  delivery_charge_paise      INT          NOT NULL DEFAULT 0,             -- taxable
-  delivery_gst_rate_bp       INT          NOT NULL DEFAULT 0,
-  cgst_paise                 INT          NOT NULL DEFAULT 0,
-  sgst_paise                 INT          NOT NULL DEFAULT 0,
-  igst_paise                 INT          NOT NULL DEFAULT 0,
-  round_off_paise            INT          NOT NULL DEFAULT 0,             -- may be negative
-  total_paise                INT          NOT NULL,
-  tax_type                   ENUM('INTRA_STATE','INTER_STATE') NOT NULL,
-  place_of_supply_state_code CHAR(2)      CHARACTER SET ascii NOT NULL,
+CREATE TABLE `carts` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-  -- Delivery address (copy)
-  ship_name                  VARCHAR(120) NOT NULL,
-  ship_mobile                CHAR(13)     CHARACTER SET ascii NOT NULL,
-  ship_line1                 VARCHAR(160) NOT NULL,
-  ship_line2                 VARCHAR(160) NULL,
-  ship_landmark              VARCHAR(120) NULL,
-  ship_city                  VARCHAR(80)  NOT NULL,
-  ship_state_code            CHAR(2)      CHARACTER SET ascii NOT NULL,
-  ship_pincode               CHAR(6)      CHARACTER SET ascii NOT NULL,
+    UNIQUE INDEX `carts_userId_key`(`userId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-  -- Invoice details (copy)
-  invoice_gstin              CHAR(15)     CHARACTER SET ascii COLLATE ascii_bin NULL,
-  invoice_business_name      VARCHAR(160) NULL,
-  customer_note              VARCHAR(500) NULL,
+CREATE TABLE `cart_items` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `cartId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `variantId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `quantity` INTEGER NOT NULL,
+    `seenUnitPricePaise` INTEGER NULL,
+    `addedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-  -- Lifecycle
-  placed_at                  DATETIME(3)  NULL,
-  confirmed_at               DATETIME(3)  NULL,
-  packed_at                  DATETIME(3)  NULL,
-  dispatched_at              DATETIME(3)  NULL,
-  out_for_delivery_at        DATETIME(3)  NULL,
-  delivered_at               DATETIME(3)  NULL,
-  cancelled_at               DATETIME(3)  NULL,
-  cancelled_by               ENUM('USER','STAFF','SYSTEM') NULL,
-  cancel_reason              VARCHAR(300) NULL,
+    UNIQUE INDEX `cart_items_cartId_variantId_key`(`cartId`, `variantId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-  -- Current delivery details (history in order_events)
-  delivery_method            ENUM('OWN_VEHICLE','COURIER','TRANSPORT') NULL,
-  carrier_name               VARCHAR(80)  NULL,
-  tracking_number            VARCHAR(60)  NULL,                           -- tracking / LR / docket
-  vehicle_number             VARCHAR(20)  NULL,
-  eway_bill_number           CHAR(12)     CHARACTER SET ascii NULL,       -- required at dispatch above ₹50,000
-  expected_delivery_date     DATE         NULL,
-  receiver_name              VARCHAR(120) NULL,
-  delivery_proof_upload_id   BINARY(16)   NULL,
+CREATE TABLE `orders` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderNumber` VARCHAR(20) NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `buyerType` ENUM('CUSTOMER', 'RETAILER') NOT NULL,
+    `status` ENUM('AWAITING_PAYMENT', 'PLACED', 'CONFIRMED', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED') NOT NULL,
+    `paymentMethod` ENUM('ONLINE', 'COD') NOT NULL,
+    `paymentStatus` ENUM('UNPAID', 'PAID', 'REFUND_PENDING', 'REFUNDED') NOT NULL DEFAULT 'UNPAID',
+    `paymentDueBy` DATETIME(6) NULL,
+    `subtotalPaise` INTEGER NOT NULL,
+    `deliveryChargePaise` INTEGER NOT NULL DEFAULT 0,
+    `deliveryGstRateBp` INTEGER NOT NULL DEFAULT 0,
+    `cgstPaise` INTEGER NOT NULL DEFAULT 0,
+    `sgstPaise` INTEGER NOT NULL DEFAULT 0,
+    `igstPaise` INTEGER NOT NULL DEFAULT 0,
+    `roundOffPaise` INTEGER NOT NULL DEFAULT 0,
+    `totalPaise` INTEGER NOT NULL,
+    `taxType` ENUM('INTRA_STATE', 'INTER_STATE') NOT NULL,
+    `placeOfSupplyStateCode` CHAR(2) NOT NULL,
+    `shipName` VARCHAR(120) NOT NULL,
+    `shipMobile` VARCHAR(13) NOT NULL,
+    `shipLine1` VARCHAR(160) NOT NULL,
+    `shipLine2` VARCHAR(160) NULL,
+    `shipLandmark` VARCHAR(120) NULL,
+    `shipCity` VARCHAR(80) NOT NULL,
+    `shipStateCode` CHAR(2) NOT NULL,
+    `shipPincode` CHAR(6) NOT NULL,
+    `invoiceGstin` CHAR(15) NULL,
+    `invoiceBusinessName` VARCHAR(160) NULL,
+    `customerNote` VARCHAR(500) NULL,
+    `placedAt` DATETIME(6) NULL,
+    `confirmedAt` DATETIME(6) NULL,
+    `packedAt` DATETIME(6) NULL,
+    `dispatchedAt` DATETIME(6) NULL,
+    `outForDeliveryAt` DATETIME(6) NULL,
+    `deliveredAt` DATETIME(6) NULL,
+    `cancelledAt` DATETIME(6) NULL,
+    `cancelledBy` ENUM('USER', 'STAFF', 'SYSTEM') NULL,
+    `cancelReason` VARCHAR(300) NULL,
+    `deliveryMethod` ENUM('OWN_VEHICLE', 'COURIER', 'TRANSPORT') NULL,
+    `carrierName` VARCHAR(80) NULL,
+    `trackingNumber` VARCHAR(60) NULL,
+    `vehicleNumber` VARCHAR(20) NULL,
+    `ewayBillNumber` CHAR(12) NULL,
+    `expectedDeliveryDate` DATE NULL,
+    `receiverName` VARCHAR(120) NULL,
+    `deliveryProofUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-  version                    INT          NOT NULL DEFAULT 1,
-  created_at                 DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at                 DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_orders_number (order_number),
-  UNIQUE KEY uq_orders_delivery_proof (delivery_proof_upload_id),
-  KEY ix_orders_user (user_id, created_at),
-  KEY ix_orders_status (status, created_at),
-  KEY ix_orders_payment_status (payment_status, created_at),
-  KEY ix_orders_due (status, payment_due_by),
-  CONSTRAINT fk_orders_user           FOREIGN KEY (user_id)                  REFERENCES users (id),
-  CONSTRAINT fk_orders_delivery_proof FOREIGN KEY (delivery_proof_upload_id) REFERENCES uploads (id),
-  CONSTRAINT ck_orders_total     CHECK (total_paise >= 0),
-  CONSTRAINT ck_orders_ewaybill  CHECK (eway_bill_number REGEXP '^[0-9]{12}$'),
-  CONSTRAINT ck_orders_tax_split CHECK ((tax_type = 'INTRA_STATE' AND igst_paise = 0)
-                                     OR (tax_type = 'INTER_STATE' AND cgst_paise = 0 AND sgst_paise = 0)),
-  CONSTRAINT ck_orders_cancelled CHECK (status <> 'CANCELLED' OR (cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL)),
-  CONSTRAINT ck_orders_due       CHECK (status <> 'AWAITING_PAYMENT' OR payment_due_by IS NOT NULL)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `orders_orderNumber_key`(`orderNumber`),
+    UNIQUE INDEX `orders_deliveryProofUploadId_key`(`deliveryProofUploadId`),
+    INDEX `orders_userId_createdAt_idx`(`userId`, `createdAt`),
+    INDEX `orders_createdAt_idx`(`createdAt`),
+    INDEX `orders_status_createdAt_idx`(`status`, `createdAt`),
+    INDEX `orders_paymentStatus_createdAt_idx`(`paymentStatus`, `createdAt`),
+    INDEX `orders_status_paymentDueBy_idx`(`status`, `paymentDueBy`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE order_items (
-  id                BINARY(16)   NOT NULL,
-  order_id          BINARY(16)   NOT NULL,
-  variant_id        BINARY(16)   NOT NULL,
-  product_name      VARCHAR(200) NOT NULL,
-  variant_label     VARCHAR(120) NOT NULL,
-  sku               VARCHAR(40)  CHARACTER SET ascii NOT NULL,
-  hsn_code          VARCHAR(8)   CHARACTER SET ascii NOT NULL,
-  unit              ENUM('PIECE','METRE','COIL','SET') NOT NULL,
-  quantity          INT          NOT NULL,
-  unit_price_paise  INT          NOT NULL,                  -- excluding GST, for this buyer type
-  gst_rate_bp       INT          NOT NULL,
-  taxable_paise     INT          NOT NULL,                  -- unit price × quantity
-  cgst_paise        INT          NOT NULL DEFAULT 0,
-  sgst_paise        INT          NOT NULL DEFAULT 0,
-  igst_paise        INT          NOT NULL DEFAULT 0,
-  total_paise       INT          NOT NULL,                  -- taxable + taxes
-  returned_quantity INT          NOT NULL DEFAULT 0,
-  PRIMARY KEY (id),
-  KEY ix_order_items_order (order_id),
-  KEY ix_order_items_variant (variant_id),
-  CONSTRAINT fk_order_items_order   FOREIGN KEY (order_id)   REFERENCES orders (id),
-  CONSTRAINT fk_order_items_variant FOREIGN KEY (variant_id) REFERENCES product_variants (id),
-  CONSTRAINT ck_oi_qty      CHECK (quantity > 0),
-  CONSTRAINT ck_oi_returned CHECK (returned_quantity BETWEEN 0 AND quantity),
-  CONSTRAINT ck_oi_math     CHECK (taxable_paise = unit_price_paise * quantity)
-) ENGINE=InnoDB;
+CREATE TABLE `order_items` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `variantId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `productName` VARCHAR(200) NOT NULL,
+    `variantLabel` VARCHAR(120) NOT NULL,
+    `sku` VARCHAR(40) NOT NULL,
+    `hsnCode` VARCHAR(8) NOT NULL,
+    `unit` ENUM('PIECE', 'METRE', 'COIL', 'SET') NOT NULL,
+    `quantity` INTEGER NOT NULL,
+    `unitPricePaise` INTEGER NOT NULL,
+    `gstRateBp` INTEGER NOT NULL,
+    `taxablePaise` INTEGER NOT NULL,
+    `cgstPaise` INTEGER NOT NULL DEFAULT 0,
+    `sgstPaise` INTEGER NOT NULL DEFAULT 0,
+    `igstPaise` INTEGER NOT NULL DEFAULT 0,
+    `totalPaise` INTEGER NOT NULL,
+    `returnedQuantity` INTEGER NOT NULL DEFAULT 0,
 
-CREATE TABLE order_events (
-  id               BINARY(16)   NOT NULL,
-  order_id         BINARY(16)   NOT NULL,
-  kind             ENUM('STATUS_CHANGE','NOTE','PAYMENT','REFUND','RETURN','DELIVERY_UPDATE') NOT NULL,
-  from_status      ENUM('AWAITING_PAYMENT','PLACED','CONFIRMED','PACKED','DISPATCHED',
-                        'OUT_FOR_DELIVERY','DELIVERED','CANCELLED') NULL,
-  to_status        ENUM('AWAITING_PAYMENT','PLACED','CONFIRMED','PACKED','DISPATCHED',
-                        'OUT_FOR_DELIVERY','DELIVERED','CANCELLED') NULL,     -- NULL for notes and payment events
-  note             VARCHAR(500) NULL,
-  data             JSON         NULL,                                         -- e.g. delivery details at dispatch
-  visible_to_buyer BOOLEAN      NOT NULL DEFAULT TRUE,
-  actor_type       ENUM('USER','STAFF','SYSTEM') NOT NULL,
-  staff_id         BINARY(16)   NULL,
-  user_id          BINARY(16)   NULL,
-  created_at       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  KEY ix_order_events_order (order_id, created_at),
-  CONSTRAINT fk_order_events_order FOREIGN KEY (order_id) REFERENCES orders (id),
-  CONSTRAINT fk_order_events_staff FOREIGN KEY (staff_id) REFERENCES staff (id),
-  CONSTRAINT fk_order_events_user  FOREIGN KEY (user_id)  REFERENCES users (id)
-) ENGINE=InnoDB;
+    INDEX `order_items_orderId_idx`(`orderId`),
+    INDEX `order_items_variantId_idx`(`variantId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE payments (
-  id                  BINARY(16)   NOT NULL,
-  order_id            BINARY(16)   NOT NULL,
-  provider            ENUM('RAZORPAY','MANUAL') NOT NULL,                   -- MANUAL: cash / bank transfer recorded by staff
-  provider_order_id   VARCHAR(40)  CHARACTER SET ascii NULL,                -- Razorpay order_…
-  provider_payment_id VARCHAR(40)  CHARACTER SET ascii NULL,                -- Razorpay pay_…
-  amount_paise        INT          NOT NULL,
-  status              ENUM('CREATED','CAPTURED','FAILED') NOT NULL,
-  method              VARCHAR(20)  NULL,                                    -- upi, card, netbanking, cash, bank_transfer
-  failure_reason      VARCHAR(300) NULL,
-  captured_at         DATETIME(3)  NULL,
-  recorded_by_id      BINARY(16)   NULL,                                    -- MANUAL payments
-  reference           VARCHAR(80)  NULL,                                    -- UTR / receipt number for MANUAL
-  created_at          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_payments_provider_order (provider_order_id),
-  UNIQUE KEY uq_payments_provider_payment (provider_payment_id),
-  KEY ix_payments_order (order_id),
-  KEY ix_payments_status (status, created_at),
-  CONSTRAINT fk_payments_order       FOREIGN KEY (order_id)       REFERENCES orders (id),
-  CONSTRAINT fk_payments_recorded_by FOREIGN KEY (recorded_by_id) REFERENCES staff (id),
-  CONSTRAINT ck_payments_amount CHECK (amount_paise > 0)
-) ENGINE=InnoDB;
+CREATE TABLE `order_events` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `fromStatus` ENUM('AWAITING_PAYMENT', 'PLACED', 'CONFIRMED', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED') NULL,
+    `toStatus` ENUM('AWAITING_PAYMENT', 'PLACED', 'CONFIRMED', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED') NULL,
+    `kind` VARCHAR(30) NOT NULL,
+    `note` VARCHAR(500) NULL,
+    `data` JSON NULL,
+    `visibleToBuyer` BOOLEAN NOT NULL DEFAULT true,
+    `actorType` ENUM('USER', 'STAFF', 'SYSTEM') NOT NULL,
+    `staffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE refunds (
-  id                BINARY(16)   NOT NULL,
-  order_id          BINARY(16)   NOT NULL,
-  payment_id        BINARY(16)   NULL,
-  amount_paise      INT          NOT NULL,
-  gateway_refund_id VARCHAR(40)  CHARACTER SET ascii NULL,                  -- Razorpay rfnd_…
-  note              VARCHAR(300) NULL,
-  recorded_by_id    BINARY(16)   NOT NULL,
-  created_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_refunds_gateway (gateway_refund_id),
-  KEY ix_refunds_order (order_id),
-  CONSTRAINT fk_refunds_order       FOREIGN KEY (order_id)       REFERENCES orders (id),
-  CONSTRAINT fk_refunds_payment     FOREIGN KEY (payment_id)     REFERENCES payments (id),
-  CONSTRAINT fk_refunds_recorded_by FOREIGN KEY (recorded_by_id) REFERENCES staff (id),
-  CONSTRAINT ck_refunds_amount CHECK (amount_paise > 0)
-) ENGINE=InnoDB;
+    INDEX `order_events_orderId_createdAt_idx`(`orderId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE payment_webhook_events (
-  id           BINARY(16)   NOT NULL,
-  provider     ENUM('RAZORPAY','MANUAL') NOT NULL,
-  event_id     VARCHAR(80)  CHARACTER SET ascii NOT NULL,                   -- x-razorpay-event-id
-  event_type   VARCHAR(60)  CHARACTER SET ascii NOT NULL,
-  payload      JSON         NOT NULL,
-  received_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  processed_at DATETIME(3)  NULL,
-  error        VARCHAR(500) NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_webhook_event (event_id),
-  KEY ix_webhook_processed (processed_at)
-) ENGINE=InnoDB;
+CREATE TABLE `payments` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `provider` ENUM('RAZORPAY', 'MANUAL') NOT NULL,
+    `providerOrderId` VARCHAR(40) NULL,
+    `providerPaymentId` VARCHAR(40) NULL,
+    `amountPaise` INTEGER NOT NULL,
+    `status` ENUM('CREATED', 'CAPTURED', 'FAILED') NOT NULL,
+    `method` VARCHAR(20) NULL,
+    `failureReason` VARCHAR(300) NULL,
+    `capturedAt` DATETIME(6) NULL,
+    `recordedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `reference` VARCHAR(80) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE invoices (
-  id             BINARY(16)  NOT NULL,
-  order_id       BINARY(16)  NOT NULL,
-  invoice_number VARCHAR(16) CHARACTER SET ascii NOT NULL,                  -- SV/26-27/00001
-  financial_year CHAR(7)     CHARACTER SET ascii NOT NULL,                  -- 2026-27
-  seq_no         INT         NOT NULL,
-  invoice_date   DATE        NOT NULL,
-  pdf_upload_id  BINARY(16)  NULL,                                          -- filled by the cron job after rendering
-  created_at     DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_invoices_order (order_id),
-  UNIQUE KEY uq_invoices_number (invoice_number),
-  UNIQUE KEY uq_invoices_fy_seq (financial_year, seq_no),
-  UNIQUE KEY uq_invoices_pdf (pdf_upload_id),
-  CONSTRAINT fk_invoices_order FOREIGN KEY (order_id)      REFERENCES orders (id),
-  CONSTRAINT fk_invoices_pdf   FOREIGN KEY (pdf_upload_id) REFERENCES uploads (id)
-) ENGINE=InnoDB;
+    INDEX `payments_providerOrderId_idx`(`providerOrderId`),
+    UNIQUE INDEX `payments_providerPaymentId_key`(`providerPaymentId`),
+    INDEX `payments_orderId_idx`(`orderId`),
+    INDEX `payments_status_createdAt_idx`(`status`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE document_sequences (
-  seq_key    VARCHAR(40) CHARACTER SET ascii NOT NULL,                      -- INVOICE:2026-27
-  next_value INT         NOT NULL DEFAULT 1,
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (seq_key)
-) ENGINE=InnoDB;
+CREATE TABLE `refunds` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `paymentId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `amountPaise` INTEGER NOT NULL,
+    `gatewayRefundId` VARCHAR(40) NULL,
+    `note` VARCHAR(300) NULL,
+    `recordedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
--- ───────────────────────── Stock and buying ─────────────────────────
+    UNIQUE INDEX `refunds_gatewayRefundId_key`(`gatewayRefundId`),
+    INDEX `refunds_orderId_idx`(`orderId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE vendors (
-  id             BINARY(16)   NOT NULL,
-  name           VARCHAR(160) NOT NULL,
-  contact_person VARCHAR(120) NULL,
-  mobile         CHAR(13)     CHARACTER SET ascii NULL,
-  email          VARCHAR(254) NULL,
-  gstin          CHAR(15)     CHARACTER SET ascii COLLATE ascii_bin NULL,
-  address_line1  VARCHAR(160) NULL,
-  city           VARCHAR(80)  NULL,
-  state_code     CHAR(2)      CHARACTER SET ascii NULL,
-  pincode        CHAR(6)      CHARACTER SET ascii NULL,
-  notes          VARCHAR(500) NULL,
-  is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_vendors_gstin (gstin),
-  KEY ix_vendors_name (name)
-) ENGINE=InnoDB;
+CREATE TABLE `payment_webhook_events` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `provider` ENUM('RAZORPAY', 'MANUAL') NOT NULL,
+    `eventId` VARCHAR(80) NOT NULL,
+    `eventType` VARCHAR(60) NOT NULL,
+    `payload` JSON NOT NULL,
+    `receivedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `processedAt` DATETIME(6) NULL,
+    `error` VARCHAR(500) NULL,
 
-CREATE TABLE purchases (
-  id                    BINARY(16)   NOT NULL,
-  purchase_number       VARCHAR(20)  CHARACTER SET ascii NOT NULL,          -- PUR-000045
-  vendor_id             BINARY(16)   NOT NULL,
-  vendor_invoice_number VARCHAR(40)  NOT NULL,
-  vendor_invoice_date   DATE         NOT NULL,
-  status                ENUM('DRAFT','RECEIVED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
-  subtotal_paise        INT          NOT NULL DEFAULT 0,
-  tax_paise             INT          NOT NULL DEFAULT 0,
-  total_paise           INT          NOT NULL DEFAULT 0,
-  invoice_upload_id     BINARY(16)   NULL,
-  notes                 VARCHAR(500) NULL,
-  created_by_id         BINARY(16)   NOT NULL,
-  received_by_id        BINARY(16)   NULL,
-  received_at           DATETIME(3)  NULL,
-  cancelled_at          DATETIME(3)  NULL,
-  version               INT          NOT NULL DEFAULT 1,
-  created_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at            DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  active_invoice_number VARCHAR(40)  GENERATED ALWAYS AS (IF(status <> 'CANCELLED', vendor_invoice_number, NULL)) STORED,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_purchases_number (purchase_number),
-  UNIQUE KEY uq_purchases_invoice_file (invoice_upload_id),
-  UNIQUE KEY uq_purchases_vendor_invoice (vendor_id, active_invoice_number),  -- once per vendor, ignoring cancelled
-  KEY ix_purchases_status (status, created_at),
-  KEY ix_purchases_vendor (vendor_id, created_at),
-  CONSTRAINT fk_purchases_vendor      FOREIGN KEY (vendor_id)         REFERENCES vendors (id),
-  CONSTRAINT fk_purchases_invoice     FOREIGN KEY (invoice_upload_id) REFERENCES uploads (id),
-  CONSTRAINT fk_purchases_created_by  FOREIGN KEY (created_by_id)     REFERENCES staff (id),
-  CONSTRAINT fk_purchases_received_by FOREIGN KEY (received_by_id)    REFERENCES staff (id)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `payment_webhook_events_eventId_key`(`eventId`),
+    INDEX `payment_webhook_events_processedAt_idx`(`processedAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE purchase_items (
-  id               BINARY(16) NOT NULL,
-  purchase_id      BINARY(16) NOT NULL,
-  variant_id       BINARY(16) NOT NULL,
-  quantity         INT        NOT NULL,
-  cost_price_paise INT        NOT NULL,                                     -- per unit, excluding GST
-  gst_rate_bp      INT        NOT NULL,
-  taxable_paise    INT        NOT NULL,
-  tax_paise        INT        NOT NULL,
-  total_paise      INT        NOT NULL,
-  PRIMARY KEY (id),
-  KEY ix_purchase_items_purchase (purchase_id),
-  KEY ix_purchase_items_variant (variant_id),
-  CONSTRAINT fk_purchase_items_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id) ON DELETE CASCADE,
-  CONSTRAINT fk_purchase_items_variant  FOREIGN KEY (variant_id)  REFERENCES product_variants (id),
-  CONSTRAINT ck_pi_qty  CHECK (quantity > 0),
-  CONSTRAINT ck_pi_cost CHECK (cost_price_paise >= 0)
-) ENGINE=InnoDB;
+CREATE TABLE `invoices` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `invoiceNumber` VARCHAR(16) NOT NULL,
+    `financialYear` CHAR(7) NOT NULL,
+    `sequence` INTEGER NOT NULL,
+    `invoiceDate` DATE NOT NULL,
+    `companySnapshot` JSON NOT NULL,
+    `pdfUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE stock_movements (
-  id                BINARY(16)   NOT NULL,
-  variant_id        BINARY(16)   NOT NULL,
-  type              ENUM('PURCHASE_RECEIVED','ORDER_PLACED','ORDER_CANCELLED','RETURN','ADJUSTMENT') NOT NULL,
-  quantity_change   INT          NOT NULL,                                   -- + in, − out; never 0
-  stock_after       INT          NOT NULL,                                   -- variant stock right after this row
-  adjustment_reason ENUM('DAMAGED','COUNT_CORRECTION','SAMPLE','OTHER') NULL,
-  note              VARCHAR(300) NULL,
-  order_id          BINARY(16)   NULL,
-  purchase_id       BINARY(16)   NULL,
-  staff_id          BINARY(16)   NULL,
-  created_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  KEY ix_stock_movements_variant (variant_id, created_at),
-  KEY ix_stock_movements_order (order_id),
-  KEY ix_stock_movements_purchase (purchase_id),
-  CONSTRAINT fk_stock_movements_variant  FOREIGN KEY (variant_id)  REFERENCES product_variants (id),
-  CONSTRAINT fk_stock_movements_order    FOREIGN KEY (order_id)    REFERENCES orders (id),
-  CONSTRAINT fk_stock_movements_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
-  CONSTRAINT fk_stock_movements_staff    FOREIGN KEY (staff_id)    REFERENCES staff (id),
-  CONSTRAINT ck_sm_nonzero CHECK (quantity_change <> 0),
-  CONSTRAINT ck_sm_after   CHECK (stock_after >= 0),
-  CONSTRAINT ck_sm_reason  CHECK (type <> 'ADJUSTMENT' OR adjustment_reason IS NOT NULL)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `invoices_orderId_key`(`orderId`),
+    UNIQUE INDEX `invoices_invoiceNumber_key`(`invoiceNumber`),
+    UNIQUE INDEX `invoices_pdfUploadId_key`(`pdfUploadId`),
+    UNIQUE INDEX `invoices_financialYear_sequence_key`(`financialYear`, `sequence`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- ───────────────────────── System ─────────────────────────
+CREATE TABLE `document_sequences` (
+    `key` VARCHAR(40) NOT NULL,
+    `nextValue` INTEGER NOT NULL DEFAULT 1,
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE audit_logs (
-  id          BINARY(16)   NOT NULL,
-  actor_type  ENUM('USER','STAFF','SYSTEM') NOT NULL,
-  staff_id    BINARY(16)   NULL,
-  user_id     BINARY(16)   NULL,
-  action      VARCHAR(60)  CHARACTER SET ascii NOT NULL,      -- "variant.prices_changed"
-  entity_type VARCHAR(40)  CHARACTER SET ascii NOT NULL,      -- "product_variant"
-  entity_id   VARCHAR(40)  CHARACTER SET ascii NOT NULL,
-  before_json JSON         NULL,                              -- only the changed fields
-  after_json  JSON         NULL,
-  ip          VARCHAR(45)  CHARACTER SET ascii NULL,
-  user_agent  VARCHAR(300) NULL,
-  request_id  VARCHAR(40)  CHARACTER SET ascii NULL,
-  created_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  KEY ix_audit_entity (entity_type, entity_id, created_at),
-  KEY ix_audit_staff (staff_id, created_at),
-  KEY ix_audit_created (created_at),
-  CONSTRAINT fk_audit_staff FOREIGN KEY (staff_id) REFERENCES staff (id),
-  CONSTRAINT fk_audit_user  FOREIGN KEY (user_id)  REFERENCES users (id)
-) ENGINE=InnoDB;
+    PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE notifications (
-  id         BINARY(16)   NOT NULL,
-  channel    ENUM('EMAIL','SMS','WHATSAPP') NOT NULL,
-  template   VARCHAR(60)  CHARACTER SET ascii NOT NULL,       -- "order.dispatched"
-  recipient  VARCHAR(254) NOT NULL,                           -- email or +91 mobile
-  user_id    BINARY(16)   NULL,
-  order_id   BINARY(16)   NULL,
-  payload    JSON         NOT NULL,
-  status     ENUM('QUEUED','SENT','FAILED') NOT NULL DEFAULT 'QUEUED',
-  attempts   INT          NOT NULL DEFAULT 0,
-  last_error VARCHAR(500) NULL,
-  send_after DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  sent_at    DATETIME(3)  NULL,
-  created_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (id),
-  KEY ix_notifications_due (status, send_after),
-  CONSTRAINT fk_notifications_user  FOREIGN KEY (user_id)  REFERENCES users (id),
-  CONSTRAINT fk_notifications_order FOREIGN KEY (order_id) REFERENCES orders (id)
-) ENGINE=InnoDB;
+CREATE TABLE `stock_movements` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `variantId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `type` ENUM('PURCHASE_RECEIVED', 'ORDER_PLACED', 'ORDER_CANCELLED', 'RETURN', 'ADJUSTMENT') NOT NULL,
+    `quantityChange` INTEGER NOT NULL,
+    `stockAfter` INTEGER NOT NULL,
+    `adjustmentReason` ENUM('DAMAGED', 'COUNT_CORRECTION', 'SAMPLE', 'OTHER') NULL,
+    `note` VARCHAR(300) NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `purchaseId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `staffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-CREATE TABLE cache_revalidations (
-  tag        VARCHAR(200) CHARACTER SET ascii NOT NULL,       -- "product:<id>", "categories", "settings:public"
-  attempts   INT          NOT NULL DEFAULT 0,
-  created_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (tag)
-) ENGINE=InnoDB;
+    INDEX `stock_movements_variantId_createdAt_idx`(`variantId`, `createdAt`),
+    INDEX `stock_movements_orderId_idx`(`orderId`),
+    INDEX `stock_movements_purchaseId_idx`(`purchaseId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE idempotency_keys (
-  scope           VARCHAR(120) CHARACTER SET ascii NOT NULL,  -- "user:<id>:POST /store/orders"
-  idem_key        VARCHAR(80)  CHARACTER SET ascii NOT NULL,  -- UUID sent by the client
-  request_hash    CHAR(64)     CHARACTER SET ascii NOT NULL,  -- same key + different body = error
-  response_status INT          NULL,                          -- NULL while the first request is still running
-  response_body   JSON         NULL,
-  created_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  expires_at      DATETIME(3)  NOT NULL,                      -- 24 h
-  PRIMARY KEY (scope, idem_key),
-  KEY ix_idempotency_expires (expires_at)
-) ENGINE=InnoDB;
+CREATE TABLE `vendors` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(160) NOT NULL,
+    `contactPerson` VARCHAR(120) NULL,
+    `mobile` VARCHAR(13) NULL,
+    `email` VARCHAR(254) NULL,
+    `gstin` CHAR(15) NULL,
+    `addressLine1` VARCHAR(160) NULL,
+    `city` VARCHAR(80) NULL,
+    `stateCode` CHAR(2) NULL,
+    `pincode` CHAR(6) NULL,
+    `notes` VARCHAR(500) NULL,
+    `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE settings (
-  setting_key   VARCHAR(60) CHARACTER SET ascii NOT NULL,
-  value         JSON        NOT NULL,
-  updated_by_id BINARY(16)  NULL,
-  updated_at    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (setting_key),
-  CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by_id) REFERENCES staff (id)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `vendors_gstin_key`(`gstin`),
+    INDEX `vendors_name_idx`(`name`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE rate_limits (
-  bucket         VARCHAR(190) CHARACTER SET ascii NOT NULL,   -- "otp_send:mobile:+919998320254"
-  hits           INT          NOT NULL DEFAULT 0,
-  window_ends_at DATETIME(3)  NOT NULL,
-  PRIMARY KEY (bucket),
-  KEY ix_rate_limits_window (window_ends_at)
-) ENGINE=InnoDB;
+CREATE TABLE `purchases` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `purchaseNumber` VARCHAR(20) NOT NULL,
+    `vendorId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `vendorInvoiceNumber` VARCHAR(40) NOT NULL,
+    `vendorInvoiceDate` DATE NOT NULL,
+    `status` ENUM('DRAFT', 'RECEIVED', 'CANCELLED') NOT NULL DEFAULT 'DRAFT',
+    `subtotalPaise` INTEGER NOT NULL DEFAULT 0,
+    `taxPaise` INTEGER NOT NULL DEFAULT 0,
+    `totalPaise` INTEGER NOT NULL DEFAULT 0,
+    `invoiceUploadId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `notes` VARCHAR(500) NULL,
+    `createdById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `receivedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `receivedAt` DATETIME(6) NULL,
+    `cancelledAt` DATETIME(6) NULL,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
-CREATE TABLE job_runs (
-  job_name             VARCHAR(60)  CHARACTER SET ascii NOT NULL,   -- "orders.expire-unpaid"
-  last_started_at      DATETIME(3)  NULL,
-  last_finished_at     DATETIME(3)  NULL,
-  last_status          ENUM('OK','FAILED') NULL,
-  consecutive_failures INT          NOT NULL DEFAULT 0,
-  last_error           VARCHAR(500) NULL,
-  PRIMARY KEY (job_name)
-) ENGINE=InnoDB;
+    UNIQUE INDEX `purchases_purchaseNumber_key`(`purchaseNumber`),
+    UNIQUE INDEX `purchases_invoiceUploadId_key`(`invoiceUploadId`),
+    INDEX `purchases_status_createdAt_idx`(`status`, `createdAt`),
+    INDEX `purchases_vendorId_createdAt_idx`(`vendorId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- ───────────────────────── Append-only tables ─────────────────────────
--- Single-statement triggers (no BEGIN … END), so the migration runner can split on ';'.
+CREATE TABLE `purchase_items` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `purchaseId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `variantId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `quantity` INTEGER NOT NULL,
+    `costPricePaise` INTEGER NOT NULL,
+    `gstRateBp` INTEGER NOT NULL,
+    `taxablePaise` INTEGER NOT NULL,
+    `taxPaise` INTEGER NOT NULL,
+    `totalPaise` INTEGER NOT NULL,
 
-CREATE TRIGGER tr_audit_logs_no_update BEFORE UPDATE ON audit_logs FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_logs is append-only';
-CREATE TRIGGER tr_audit_logs_no_delete BEFORE DELETE ON audit_logs FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_logs is append-only';
-CREATE TRIGGER tr_stock_movements_no_update BEFORE UPDATE ON stock_movements FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stock_movements is append-only';
-CREATE TRIGGER tr_stock_movements_no_delete BEFORE DELETE ON stock_movements FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stock_movements is append-only';
+    INDEX `purchase_items_purchaseId_idx`(`purchaseId`),
+    INDEX `purchase_items_variantId_idx`(`variantId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `staff` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `email` VARCHAR(254) NOT NULL,
+    `mobile` VARCHAR(13) NULL,
+    `passwordHash` VARCHAR(255) NOT NULL,
+    `mustChangePassword` BOOLEAN NOT NULL DEFAULT true,
+    `roleId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `status` ENUM('ACTIVE', 'DEACTIVATED') NOT NULL DEFAULT 'ACTIVE',
+    `failedLoginCount` INTEGER NOT NULL DEFAULT 0,
+    `lockedUntil` DATETIME(6) NULL,
+    `lastLoginAt` DATETIME(6) NULL,
+    `deactivatedAt` DATETIME(6) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
+    UNIQUE INDEX `staff_email_key`(`email`),
+    INDEX `staff_roleId_idx`(`roleId`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `staff_sessions` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `staffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `tokenHash` CHAR(64) NOT NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `lastSeenAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `expiresAt` DATETIME(6) NOT NULL,
+    `revokedAt` DATETIME(6) NULL,
+    `ip` VARCHAR(45) NULL,
+    `userAgent` VARCHAR(300) NULL,
+
+    UNIQUE INDEX `staff_sessions_tokenHash_key`(`tokenHash`),
+    INDEX `staff_sessions_staffId_revokedAt_idx`(`staffId`, `revokedAt`),
+    INDEX `staff_sessions_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `roles` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `name` VARCHAR(60) NOT NULL,
+    `description` VARCHAR(200) NULL,
+    `isSystem` BOOLEAN NOT NULL DEFAULT false,
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
+    UNIQUE INDEX `roles_name_key`(`name`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `permissions` (
+    `key` VARCHAR(60) NOT NULL,
+    `module` VARCHAR(40) NOT NULL,
+    `label` VARCHAR(120) NOT NULL,
+    `description` VARCHAR(200) NULL,
+    `sortOrder` INTEGER NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `role_permissions` (
+    `roleId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `permissionKey` VARCHAR(60) NOT NULL,
+
+    PRIMARY KEY (`roleId`, `permissionKey`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `audit_logs` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `actorType` ENUM('USER', 'STAFF', 'SYSTEM') NOT NULL,
+    `staffId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `action` VARCHAR(60) NOT NULL,
+    `entityType` VARCHAR(40) NOT NULL,
+    `entityId` VARCHAR(40) NOT NULL,
+    `before` JSON NULL,
+    `after` JSON NULL,
+    `ip` VARCHAR(45) NULL,
+    `userAgent` VARCHAR(300) NULL,
+    `requestId` VARCHAR(40) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+
+    INDEX `audit_logs_entityType_entityId_createdAt_idx`(`entityType`, `entityId`, `createdAt`),
+    INDEX `audit_logs_staffId_createdAt_idx`(`staffId`, `createdAt`),
+    INDEX `audit_logs_createdAt_idx`(`createdAt`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `notifications` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `channel` ENUM('EMAIL', 'SMS', 'WHATSAPP') NOT NULL,
+    `template` VARCHAR(60) NOT NULL,
+    `to` VARCHAR(254) NOT NULL,
+    `userId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `orderId` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `payload` JSON NOT NULL,
+    `status` ENUM('QUEUED', 'SENT', 'FAILED') NOT NULL DEFAULT 'QUEUED',
+    `attempts` INTEGER NOT NULL DEFAULT 0,
+    `lastError` VARCHAR(500) NULL,
+    `sendAfter` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `sentAt` DATETIME(6) NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+
+    INDEX `notifications_status_sendAfter_idx`(`status`, `sendAfter`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `idempotency_keys` (
+    `scope` VARCHAR(120) NOT NULL,
+    `key` VARCHAR(80) NOT NULL,
+    `requestHash` CHAR(64) NOT NULL,
+    `responseStatus` INTEGER NULL,
+    `responseBody` JSON NULL,
+    `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `expiresAt` DATETIME(6) NOT NULL,
+
+    INDEX `idempotency_keys_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`scope`, `key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `settings` (
+    `key` VARCHAR(60) NOT NULL,
+    `value` JSON NOT NULL,
+    `updatedById` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
+    PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `rate_limits` (
+    `key` VARCHAR(200) NOT NULL,
+    `points` INTEGER NOT NULL,
+    `expiresAt` DATETIME(6) NOT NULL,
+
+    INDEX `rate_limits_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+ALTER TABLE `retailer_profiles` ADD CONSTRAINT `retailer_profiles_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `retailer_profiles` ADD CONSTRAINT `retailer_profiles_reviewedById_fkey` FOREIGN KEY (`reviewedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `retailer_documents` ADD CONSTRAINT `retailer_documents_retailerProfileId_fkey` FOREIGN KEY (`retailerProfileId`) REFERENCES `retailer_profiles`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `retailer_documents` ADD CONSTRAINT `retailer_documents_uploadId_fkey` FOREIGN KEY (`uploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `retailer_review_events` ADD CONSTRAINT `retailer_review_events_retailerProfileId_fkey` FOREIGN KEY (`retailerProfileId`) REFERENCES `retailer_profiles`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `retailer_review_events` ADD CONSTRAINT `retailer_review_events_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `addresses` ADD CONSTRAINT `addresses_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `user_sessions` ADD CONSTRAINT `user_sessions_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE;
+ALTER TABLE `uploads` ADD CONSTRAINT `uploads_uploadedByStaffId_fkey` FOREIGN KEY (`uploadedByStaffId`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `uploads` ADD CONSTRAINT `uploads_uploadedByUserId_fkey` FOREIGN KEY (`uploadedByUserId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `uploads` ADD CONSTRAINT `uploads_otpChallengeId_fkey` FOREIGN KEY (`otpChallengeId`) REFERENCES `otp_challenges`(`id`) ON DELETE SET NULL;
+ALTER TABLE `categories` ADD CONSTRAINT `categories_parentId_fkey` FOREIGN KEY (`parentId`) REFERENCES `categories`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `categories` ADD CONSTRAINT `categories_imageUploadId_fkey` FOREIGN KEY (`imageUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `brands` ADD CONSTRAINT `brands_logoUploadId_fkey` FOREIGN KEY (`logoUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `products` ADD CONSTRAINT `products_brandId_fkey` FOREIGN KEY (`brandId`) REFERENCES `brands`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `products` ADD CONSTRAINT `products_categoryId_fkey` FOREIGN KEY (`categoryId`) REFERENCES `categories`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `products` ADD CONSTRAINT `products_datasheetUploadId_fkey` FOREIGN KEY (`datasheetUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `products` ADD CONSTRAINT `products_updatedById_fkey` FOREIGN KEY (`updatedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `product_images` ADD CONSTRAINT `product_images_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE;
+ALTER TABLE `product_images` ADD CONSTRAINT `product_images_variantId_fkey` FOREIGN KEY (`variantId`) REFERENCES `product_variants`(`id`) ON DELETE SET NULL;
+ALTER TABLE `product_images` ADD CONSTRAINT `product_images_uploadId_fkey` FOREIGN KEY (`uploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `product_specs` ADD CONSTRAINT `product_specs_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE CASCADE;
+ALTER TABLE `product_variants` ADD CONSTRAINT `product_variants_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `carts` ADD CONSTRAINT `carts_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE;
+ALTER TABLE `cart_items` ADD CONSTRAINT `cart_items_cartId_fkey` FOREIGN KEY (`cartId`) REFERENCES `carts`(`id`) ON DELETE CASCADE;
+ALTER TABLE `cart_items` ADD CONSTRAINT `cart_items_variantId_fkey` FOREIGN KEY (`variantId`) REFERENCES `product_variants`(`id`) ON DELETE CASCADE;
+ALTER TABLE `orders` ADD CONSTRAINT `orders_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `orders` ADD CONSTRAINT `orders_deliveryProofUploadId_fkey` FOREIGN KEY (`deliveryProofUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `order_items` ADD CONSTRAINT `order_items_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `order_items` ADD CONSTRAINT `order_items_variantId_fkey` FOREIGN KEY (`variantId`) REFERENCES `product_variants`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `order_events` ADD CONSTRAINT `order_events_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `order_events` ADD CONSTRAINT `order_events_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `order_events` ADD CONSTRAINT `order_events_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `payments` ADD CONSTRAINT `payments_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `payments` ADD CONSTRAINT `payments_recordedById_fkey` FOREIGN KEY (`recordedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `refunds` ADD CONSTRAINT `refunds_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `refunds` ADD CONSTRAINT `refunds_paymentId_fkey` FOREIGN KEY (`paymentId`) REFERENCES `payments`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `refunds` ADD CONSTRAINT `refunds_recordedById_fkey` FOREIGN KEY (`recordedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `invoices` ADD CONSTRAINT `invoices_pdfUploadId_fkey` FOREIGN KEY (`pdfUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `stock_movements` ADD CONSTRAINT `stock_movements_variantId_fkey` FOREIGN KEY (`variantId`) REFERENCES `product_variants`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `stock_movements` ADD CONSTRAINT `stock_movements_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `stock_movements` ADD CONSTRAINT `stock_movements_purchaseId_fkey` FOREIGN KEY (`purchaseId`) REFERENCES `purchases`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `stock_movements` ADD CONSTRAINT `stock_movements_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `purchases` ADD CONSTRAINT `purchases_vendorId_fkey` FOREIGN KEY (`vendorId`) REFERENCES `vendors`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `purchases` ADD CONSTRAINT `purchases_invoiceUploadId_fkey` FOREIGN KEY (`invoiceUploadId`) REFERENCES `uploads`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `purchases` ADD CONSTRAINT `purchases_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `purchases` ADD CONSTRAINT `purchases_receivedById_fkey` FOREIGN KEY (`receivedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `purchase_items` ADD CONSTRAINT `purchase_items_purchaseId_fkey` FOREIGN KEY (`purchaseId`) REFERENCES `purchases`(`id`) ON DELETE CASCADE;
+ALTER TABLE `purchase_items` ADD CONSTRAINT `purchase_items_variantId_fkey` FOREIGN KEY (`variantId`) REFERENCES `product_variants`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `staff` ADD CONSTRAINT `staff_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `roles`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `staff_sessions` ADD CONSTRAINT `staff_sessions_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `staff`(`id`) ON DELETE CASCADE;
+ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_roleId_fkey` FOREIGN KEY (`roleId`) REFERENCES `roles`(`id`) ON DELETE CASCADE;
+ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_permissionKey_fkey` FOREIGN KEY (`permissionKey`) REFERENCES `permissions`(`key`) ON DELETE CASCADE;
+ALTER TABLE `audit_logs` ADD CONSTRAINT `audit_logs_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `audit_logs` ADD CONSTRAINT `audit_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `notifications` ADD CONSTRAINT `notifications_orderId_fkey` FOREIGN KEY (`orderId`) REFERENCES `orders`(`id`) ON DELETE RESTRICT;
+ALTER TABLE `settings` ADD CONSTRAINT `settings_updatedById_fkey` FOREIGN KEY (`updatedById`) REFERENCES `staff`(`id`) ON DELETE RESTRICT;
 ```
 
 ---
 
 ## 6. Settings (`settings` table)
 
-Each key holds one JSON object. Its shape is checked on every save by its PHP rules class in `backend/src/Validation/` (backend.md §4.12).
+Each key holds one JSON object. The PHP API checks each shape on every save. The CRM form checks the same shape with Zod, and both are tested with the shared test cases (backend.md §15).
 
 | Key | Shape (example values) | Who can see it |
 |---|---|---|
-| `company` | `{ legalName: "Siddhi Vinayak Power Solutions Pvt. Ltd.", gstin, pan, stateCode: "24", address: {...}, phone: "+919998320254", whatsapp: "+919998320254", email: "info@siddhivinayak.cloud", bank: { name, accountNumber, ifsc, branch }, logoUploadId }` | Public: name, address, phone, email. The WhatsApp number is stored for notifications only; the store shows no WhatsApp button (frontend.md §6). Bank details: invoices and CRM only. |
+| `company` | `{ legalName: "Siddhi Vinayak Power Solutions Pvt. Ltd.", gstin, pan, stateCode: "24", address: {...}, phone: "+919998320254", whatsapp: "+919998320254", email: "info@siddhivinayak.cloud", bank: { name, accountNumber, ifsc, branch }, logoUploadId }` | Public: name, address, phone, WhatsApp, email. Bank details: invoices and CRM only. |
 | `invoice` | `{ prefix: "SV", footerNote, terms }` | CRM |
 | `pricing` | `{ customerDisplay: "INCL_GST", retailerDisplay: "PLUS_GST", allowedGstRatesBp: [0, 500, 1800, 4000] }` (info.md Q1; GST rates to be confirmed by the accountant) | Public: display modes |
 | `delivery` | `{ flatChargePaise: 0, freeAboveTaxablePaise: 0, gstRateBp: 1800, serviceablePincodePrefixes: [] }` (empty list = all India; info.md Q4) | Public |
@@ -1155,70 +1030,146 @@ Each key holds one JSON object. Its shape is checked on every save by its PHP ru
 | `retailers` | `{ rejectReasons: ["GST certificate is not clear", "PAN does not match GSTIN", ...] }` | CRM |
 | `notifications` | `{ smsEnabled: true, whatsappEnabled: false, staffAlertEmails: [] }` (info.md Q7) | CRM |
 
-The frontend caches the public part with the `settings:public` tag (frontend.md §4.2). Every change is written to `audit_logs` and queues a `settings:public` revalidation.
+The API reads settings from the database on each request; there is no cache to clear. Every change is written to `audit_logs`.
+
+Rules beyond the type of each field (`SettingRules.php` and `schemas/settings.ts`):
+- A save sends the whole value of one key. A missing or unknown field is refused, so nothing is lost without a word.
+- `company`: with a GSTIN, the PAN and the state must be the ones in it. `bank` is `null` or complete.
+- Reasons, GST rates, pincode prefixes and alert emails have no doubles. Reasons keep their order, GST rates are sorted.
+- `codPincodePrefixes` can't be empty while `codEnabled` is on. For `serviceablePincodePrefixes` an empty list means all of India.
+- `freeAboveTaxablePaise: 0` means that every delivery is free, also with a flat charge.
+- `logoUploadId` is a `COMPANY_LOGO` upload (JPG or PNG, up to 2 MB). A new logo releases the old file for the clean-up.
 
 ---
 
-## 7. What MySQL can't say directly, and how this schema handles it
+## 7. Rules and triggers (SQL)
 
-| Need | MySQL answer used here |
-|---|---|
-| **"Unique, but only for some rows"** (PostgreSQL's partial index) | A `STORED` generated column that is `NULL` for the rows to ignore, plus a normal unique index. A unique index allows any number of `NULL`s. Three places: `retailer_documents.active_kind` (one active document per kind), `addresses.default_flag` (one default per user) and `purchases.active_invoice_number` (one live purchase per vendor invoice). |
-| **Sequences** | `order_number_seq` and `purchase_number_seq` (one AUTO_INCREMENT row per number; gaps are fine). The invoice number uses a locked `document_sequences` row, because it must have no gaps. |
-| **Append-only tables** | Triggers on `audit_logs` and `stock_movements` refuse every UPDATE and DELETE, for every database user. The app user also has no `DROP` right, so it can't `TRUNCATE` them (TRUNCATE skips triggers). |
-| **`UPDATE … RETURNING`** | Doesn't exist. Update with a condition, check `rowCount()`, then read the row again inside the same transaction; the row is already locked by the update (§8). |
-| **Trigram search** | A `FULLTEXT` index on `products.search_text`, searched in boolean mode with a `*` after each word, plus a `LIKE 'prefix%'` match on SKU and model number. Set `innodb_ft_min_token_size = 2` in the MySQL config **before** the index is built, so 2-character words such as "70" are indexed. There is no typo tolerance in v1. |
-| **Spec filters on JSON** | Not used. Options are rows in `variant_options` with an index on `(name, value, variant_id)`, so filters and facet counts are plain `JOIN`s and `GROUP BY`s. |
-| **CHECK constraints** | Supported from MySQL 8.0.16. A CHECK can't use a column that has a foreign-key `CASCADE` or `SET NULL` action, so the schema keeps CHECKs off those columns. |
+The database enforces the most important rules itself, so a bug in PHP can't break them.
 
-**Rules for writing migrations** (the runner splits each file on `;` at the end of a line):
-- don't use `DELIMITER` or `BEGIN … END` blocks; keep triggers to one statement, like the four in §5;
-- name constraints `ck_<table>_<rule>`, unique keys `uq_…`, plain indexes `ix_…`, foreign keys `fk_…` and triggers `tr_…`, so they're easy to find. CHECK names must be unique across the whole database in MySQL.
+File `backend/database/migrations/002_rules.sql`:
+
+```sql
+-- Which migration files have been run (scripts in backend/database/migrations)
+CREATE TABLE schema_migrations (
+  name VARCHAR(100) NOT NULL PRIMARY KEY,
+  appliedAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- "Only one" rules. MySQL has no partial unique index, so a generated flag is 1 when the rule
+-- applies and NULL when it doesn't. Rows with NULL never clash in a unique index.
+ALTER TABLE retailer_documents
+  ADD COLUMN activeFlag TINYINT AS (IF(supersededAt IS NULL, 1, NULL)) VIRTUAL,
+  ADD UNIQUE INDEX ux_retailer_documents_active_kind (retailerProfileId, kind, activeFlag);
+ALTER TABLE addresses
+  ADD COLUMN defaultFlag TINYINT AS (IF(isDefault, 1, NULL)) VIRTUAL,
+  ADD UNIQUE INDEX ux_addresses_one_default (userId, defaultFlag);
+ALTER TABLE purchases
+  ADD COLUMN liveFlag TINYINT AS (IF(status <> 'CANCELLED', 1, NULL)) VIRTUAL,
+  ADD UNIQUE INDEX ux_purchases_vendor_invoice (vendorId, vendorInvoiceNumber, liveFlag);
+
+-- Users and retailers
+ALTER TABLE users ADD CONSTRAINT ck_users_mobile CHECK (mobile REGEXP '^[+]91[6-9][0-9]{9}$');
+ALTER TABLE retailer_profiles ADD CONSTRAINT ck_rp_gstin CHECK (gstin REGEXP '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$');
+ALTER TABLE retailer_profiles ADD CONSTRAINT ck_rp_pan_matches_gstin CHECK (pan = SUBSTRING(gstin, 3, 10));
+ALTER TABLE retailer_profiles ADD CONSTRAINT ck_rp_pincode CHECK (pincode REGEXP '^[1-9][0-9]{5}$');
+ALTER TABLE retailer_profiles ADD CONSTRAINT ck_rp_rejection_reason CHECK (status <> 'REJECTED' OR rejectionReason IS NOT NULL);
+ALTER TABLE addresses ADD CONSTRAINT ck_addr_pincode CHECK (pincode REGEXP '^[1-9][0-9]{5}$');
+
+-- Catalogue. Prices are either both empty (not priced yet) or both set and above 0.
+ALTER TABLE products ADD CONSTRAINT ck_products_gst CHECK (gstRateBp BETWEEN 0 AND 4000);
+ALTER TABLE products ADD CONSTRAINT ck_products_hsn CHECK (hsnCode REGEXP '^[0-9]{4}([0-9]{2}){0,2}$');
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_prices_together CHECK ((customerPricePaise IS NULL) = (retailerPricePaise IS NULL));
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_prices_positive CHECK (customerPricePaise IS NULL OR (customerPricePaise > 0 AND retailerPricePaise > 0));
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_retailer_le_customer CHECK (retailerPricePaise <= customerPricePaise);
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_mrp CHECK (mrpPaise IS NULL OR mrpPaise >= customerPricePaise);
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_stock_non_negative CHECK (stockOnHand >= 0);
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_low_stock CHECK (lowStockLevel >= 0);
+ALTER TABLE product_variants ADD CONSTRAINT ck_pv_cost CHECK (costPricePaise IS NULL OR costPricePaise >= 0);
+ALTER TABLE cart_items ADD CONSTRAINT ck_cart_qty CHECK (quantity BETWEEN 1 AND 9999);
+
+-- Orders and money
+ALTER TABLE orders ADD CONSTRAINT ck_orders_total_non_negative CHECK (totalPaise >= 0);
+ALTER TABLE orders ADD CONSTRAINT ck_orders_ewaybill CHECK (ewayBillNumber IS NULL OR ewayBillNumber REGEXP '^[0-9]{12}$');
+ALTER TABLE orders ADD CONSTRAINT ck_orders_tax_split CHECK (
+  (taxType = 'INTRA_STATE' AND igstPaise = 0) OR (taxType = 'INTER_STATE' AND cgstPaise = 0 AND sgstPaise = 0));
+ALTER TABLE orders ADD CONSTRAINT ck_orders_cancelled CHECK (status <> 'CANCELLED' OR (cancelledAt IS NOT NULL AND cancelledBy IS NOT NULL));
+ALTER TABLE order_items ADD CONSTRAINT ck_oi_qty CHECK (quantity > 0);
+ALTER TABLE order_items ADD CONSTRAINT ck_oi_returned CHECK (returnedQuantity BETWEEN 0 AND quantity);
+ALTER TABLE order_items ADD CONSTRAINT ck_oi_math CHECK (taxablePaise = unitPricePaise * quantity);
+ALTER TABLE payments ADD CONSTRAINT ck_pay_amount CHECK (amountPaise > 0);
+ALTER TABLE refunds ADD CONSTRAINT ck_ref_amount CHECK (amountPaise > 0);
+
+-- Stock and purchases
+ALTER TABLE stock_movements ADD CONSTRAINT ck_sm_nonzero CHECK (quantityChange <> 0);
+ALTER TABLE stock_movements ADD CONSTRAINT ck_sm_after CHECK (stockAfter >= 0);
+ALTER TABLE stock_movements ADD CONSTRAINT ck_sm_adjust_reason CHECK (type <> 'ADJUSTMENT' OR adjustmentReason IS NOT NULL);
+ALTER TABLE purchase_items ADD CONSTRAINT ck_pi_qty CHECK (quantity > 0);
+ALTER TABLE purchase_items ADD CONSTRAINT ck_pi_cost CHECK (costPricePaise >= 0);
+```
+
+File `backend/database/migrations/003_append_only.sql`:
+
+```sql
+-- Append-only tables: rows can be added but never changed or removed
+CREATE TRIGGER tr_audit_logs_no_update BEFORE UPDATE ON audit_logs
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_logs is append-only';
+CREATE TRIGGER tr_audit_logs_no_delete BEFORE DELETE ON audit_logs
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_logs is append-only';
+CREATE TRIGGER tr_stock_movements_no_update BEFORE UPDATE ON stock_movements
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stock_movements is append-only';
+CREATE TRIGGER tr_stock_movements_no_delete BEFORE DELETE ON stock_movements
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'stock_movements is append-only';
+```
+
+**Check the triggers on Bluehost first** (crm-plan.md §5):
+- Some shared hosts refuse `CREATE TRIGGER` (error 1419). A standard MySQL 8 does too, for every user without administrator rights. `migrate.php` then stops at this file, and nothing in it was saved.
+  - Ask Bluehost support to set `log_bin_trust_function_creators = 1`, then run `migrate.php` again.
+  - If they can't, only the PHP code protects these two tables. Mark the file as done in phpMyAdmin, or no later migration will run: `INSERT INTO schema_migrations (name) VALUES ('003_append_only.sql');`
+- Create them with the migration script, not inside phpMyAdmin. cPanel may open phpMyAdmin as a temporary user, and triggers owned by a user that no longer exists stop working (error 1449). Check the owner with `SHOW TRIGGERS`.
 
 ### 7.1 Database users
 
-| DB user | Rights | Used by |
+Made in cPanel → MySQL Databases, which adds the account name in front.
+
+| DB user | Rights on this database | Used by |
 |---|---|---|
-| `sv_owner` | All rights on `sv_store` (creates tables, indexes, triggers) | `php bin/migrate.php` during a release only |
-| `sv_app` | `SELECT, INSERT, UPDATE, DELETE` on each app table, **except** `audit_logs` and `stock_movements`, which get `SELECT, INSERT` only | The PHP API and the cron jobs |
-| `sv_backup` | `SELECT, SHOW VIEW, TRIGGER, LOCK TABLES` | Nightly backups, ad-hoc reports |
+| `sv_owner` | All | Migrations and starting data only |
+| `sv_app` | `SELECT, INSERT, UPDATE, DELETE` | The API and cron scripts |
+| `sv_readonly` | `SELECT, SHOW VIEW, TRIGGER` | Backups, ad-hoc reports |
 
-MySQL can't remove one table from a database-wide grant, so `sv_app` is granted **table by table**. `php bin/grants.php` prints the `GRANT` statements from the live table list. Run it after every migration that adds a table:
-
-```sql
-CREATE USER 'sv_app'@'localhost' IDENTIFIED BY '<from the server .env>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON sv_store.orders TO 'sv_app'@'localhost';
--- … one line per table, printed by bin/grants.php …
-GRANT SELECT, INSERT ON sv_store.audit_logs      TO 'sv_app'@'localhost';
-GRANT SELECT, INSERT ON sv_store.stock_movements TO 'sv_app'@'localhost';
-```
-
-All three users connect from `localhost` only. MySQL listens on `127.0.0.1` and is never open to the internet. With binary logging on (the MySQL 8.4 default), creating triggers may need `log_bin_trust_function_creators = 1` in the server config.
-
-The triggers stop changes to the two ledgers even from `sv_owner`. The grants are a second layer.
+cPanel sets rights for a whole database, not per table, which is why the append-only tables use triggers. `sv_app` can't drop tables or triggers. The owner user and phpMyAdmin still can, so few people should have that login.
 
 ---
 
 ## 8. Transactions and locking
 
-Each of these happens in **one transaction**, through `Db::transaction(function (Db $tx) { … })` at READ COMMITTED (§1.1). If any step throws, everything rolls back and nothing is saved. The step-by-step logic is in [backend.md §7](backend.md).
+**Every PDO connection** sets: `charset=utf8mb4`, time zone `+00:00`, strict `sql_mode` (`STRICT_TRANS_TABLES`, `ERROR_FOR_DIVISION_BY_ZERO`, `NO_ENGINE_SUBSTITUTION`), `READ COMMITTED`, `innodb_lock_wait_timeout = 5`, errors as exceptions, and real prepared statements (`ATTR_EMULATE_PREPARES = false`). With real prepared statements a named placeholder can't be used twice in one query.
+
+Each operation below happens in **one transaction**. If any step fails, nothing is saved.
+- On a deadlock (error 1213) or lock timeout (1205), PHP rolls back and runs the **whole** transaction again, up to 3 times. A lock timeout while inserting an idempotency key is the one exception: it answers `REQUEST_IN_PROGRESS` (backend.md §4.5).
+- Locks are always taken in this order: the idempotency key, then the cart, then order or purchase, then variants sorted by ID, then `document_sequences`.
+- Emails, SMS and Razorpay calls never happen inside a transaction.
+- Stock changes never raise a variant's `version`. Otherwise every order would block staff who are editing that product.
+
+The step-by-step logic is in [backend.md §7](backend.md).
 
 | Operation | Locking rule |
 |---|---|
-| **Place order** | For each line, sorted by variant ID to avoid deadlocks: `UPDATE product_variants SET stock_on_hand = stock_on_hand - :qty, version = version + 1 WHERE id = :id AND is_active = 1 AND stock_on_hand >= :qty`. **`rowCount()` of 0 = out of stock → roll back.** Then `SELECT stock_on_hand FROM product_variants WHERE id = :id` gives `stock_after` (the row is already locked by the update). The order number, order, items, stock movements, order event, notification rows and the cart clear-out are written in the same transaction. |
-| **Cancel order** | `SELECT … FROM orders WHERE id = :id FOR UPDATE`, check the status can be cancelled, add stock back per line with `ORDER_CANCELLED` movements, write the event and notifications. |
-| **Expire unpaid order** | Same as cancel, with `AND status = 'AWAITING_PAYMENT' AND payment_due_by < UTC_TIMESTAMP(3)` in the locked select. |
+| **Place order** | First expire overdue unpaid orders that hold these variants, each in its own transaction. Lock the cart row and read its lines. Then for each line, sorted by variant ID: `UPDATE product_variants SET stockOnHand = stockOnHand - :qty WHERE id = :id AND isActive = 1 AND stockOnHand >= :need`. **0 rows changed = out of stock → roll back.** Reading `stockOnHand` for that row then gives `stockAfter`, because this transaction holds its lock. Take the order number last, just before inserting the order, since that lock makes other checkouts wait. The order, items, stock movements, order event, notification rows and the cart clear-out are written in the same transaction. |
+| **Cancel order** | `SELECT … FROM orders WHERE id = :id FOR UPDATE`, check the status is cancellable, add stock back per line (sorted by variant ID) with `ORDER_CANCELLED` movements, write the event and notifications. |
+| **Came back undelivered** | Same as cancel, but only from `DISPATCHED` or `OUT_FOR_DELIVERY`. The invoice is kept. |
+| **Expire unpaid order** | Same as cancel, with the extra condition `status = 'AWAITING_PAYMENT' AND paymentDueBy < :limit` in the locked select. Razorpay is asked before the transaction starts (backend.md §10). |
 | **Payment captured** | Lock the order. Move it from `AWAITING_PAYMENT` to `PLACED` only if it is still awaiting payment; otherwise record the payment and flag a refund (backend.md §7.5). |
-| **Dispatch** | Lock the order. `INSERT IGNORE` the `document_sequences` row for the current financial year (so it exists), then `SELECT next_value … FOR UPDATE`, take it, increment it, insert the `invoices` row, update the order, write the event and notifications. |
-| **Stock adjustment** | `UPDATE product_variants SET stock_on_hand = stock_on_hand + :change WHERE id = :id AND stock_on_hand + :change >= 0`. 0 rows → refuse. Then read `stock_after`, write the movement row and the audit log. |
-| **Receive purchase** | `SELECT … FROM purchases WHERE id = :id AND status = 'DRAFT' FOR UPDATE` (no row = already received or cancelled). Then per item: stock up, `cost_price_paise` updated, movement row. Then mark it received and write the audit log. |
+| **Record payment, refund or return** | Lock the order, add up the existing rows, check the limit, insert. A return also puts stock back per line, sorted by variant ID. |
+| **Dispatch** | Lock the order. Refuse if the company GSTIN is blank. Make sure the `document_sequences` row for the current financial year exists, lock it (`SELECT … FOR UPDATE`), take `nextValue`, increment it, insert the `invoices` row, update the order, write the event and notifications. |
+| **Stock adjustment** | `UPDATE … SET stockOnHand = stockOnHand + :change WHERE id = :id AND stockOnHand + :change2 >= 0`. 0 rows = refused. Then read `stockOnHand`, write the movement row and the audit log. |
+| **Receive purchase** | `SELECT … FROM purchases WHERE id = :id AND status = 'DRAFT' FOR UPDATE` (no row = already received or cancelled). Then per item, sorted by variant ID: stock up, `costPricePaise` updated, movement row. Then mark it received and write the audit log. |
 | **Approve / reject / suspend retailer** | Lock the retailer profile; check the allowed transition; update it; review event + audit log + notification. Suspension also revokes all the user's sessions in the same transaction. |
-| **Product / variant edit** | Optimistic: `UPDATE … SET …, version = version + 1 WHERE id = :id AND version = :expected`. 0 rows → `409 VERSION_CONFLICT`. |
+| **Product, variant, purchase or role edit** | Optimistic: `UPDATE … SET …, version = version + 1 WHERE id = :id AND version = :expected`. 0 rows → `409 VERSION_CONFLICT`. |
 | **Order status step** | `UPDATE orders SET status = :to … WHERE id = :id AND status = :from` stops double clicks and two staff members moving the same order. |
+| **Send a notification** | Claim it first: `UPDATE notifications SET attempts = attempts + 1, sendAfter = :retryAt WHERE id = :id AND status = 'QUEUED' AND sendAfter <= :now`. 1 row changed = this run sends it. |
 
-**Deadlocks and lock waits:**
-- **Deadlock** (MySQL error 1213): InnoDB has already rolled the whole transaction back. `Db::transaction()` runs the closure again, at most 2 more times. This is safe only because closures do nothing outside the database: no HTTP calls and no file writes. Those happen after commit.
-- **Lock wait timeout** (error 1205, after 10 s): no retry. The API answers "Please try again".
+Cron scripts also take `GET_LOCK('<script name>', 0)` and stop if another run holds it.
 
 ---
 
@@ -1226,29 +1177,30 @@ Each of these happens in **one transaction**, through `Db::transaction(function 
 
 | Screen / query | Served by |
 |---|---|
-| Store listing by category or brand, published only | `products (category_id, is_published)`, `products (brand_id, is_published)` |
-| Spec filters (e.g. Wattage = 70 W) and their counts | `variant_options (name, value, variant_id)` |
-| Search box and suggestions | FULLTEXT `products (search_text)` plus `product_variants.sku` (unique index, for `LIKE 'prefix%'`) |
-| Home featured products | `products (is_featured, is_published)` |
-| My orders | `orders (user_id, created_at)` |
-| CRM orders by status / date | `orders (status, created_at)` |
-| Unpaid orders to expire | `orders (status, payment_due_by)` |
-| Retailer queue (Pending first) | `retailer_profiles (status, submitted_at)` |
-| Stock history of a variant | `stock_movements (variant_id, created_at)` |
-| Low-stock list | A full scan of `product_variants` is fine at this size (< 50k rows). If it grows, add a generated column `is_low_stock` (`stock_on_hand <= low_stock_level`) with an index. |
-| Activity feed for one record | `audit_logs (entity_type, entity_id, created_at)` |
-| Outbox (cron) | `notifications (status, send_after)` |
-| Cleanup jobs | `uploads (status, expires_at)`, `*_sessions (expires_at)`, `idempotency_keys (expires_at)`, `rate_limits (window_ends_at)` |
-
-Check a slow query with `EXPLAIN` before adding an index. Every list endpoint is paged (backend.md §4.3), so no screen reads a whole table.
+| Store listing by category or brand, published only | `products(categoryId, isPublished)`, `products(brandId, isPublished)` |
+| Spec filters (e.g. Wattage = 70 W) | `JSON_CONTAINS(options, '{"Wattage":"70 W"}')` after narrowing by category or brand. No index is needed for a few thousand variants. |
+| Search box and suggestions | FULLTEXT on `products.searchText` for whole words, plus `LIKE '%q%'` for part numbers and short words such as "70" (FULLTEXT skips words under 3 letters). PHP removes search operators and escapes `%`, `_` and `\` in what the buyer types. |
+| Home featured products | `products(isFeatured, isPublished)` |
+| My orders | `orders(userId, createdAt)` |
+| CRM orders by date, dashboard | `orders(createdAt)` |
+| CRM orders by status / date | `orders(status, createdAt)` |
+| Unpaid orders to expire | `orders(status, paymentDueBy)` |
+| Retailer queue (Pending first) | `retailer_profiles(status, submittedAt)` |
+| Stock history of a variant | `stock_movements(variantId, createdAt)` |
+| Low-stock list | A full table scan is fine at this size (< 50k rows). If it grows, add a generated `isLowStock` column with an index. |
+| Activity feed for one record | `audit_logs(entityType, entityId, createdAt)` |
+| Outbox cron | `notifications(status, sendAfter)` |
+| Cleanup jobs | `uploads(status, expiresAt)`, `*_sessions(expiresAt)`, `idempotency_keys(expiresAt)`, `rate_limits(expiresAt)` |
 
 ---
 
-## 10. Seed data (`php bin/seed.php`)
+## 10. Starting data (`backend/database/seed.php`)
 
-Run once per environment. It is safe to run again: every insert is an upsert (`INSERT … ON DUPLICATE KEY UPDATE`).
+Run once per environment from the command line (SSH or cPanel Terminal), never from a web address or by cron, because it prints a password.
 
-1. **Permissions**, from `backend/src/Rbac/Permissions.php`:
+It must be safe to run again: permission labels are updated and Owner gets new permissions, but everything else is only added when missing. It never overwrites settings, other roles, the Owner's password or `nextValue`; resetting that would reuse invoice numbers.
+
+1. **Permissions**, from the backend's permission list:
 
    | Key | Label (shown in the role editor) |
    |---|---|
@@ -1274,15 +1226,15 @@ Run once per environment. It is safe to run again: every insert is an upsert (`I
 
    | Role | Permissions |
    |---|---|
-   | Owner (`is_system`) | all 17 |
+   | Owner (`isSystem`) | all 17 |
    | Manager | all except `staff.manage`, `settings.manage` |
    | Sales / Orders | `dashboard.view`, `catalog.view`, `orders.view`, `orders.update_status`, `orders.cancel`, `customers.view` |
    | Store / Inventory | `dashboard.view`, `catalog.view`, `catalog.edit`, `stock.adjust`, `purchases.view`, `purchases.manage`, `orders.view`, `orders.update_status` |
    | Accounts | `dashboard.view`, `catalog.view`, `cost_price.view`, `purchases.view`, `orders.view`, `payments.record`, `customers.view` |
 
-3. **First Owner** from `SEED_OWNER_EMAIL` and `SEED_OWNER_NAME`. A random temporary password is printed once, and `must_change_password` is `1`.
+3. **First Owner** from the name and email in `config.php`. A random temporary password is printed once, and `mustChangePassword` is `true`.
 4. **Settings** with the defaults in §6 and the company details from info.md §1.
-5. **Document sequence** for the current financial year (`INVOICE:2026-27`, `next_value: 1`).
+5. **Document sequences** `ORDER`, `PURCHASE` and the current financial year (`INVOICE:2026-27`), each starting at 1.
 6. **Starter categories** (from the Instagram analysis in info.md §1.1). The client can change them later.
    - Wires & Cables
    - Lighting: Street lights, Flood lights, Sensors
@@ -1291,10 +1243,24 @@ Run once per environment. It is safe to run again: every insert is an upsert (`I
    - Panels & Distribution
 7. **Starter brands:** Finolex, Polycab, Crompton, Philips, Schneider Electric, Almonard, Bharat Bijlee, Yaskawa, 3M, Secure and Siddhi Vinayak (the client confirms the list, info.md Q11).
 
-`php bin/seed-demo.php` (development and E2E tests only; it refuses to run when `APP_ENV=production`) adds:
-- the sample products the frontend uses today (`frontend/src/server/catalog/sample-data.ts`), including the two quote-only panels;
-- one customer, one approved retailer and one pending retailer;
-- one staff member per role.
+**Demo data:** `backend/database/seed-demo.php` is for this PC, staging and the E2E tests. It refuses to run in production, and in any shop that already has products, orders, purchases, vendors, customers or a second staff member. Running it again doesn't change that shop. It adds a year of a made-up shop:
+
+| What | How much |
+|---|---|
+| Products | 30 with 71 variants and photos: 26 on the website, 3 not yet, 1 archived. Some are low or out of stock. |
+| Purchases | 15 from 6 vendors: received, one draft, one cancelled |
+| Buyers | 17, 9 of them retailers: approved, waiting, rejected and suspended |
+| Orders | 312 in every status, with payments, refunds, returns and invoices; the newest are from today |
+| Staff | One per role |
+| Carts | 6, for customers and approved retailers |
+| Old addresses, payment webhooks | A few renamed products, a category and a brand; one handled event per online payment |
+| Logins, one-time codes, request keys | Made up and already expired. Nobody can log in with them. |
+
+- The last three rows of the table come from `demo/DemoExtras.php`. It fills only tables that have no rows, so a shop made by an older version gets them the next time `seed-demo.php` or `start.bat` runs.
+- The script prints the logins and their shared password. One of them is an Owner, so a staging site with demo data must stay password-protected.
+- The company GSTIN, PAN and bank details are made up and only fill empty settings. The HSN codes and GST rates are examples; the accountant decides the real ones.
+- SMS is switched off in the demo settings, because somebody may own the made-up mobile numbers.
+- The dates count back from the day it runs. For fresh dates on a PC: `migrate.php --fresh`, `seed.php`, `seed-demo.php`. The first one deletes everything in the database.
 
 ---
 
@@ -1303,39 +1269,40 @@ Run once per environment. It is safe to run again: every insert is an upsert (`I
 | Data | Keep for | Then |
 |---|---|---|
 | Orders, order items, invoices, payments, refunds, purchases, stock movements | **At least 8 years.** GST records must be kept about 6 years after the annual return due date; confirm with the accountant. | Archive; never delete in the app |
-| Audit log | 8 years (same as the records it explains) | Archive |
+| Audit log | 8 years (same as the records it explains) | Archive by hand as `sv_owner`; the triggers stop the app from doing it |
 | Retailer documents | While the account exists, plus the period the accountant advises | Delete the file, keep the metadata row with `status = DELETED` |
-| Sessions | Until 30 days after expiry or revocation | Delete (daily cron job) |
-| OTP challenges | 7 days | Delete (daily cron job) |
-| Idempotency keys, rate-limit buckets | 24 hours / once the window has passed | Delete (daily cron job) |
-| TEMP uploads | 24 hours | Delete the file and row (hourly cron job) |
-| Notifications (outbox) | 90 days | Delete (daily cron job) |
+| Sessions | Until 30 days after expiry or revocation | Delete (daily job) |
+| OTP challenges | 7 days | Delete (daily job) |
+| Idempotency keys | 24 hours | Delete (daily job) |
+| TEMP uploads | 24 hours | Delete the file and row (hourly job) |
+| Notifications (outbox) | 90 days | Delete (daily job) |
 | Webhook events | 2 years | Delete |
 
 **Personal data (India DPDP Act):** the data kept is only what the flows need. If a buyer asks to delete their account:
-- the user row is anonymised: the name is replaced, `mobile` and `email` are set to `NULL`, `anonymised_at` is set, and sessions, addresses and the cart are removed;
+- the user row is anonymised (name replaced, email `deleted-<id>@invalid`, mobile emptied; sessions, addresses and cart removed);
 - orders and invoices are kept, because the law requires them.
 
 ---
 
 ## 12. Backups and restore
 
-- **Nightly `mysqldump`** from cron, as `sv_backup`:
-  - run it as `mysqldump --single-transaction --quick --triggers --no-tablespaces sv_store`;
-  - compress it, then encrypt it with `gpg --symmetric` (the passphrase is kept outside the server);
-  - copy it to a **separate** account or provider from the server (e.g. with `rclone`).
-- **Files:** the database holds only file metadata, so the `backend/storage/` folder (retailer documents, invoices, product photos) is copied off the server every night as well, also encrypted.
-- **Keep:** 7 daily, 4 weekly and 12 monthly copies.
-- **Restore test** once a month, and **before launch**, into a scratch database on another machine. Check that the row counts and the latest order match.
-- **Point-in-time recovery:** MySQL 8.4 keeps a binary log by default. Once the store takes regular orders, set `binlog_expire_logs_seconds` to 7 days and copy the binary logs off the server every hour. A crash can then be recovered to the minute.
+Bluehost makes customers responsible for their own backups, so we make our own.
+
+- **Database:** a nightly `mysqldump` by cron (`--single-transaction --triggers --no-tablespaces`), compressed and encrypted, stored outside `public_html` and copied **off the server**. The password sits in an options file only our account can read, not on the command line.
+- **Files:** `public_html-app/storage/` (documents, invoices) and `public_html/media/` (photos) are backed up the same night. There is no versioning, so a deleted file can only come back from a backup.
+- **Keep:** 7 daily, 4 weekly and 12 monthly copies, off the server so they don't fill the hosting plan.
+- **Restore test** once a month, and **before launch**, into a second database. Check that the row counts and the latest order match and that the triggers exist, then delete the copy, because it holds personal data.
+- Shared hosting has no point-in-time recovery: anything after the last dump can be lost. Once the store takes regular orders, dump the database every few hours.
 
 ---
 
 ## 13. Rules for changing the schema
 
-1. **Add a new numbered file**, `backend/database/migrations/NNNN_short_name.sql`. Never edit a file that has run anywhere: `bin/migrate.php` stores each file's SHA-256 and refuses to run if an applied file has changed.
-2. **One change per file.** MySQL commits each `CREATE`, `ALTER` and `DROP` on its own, so a file can't be rolled back halfway. Keep files small, and run each migration on a copy of the production data (restored from a backup) before the release.
+1. Add the next numbered `.sql` file and update §5 or §7 here. Test it in XAMPP and on staging, take a backup, then run `php backend/database/migrate.php` as `sv_owner`. The script records each file in `schema_migrations`. Without SSH, import the file in phpMyAdmin and add that row by hand.
+2. Never edit a migration that has run in production; add a new one. MySQL saves each `CREATE` or `ALTER` at once, so a migration that fails halfway stays half done. Keep files small.
+   - **The first statement failed:** nothing was saved. Fix the file and run it again.
+   - **A later one failed:** `schema_migrations` keeps the name with `(half done)` behind it, and nothing else runs until that is solved. Best is to restore the backup and fix the file. The other way is to mark the file as done and finish the change in a new one; the script prints the exact command.
+   - **`001` or `002` failed halfway on a new database:** the script refuses the next run, because it finds tables that no file is noted for. There is no data yet, so delete all tables and start again (on a PC: `migrate.php --fresh`).
 3. **Destructive changes** (drop or rename a column) take two releases: first stop using the column, then drop it.
-4. **New `NOT NULL` columns** need a default or a backfill step in the same file.
-5. **Large tables:** use `ALTER TABLE … ALGORITHM=INSTANT` or `INPLACE` where MySQL allows it, so the table isn't locked during the release.
-6. **Permissions:** update the seed when new permissions are added. Existing roles don't get new permissions automatically; the Owner decides. Re-run `php bin/grants.php` if a table was added.
+4. **New `NOT NULL` columns** need a default or a backfill step in the same migration.
+5. Update the seed when new permissions are added. Existing roles don't get new permissions automatically; the Owner decides.

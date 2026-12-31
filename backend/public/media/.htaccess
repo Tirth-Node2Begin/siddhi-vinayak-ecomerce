@@ -1,0 +1,10 @@
+# Uploaded files are only ever sent as they are. Nothing in here may run.
+<FilesMatch "\.(?i:php\d?|phtml|phar|pl|py|cgi|sh|s?html?)$">
+  Require all denied
+</FilesMatch>
+RemoveHandler .php .phtml .phar .cgi .pl .py
+Options -ExecCGI -Indexes
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

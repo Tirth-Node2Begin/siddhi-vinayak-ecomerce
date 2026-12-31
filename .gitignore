@@ -1,0 +1,37 @@
+# packages
+node_modules/
+/backend/vendor/
+
+# built files
+.next/
+/frontend/out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+.phpunit.cache/
+
+# settings with passwords, uploaded files and logs (backend.md §3)
+/backend/config.php
+/backend/storage/*
+!/backend/storage/.gitkeep
+/backend/public/media/*
+!/backend/public/media/.htaccess
+.env*
+
+# live/ is committed, except what belongs to the server (scripts/build-live.mjs)
+/live.new/
+/live/public_html-app/config.php
+/live/public_html-app/storage/*
+!/live/public_html-app/storage/.gitkeep
+/live/public_html/media/*
+!/live/public_html/media/.htaccess
+
+# this PC's Apache, database and tools for development (start.bat makes it)
+/.local/
+
+# daily report, only on this PC
+/workreport.txt
+/AGENTS.local.md
+
+.DS_Store
+*.log

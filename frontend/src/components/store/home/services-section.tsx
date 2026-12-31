@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/store-format";
 import { Reveal } from "@/components/motion/reveal";
 import { Icon } from "@/components/store/icons";
 import { SectionHeading } from "@/components/store/home/section-heading";

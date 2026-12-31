@@ -5,10 +5,10 @@ import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash, TriangleExclamationPoint } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/store-format";
 import { useCart } from "@/hooks/use-cart";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Button } from "@/components/store/ui/button";
+import { Sheet, SheetContent } from "@/components/store/ui/sheet";
 import { ProductPhoto } from "@/components/store/product-photo";
 import { MAX_LINE_QUANTITY } from "@/shared/schemas/cart";
 import type { CartLine, CartPreview } from "@/shared/types/cart";

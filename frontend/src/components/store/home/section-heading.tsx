@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { cn } from "@/lib/cn";
-import { ArrowNudge } from "@/components/ui/button";
+import { ArrowNudge } from "@/components/store/ui/button";
 
 export function SectionHeading({
   eyebrow,

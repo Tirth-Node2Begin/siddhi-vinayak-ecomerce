@@ -61,3 +61,10 @@ describe("isSameOrigin", () => {
     expect(isSameOrigin(req({}))).toBe(false);
   });
 });
+
+it("a phone reaches the dev server by its network address, and another site is still refused", () => {
+  const from = (origin: string) =>
+    isSameOrigin(new Request("http://0.0.0.0:3030/api", { headers: { host: "192.168.1.5:3030", origin } }));
+  expect(from("http://192.168.1.5:3030")).toBe(true);
+  expect(from("https://evil.example")).toBe(false);
+});

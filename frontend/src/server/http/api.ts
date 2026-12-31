@@ -45,7 +45,9 @@ export function jsonError(
 
 /** Non-GET requests must come from our own pages (backend.md §4.8). */
 export function isSameOrigin(request: Request): boolean {
-  const expected = process.env.APP_ORIGIN ?? new URL(request.url).origin;
+  // the Host header, because request.url says 0.0.0.0 when the dev server is open to phones
+  const { protocol, host } = new URL(request.url);
+  const expected = process.env.APP_ORIGIN ?? `${protocol}//${request.headers.get("host") ?? host}`;
   const origin = request.headers.get("origin");
   if (origin) return origin === expected;
   return request.headers.get("sec-fetch-site") === "same-origin";

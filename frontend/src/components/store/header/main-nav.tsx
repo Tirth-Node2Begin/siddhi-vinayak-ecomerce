@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { NavigationMenu } from "radix-ui";
 import { ChevronDown } from "lucide-react";
 
-import { ArrowNudge } from "@/components/ui/button";
+import { ArrowNudge } from "@/components/store/ui/button";
 import { PAGE_LINKS } from "@/components/store/header/nav-links";
 import type { CategoryNode } from "@/shared/types/catalog";
 

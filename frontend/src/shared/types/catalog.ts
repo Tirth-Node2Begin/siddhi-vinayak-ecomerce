@@ -126,3 +126,9 @@ export type ListingResult = {
   pageCount: number;
   facets: ListingFacets;
 };
+
+/** Written out, because `next typegen` only knows the pages of the build, and the shop pages are page.dev.tsx. */
+export type SlugPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};

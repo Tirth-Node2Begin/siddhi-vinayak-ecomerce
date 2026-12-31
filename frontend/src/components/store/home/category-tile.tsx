@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as m from "motion/react-m";
 
 import { cn } from "@/lib/cn";
-import { ArrowNudge } from "@/components/ui/button";
+import { ArrowNudge } from "@/components/store/ui/button";
 import type { CategoryNode } from "@/shared/types/catalog";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
