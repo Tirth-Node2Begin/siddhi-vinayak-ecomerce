@@ -16,12 +16,13 @@ export function toViewerPrice(
   viewer: Viewer,
   pricing: PublicSettings["pricing"],
 ): ViewerPrice {
-  const isTrade = viewer.buyerType === "RETAILER" && variant.retailerPricePaise !== undefined;
+  const { retailerPricePaise } = variant;
+  const isTrade = viewer.buyerType === "RETAILER" && retailerPricePaise !== undefined;
   const displayMode = isTrade ? pricing.retailerDisplay : pricing.customerDisplay;
   const show = (exPaise: number) => (displayMode === "INCL_GST" ? inclGst(exPaise, product.gstRateBp) : exPaise);
 
   const price: ViewerPrice = {
-    amountPaise: show(isTrade ? variant.retailerPricePaise : variant.customerPricePaise),
+    amountPaise: show(isTrade ? retailerPricePaise : variant.customerPricePaise),
     displayMode,
     gstRateBp: product.gstRateBp,
     unitLabel: product.unitLabel,
@@ -55,8 +56,9 @@ export function toViewerLineTotal(
   pricing: PublicSettings["pricing"],
   quantity: number,
 ): number {
-  const isTrade = viewer.buyerType === "RETAILER" && variant.retailerPricePaise !== undefined;
+  const { retailerPricePaise } = variant;
+  const isTrade = viewer.buyerType === "RETAILER" && retailerPricePaise !== undefined;
   const displayMode = isTrade ? pricing.retailerDisplay : pricing.customerDisplay;
-  const taxable = (isTrade ? variant.retailerPricePaise : variant.customerPricePaise) * quantity;
+  const taxable = (isTrade ? retailerPricePaise : variant.customerPricePaise) * quantity;
   return displayMode === "INCL_GST" ? inclGst(taxable, product.gstRateBp) : taxable;
 }

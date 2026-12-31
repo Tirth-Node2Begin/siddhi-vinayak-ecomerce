@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 
 import { getPublicSettings } from "@/server/services/settings.service";
 import { getCategoryTree, getFeaturedBrands } from "@/server/services/catalog.service";
@@ -48,7 +49,11 @@ export default async function HomePage() {
       <HeroSlider slides={HERO_SLIDES} />
       <TrustRow />
       <CategoryBento categories={categories} />
-      <section id="bestsellers" aria-labelledby="best-title" className="bg-grey-50 py-[60px] md:py-[84px]">
+      <section id="bestsellers" aria-labelledby="best-title" className="relative isolate py-[60px] md:py-[84px]">
+        {/* Quiet backdrop: strongest mid-section, faded to the page colour on every side. */}
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden mask-x-from-80% mask-y-from-70% opacity-70">
+          <Image src="/images/sample/highbay-ceiling.jpg" alt="" fill sizes="100vw" className="object-cover brightness-[2.2]" />
+        </div>
         <div className="page-wrap">
           <Reveal>
             <Suspense fallback={<BestsellersSkeleton />}>

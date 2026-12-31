@@ -2,7 +2,7 @@
 @import "./color-theme.css";
 
 /*
- * Design tokens for the store and the CRM.
+ * Design tokens for the store.
  * Colour source of truth: docs/color-theme.md. Visual source of truth: the
  * approved home-page prototype (26 Dec 2026). Only brand colours exist as
  * utilities — Tailwind's default palette is switched off on purpose.
@@ -26,17 +26,21 @@
   --radius-tile: 14px;
   --radius-card: 16px;
   --radius-band: 20px;
+  --radius-panel: 22px; /* header menus */
 
   /* Elevation: only things that float above the page */
   --shadow-float: 0 24px 60px -24px rgb(22 22 22 / 0.28);
   --shadow-card: 0 22px 44px -24px rgb(22 22 22 / 0.28);
-  --shadow-sticky: 0 6px 24px -14px rgb(22 22 22 / 0.28);
+  --shadow-panel: 0 34px 90px -32px rgb(0 0 0 / 0.95);
+  /* Header rail: lit top edge and a soft logo-red halo */
+  --shadow-rail: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 2rem rgb(228 48 53 / 0.17);
   --shadow-cta: 0 10px 24px -12px rgb(190 22 34 / 0.7);
   --shadow-badge: 0 2px 8px -4px rgb(22 22 22 / 0.3);
 
   /* Motion */
   --ease-brand: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-bump: bump 0.45s var(--ease-brand);
   --animate-blink: blink 1s steps(1) infinite;
@@ -49,8 +53,10 @@
   --animate-sheet-in-bottom: sheet-in-bottom 0.32s var(--ease-brand);
   --animate-sheet-out-bottom: sheet-out-bottom 0.24s var(--ease-standard);
   --animate-menu-in: menu-in 0.22s var(--ease-brand);
-  --animate-ken-burns: ken-burns 9s linear forwards;
-  --animate-progress: progress var(--progress-duration, 7s) linear forwards;
+  --animate-drop: drop 0.46s var(--ease-glide) backwards;
+  --animate-sheet-in-top: sheet-in-top 0.32s var(--ease-brand);
+  --animate-sheet-out-top: sheet-out-top 0.24s var(--ease-standard);
+  --animate-progress: progress 3s linear forwards;
 
   @keyframes bump {
     40% {
@@ -102,18 +108,26 @@
       transform: translateY(100%);
     }
   }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+  @keyframes sheet-in-top {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+  @keyframes sheet-out-top {
+    to {
+      transform: translateY(-100%);
+    }
+  }
   @keyframes menu-in {
     from {
       opacity: 0;
       transform: translateY(8px);
-    }
-  }
-  @keyframes ken-burns {
-    from {
-      transform: scale(1.06);
-    }
-    to {
-      transform: scale(1);
     }
   }
   @keyframes progress {
@@ -157,6 +171,7 @@
   --color-grey-900: var(--sv-grey-900);
   --color-grey-950: var(--sv-grey-950);
 
+  --color-surface: var(--sv-surface);
   --color-bg: var(--sv-grey-0);
   --color-bg-subtle: var(--sv-grey-25);
   --color-bg-muted: var(--sv-grey-50);
@@ -178,8 +193,8 @@
   --color-crm-action: var(--sv-grey-900);
   --color-crm-action-hover: var(--sv-grey-800);
 
-  --color-danger: var(--sv-red-700);
-  --color-danger-bg: var(--sv-red-50);
+  --color-danger: var(--sv-danger);
+  --color-danger-bg: var(--sv-danger-bg);
   --color-success: var(--sv-green-700);
   --color-success-bg: var(--sv-green-50);
   --color-warning: var(--sv-amber-700);
@@ -218,6 +233,12 @@
 }
 
 @layer base {
+  :root {
+    --header-h: 62px;
+    @media (width >= 60rem) {
+      --header-h: 74px;
+    }
+  }
   html {
     scroll-padding-top: 104px;
     -webkit-text-size-adjust: 100%;
@@ -239,8 +260,8 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--sv-red-100);
-    color: var(--sv-grey-900);
+    background: var(--sv-red-600);
+    color: #ffffff;
   }
   /* Visible focus ring everywhere; never removed (frontend.md §14) */
   :focus-visible {

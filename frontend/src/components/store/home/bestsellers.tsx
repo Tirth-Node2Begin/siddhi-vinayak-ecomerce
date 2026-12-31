@@ -47,7 +47,7 @@ export function Bestsellers({ products, heading }: { products: ViewerProduct[]; 
           ref={groupRef}
           role="group"
           aria-label="Filter bestsellers"
-          className="no-scrollbar relative flex max-w-full gap-1.5 overflow-x-auto rounded-[12px] border border-border bg-white p-[5px]"
+          className="no-scrollbar relative flex max-w-full gap-1.5 overflow-x-auto rounded-[12px] border border-border bg-surface p-[5px]"
         >
           {indicator && (
             <span
@@ -66,7 +66,7 @@ export function Bestsellers({ products, heading }: { products: ViewerProduct[]; 
                 onClick={() => setFilter(f.key)}
                 className={cn(
                   "relative z-[1] h-10 rounded-tag px-4 text-[14.5px] font-semibold whitespace-nowrap transition-colors duration-300",
-                  on ? (indicator ? "text-white" : "bg-grey-900 text-white") : "text-grey-600 hover:text-grey-900",
+                  on ? (indicator ? "text-grey-0" : "bg-grey-900 text-grey-0") : "text-grey-600 hover:text-grey-900",
                 )}
               >
                 {f.label}

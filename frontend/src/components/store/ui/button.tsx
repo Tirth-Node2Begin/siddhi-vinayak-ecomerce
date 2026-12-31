@@ -23,9 +23,9 @@ export const buttonVariants = cva(
       variant: {
         action: "bg-action text-white shadow-cta hover:bg-action-hover active:bg-action-pressed",
         "crm-action": "bg-crm-action text-white hover:bg-crm-action-hover",
-        dark: "bg-grey-900 text-white hover:bg-grey-800",
-        outline: "bg-white text-grey-900 shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white",
-        secondary: "bg-white text-grey-900 shadow-[inset_0_0_0_1px_var(--color-border-input)] hover:bg-grey-50",
+        dark: "bg-grey-900 text-grey-0 hover:bg-grey-800",
+        outline: "bg-surface text-grey-900 shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0",
+        secondary: "bg-surface text-grey-900 shadow-[inset_0_0_0_1px_var(--color-border-input)] hover:bg-grey-50",
         "brand-outline":
           "text-red-600 shadow-[inset_0_0_0_1.5px_var(--color-red-600)] hover:bg-red-600 hover:text-white",
         ghost: "text-grey-900 hover:bg-grey-50",
@@ -33,7 +33,7 @@ export const buttonVariants = cva(
         "ghost-inverse":
           "on-dark text-white shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.55)] hover:bg-white/[0.06] hover:shadow-[inset_0_0_0_1.5px_#fff]",
         danger: "bg-danger text-white hover:bg-red-800",
-        success: "bg-success text-white",
+        success: "bg-success text-grey-0",
       },
       size: {
         sm: "h-10 px-4 text-sm",

@@ -36,7 +36,7 @@ export function OptionPicker({
         <select
           value={selected}
           onChange={(e) => onSelect(Number(e.target.value))}
-          className="h-12 w-full appearance-none rounded-control border border-border-input bg-white pr-10 pl-3.5 text-[15px] font-semibold focus:border-grey-900 focus:outline-none"
+          className="h-12 w-full appearance-none rounded-control border border-border-input bg-surface pr-10 pl-3.5 text-[15px] font-semibold focus:border-grey-900 focus:outline-none"
         >
           {options.map((o, i) => (
             <option key={o.id} value={i}>

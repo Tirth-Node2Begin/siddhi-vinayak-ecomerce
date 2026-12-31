@@ -10,7 +10,7 @@ export async function RelatedProducts({ slug, categoryName }: { slug: string; ca
   return (
     <section aria-labelledby="related-title" className="border-t border-border-soft py-14 md:py-20">
       <div className="page-wrap">
-        <p className="eyebrow mb-2.5 text-red-600">{categoryName}</p>
+        <p className="eyebrow mb-2.5 text-red-400">{categoryName}</p>
         <h2 id="related-title" className="mb-8 text-[26px] leading-[1.1] font-extrabold md:text-[32px]">
           More from this category
         </h2>

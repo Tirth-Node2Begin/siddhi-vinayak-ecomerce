@@ -38,7 +38,7 @@ export function Pagination({ basePath, query, page, pageCount }: { basePath: str
             …
           </span>
         ) : p === page ? (
-          <span key={p} aria-current="page" className={cn(cell, "bg-grey-900 text-white tabular")}>
+          <span key={p} aria-current="page" className={cn(cell, "bg-grey-900 text-grey-0 tabular")}>
             {p}
           </span>
         ) : (

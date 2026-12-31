@@ -23,7 +23,7 @@ export function CartButton() {
           <span
             key={addedTick}
             className={cn(
-              "absolute -top-2 left-3 box-border h-5 min-w-5 rounded-full border-2 border-white bg-red-600 px-[5px] text-center text-[11px] leading-4 font-bold text-white tabular",
+              "absolute -top-2 left-3 box-border h-5 min-w-5 rounded-full border-2 border-surface bg-red-600 px-[5px] text-center text-[11px] leading-4 font-bold text-white tabular",
               addedTick > 0 && "animate-bump",
             )}
           >

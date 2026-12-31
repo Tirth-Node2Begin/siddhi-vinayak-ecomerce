@@ -255,13 +255,7 @@ The permission keys are defined in the PHP API and listed in [backend.md §6](ba
 > **Decided 26 Dec 2026: no WhatsApp and no call buttons on the store**, and no `tel:` links. The phone number appears as plain text in the top strip and the footer.
 
 ### 6.1 Header (all store pages)
-- **Top strip** (thin, charcoal grey 950): "24/7 Industrial Power Solutions", phone `+91 99983 20254` as text, and for visitors only: *"Shop owner or contractor? Get trade prices →"*, linking to `/signup/retailer`. Text is grey 300; any red text here uses red 400.
-- **Under the header:** a 3 px red 600 line, the brand identity line.
-- **Main bar:** logo, search box (takes the full middle on desktop, opens a full-screen sheet on mobile), Account and Cart (with item count).
-- **Category bar:** top-level categories. Hovering (desktop) or tapping (mobile) shows the second level as a plain list with no images.
-- **Sticky on scroll:** only the main bar stays; the strip and category bar scroll away.
-- **While loading:** category names, the account link and the cart count show skeletons of the same size.
-- An approved retailer sees a small **"Trade account"** tag next to Account, so they know they are seeing trade prices.
+The logo, page links and account menu share one bar. On the home page the bar is transparent over the hero. Once scrolled, and on other pages, it has a frosted grey 950 background. The bar hides on scroll down and returns on scroll up. On smaller screens a menu button opens the page links in a drawer.
 
 ### 6.2 Listing (category / brand / all / search)
 - **Desktop:** filter rail on the left (280 px) and results on the right. **Mobile:** a **Filters** button opens a bottom sheet with an **Apply** button that shows the result count ("Show 48 products").
@@ -622,6 +616,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 | Spec table "Show all" / accordions | height expand | `base` |
 | Toasts | slide in from bottom | `base` |
 | Home page sections | fade-up **once** as they enter view (`whileInView`, `viewport={{ once: true }}`) | `slow` |
+| Home category tiles | each tile rises **once** as it enters view, staggered across the row; its photo settles from a slight zoom | 0.6–1.4 s |
 | CRM | Dialogs, sheets, toasts, popovers, charts growing once, the theme change, and one short burst after a rare success. Times: [crm-style.md §9](crm-style.md) | `fast`–`slow` |
 
 Not allowed:

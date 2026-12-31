@@ -5,7 +5,7 @@ import { Bestsellers } from "@/components/store/home/bestsellers";
 function Heading() {
   return (
     <div>
-      <p className="eyebrow mb-2.5 text-red-600">Bestsellers</p>
+      <p className="eyebrow mb-2.5 text-red-400">Bestsellers</p>
       <h2 id="best-title" className="text-[28px] leading-[1.1] font-extrabold md:text-[clamp(28px,3vw,40px)]">
         What factories reorder most
       </h2>
@@ -37,7 +37,7 @@ export function BestsellersSkeleton() {
       </div>
       <ul className="grid grid-cols-2 gap-[14px] md:grid-cols-3 md:gap-5 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <li key={i} className="overflow-hidden rounded-card border border-border-soft bg-white">
+          <li key={i} className="overflow-hidden rounded-card border border-border-soft bg-surface">
             <div className="aspect-square animate-pulse bg-grey-100" />
             <div className="space-y-3 p-4">
               <div className="h-3 w-20 rounded bg-grey-100" />

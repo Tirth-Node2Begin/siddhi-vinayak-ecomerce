@@ -80,6 +80,8 @@ WhatsApp button (not used: the store has none, frontend.md §6): #0E7A3E with wh
 
 ### Online store
 
+> **Updated 26 Dec 2026: the store is dark.** The grey scale is inverted on store pages (see `:root:has([data-store])` in `frontend/src/styles/color-theme.css`): page #161616, cards #232322, main text #F5F5F4. Red 600 stays for buttons; red *text* uses red 400. The CRM stays light. Where the table below says otherwise for the store, this note wins.
+
 | | |
 |---|---|
 | Main button | Red 600 (Add to cart, Place order, Search). Hover 700, pressed 800. One red button per view, not counting Search in the header. |

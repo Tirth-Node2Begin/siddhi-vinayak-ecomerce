@@ -18,6 +18,23 @@
   --sv-red-900: #5d1112;
   --sv-red-950: #3b0909;
 
+  /* Status: text on tint */
+  --sv-green-700: #17683a;
+  --sv-green-50: #eaf5ee;
+  --sv-amber-700: #8a4b00;
+  --sv-amber-50: #fff3dc;
+  --sv-blue-700: #1d4f91;
+  --sv-blue-50: #eaf1fa;
+  --sv-whatsapp: #0e7a3e;
+
+  --sv-danger: var(--sv-red-700);
+  --sv-danger-bg: var(--sv-red-50);
+}
+
+/* The grey scale. Repeated on .on-dark so parts that are charcoal by design
+   (header, hero, footer, photo tiles) keep it when the store theme flips it. */
+:root,
+.on-dark {
   /* Grey: emblem grey is 500, dark logo tile is 950 */
   --sv-grey-0: #ffffff;
   --sv-grey-25: #fafaf9;
@@ -32,13 +49,39 @@
   --sv-grey-800: #2d2d2c;
   --sv-grey-900: #1c1c1c;
   --sv-grey-950: #161616;
+}
 
-  /* Status: text on tint */
-  --sv-green-700: #17683a;
-  --sv-green-50: #eaf5ee;
-  --sv-amber-700: #8a4b00;
-  --sv-amber-50: #fff3dc;
-  --sv-blue-700: #1d4f91;
-  --sv-blue-50: #eaf1fa;
-  --sv-whatsapp: #0e7a3e;
+:root {
+  --sv-surface: var(--sv-grey-0); /* cards, inputs, drawers */
+}
+
+/*
+ * Dark store. The greys swap ends, so text-grey-900 is still "strongest text"
+ * and bg-grey-50 still "quiet background". 950 stays charcoal. Set on the root
+ * so portalled drawers get it too; the CRM has no [data-store] and stays light.
+ */
+:root:has([data-store]) {
+  color-scheme: dark;
+  --sv-grey-0: #161616;
+  --sv-grey-25: #1a1a1a;
+  --sv-grey-50: #1c1c1c;
+  --sv-grey-100: #2b2b2a;
+  --sv-grey-200: #353534;
+  --sv-grey-300: #4c4c4a;
+  --sv-grey-400: #80807d;
+  --sv-grey-500: #a3a39f;
+  --sv-grey-600: #b9b9b5;
+  --sv-grey-700: #d0d0cc;
+  --sv-grey-800: #e1e1de;
+  --sv-grey-900: #f5f5f4;
+  --sv-surface: #232322;
+
+  --sv-green-700: #7bd3a0;
+  --sv-green-50: #14291d;
+  --sv-amber-700: #f2b661;
+  --sv-amber-50: #2e2110;
+  --sv-blue-700: #8fb8ee;
+  --sv-blue-50: #14233a;
+  --sv-danger: var(--sv-red-300);
+  --sv-danger-bg: var(--sv-red-950);
 }

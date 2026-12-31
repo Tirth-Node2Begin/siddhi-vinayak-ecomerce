@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+/* Values come from docs/color-theme.md: red scale from the logo, store in its dark form. */
+/* Laptops with little height, e.g. 1366x768 minus the browser bars. */
+@custom-variant short (@media (max-height: 720px));
+/* Room to hold a section still while it scrolls. Same query as PIN in product-rail.tsx. */
+@custom-variant pin (@media (min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference));
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-page: #161616;
+  --color-panel: #1c1c1c;
+  --color-card: #232322;
+  --color-raised: #2b2b2a;
+  --color-line: #353534;
+  --color-line-strong: #80807d;
+  --color-ink: #f5f5f4;
+  --color-ink-2: #b9b9b5;
+  --color-ink-3: #a3a39f;
+  --color-red-400: #f9746c;
+  --color-red-600: #be1622;
+  --color-red-700: #a0171e;
+  --color-red-800: #7e1417;
+  /* Order status: text, and the tint behind it. Dark values from frontend/src/styles/color-theme.css. */
+  --color-green: #7bd3a0;
+  --color-green-tint: #14291d;
+  --color-blue: #8fb8ee;
+  --color-blue-tint: #14233a;
+  --color-green: #7bd3a0;
+  --color-amber: #f2b661;
+
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+
+  --radius-chip: 8px;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-band: 28px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root {
+  color-scheme: dark;
+}
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+/* Log in and Register: keep room for the scrollbar, so a longer form doesn't nudge everything sideways. */
+:root:has(.auth-photo) {
+  scrollbar-gutter: stable;
+}
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+[id] {
+  scroll-margin-top: 104px;
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 1384px;
+  margin-inline: auto;
+  padding-inline: 20px;
+  @media (width >= 960px) {
+    padding-inline: 32px;
+  }
+}
+@utility section {
+  padding-block: 48px;
+  @media (width >= 960px) {
+    padding-block: 72px;
+  }
+}
+@utility h-section {
+  font-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: var(--radius-control);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms, border-color 150ms;
+}
+@utility btn-red {
+  background: var(--color-red-600);
+  color: #fff;
+  &:hover {
+    background: var(--color-red-700);
+  }
+  &:active {
+    background: var(--color-red-800);
+  }
+}
+/* Account pages: the smaller round buttons, and the white one for "this is on". */
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 99px;
+  background: var(--color-raised);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+  &:hover {
+    border-color: var(--color-line-strong);
+  }
+}
+@utility pill-on {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-page);
+}
+@utility caps {
+  color: var(--color-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Banner slider: the line under the active tab is the timer. When it ends, the slide changes. */
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.slide-timer {
+  transform-origin: left;
+  animation: fill 7s linear both;
+}
+
+/* The deck of cards comes up once when the page opens. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 72px;
+  }
+}
+.hero-rise {
+  animation: rise 0.9s var(--ease-out-soft) both;
+}
+
+/* Phone menu */
+dialog {
+  overscroll-behavior: contain;
+  transition: opacity 280ms var(--ease-out-soft), translate 280ms var(--ease-out-soft),
+    display 280ms allow-discrete, overlay 280ms allow-discrete;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  transition: opacity 280ms;
+}
+dialog:not([open]),
+dialog:not([open])::backdrop {
+  opacity: 0;
+}
+dialog.from-right:not([open]) {
+  translate: 48px 0;
+}
+@starting-style {
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+  dialog.from-right[open] {
+    translate: 48px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Slider bar: a real range input, so it can be dragged, tapped or moved with the arrow keys. */
+.slider-bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  background: linear-gradient(to right, var(--color-ink) var(--at), var(--color-line) var(--at)) center / 100% 3px no-repeat;
+  cursor: grab;
+}
+.slider-bar:active {
+  cursor: grabbing;
+}
+.slider-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: 56px;
+  height: 20px;
+  border: 5px solid var(--color-page);
+  border-radius: 99px;
+  background: var(--color-red-600);
+}
+.slider-bar::-moz-range-thumb {
+  width: 46px;
+  height: 10px;
+  border: 5px solid var(--color-page);
+  border-radius: 99px;
+  background: var(--color-red-600);
+}
+
+/* Filter menus. base-select lets supporting browsers style the open list too. */
+.menu {
+  appearance: none;
+  padding-right: 36px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b8b8b6' stroke-width='1.6'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") no-repeat right 16px center;
+  color: var(--color-ink);
+}
+.menu option {
+  background: var(--color-card);
+}
+@supports (appearance: base-select) {
+  .menu,
+  .menu::picker(select) {
+    appearance: base-select;
+  }
+  .menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 16px;
+    border: 0;
+    background: none;
+  }
+  .menu::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: -4px 2px 0 2px;
+    border: solid var(--color-ink-2);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+  }
+  .menu::picker(select) {
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: var(--color-card);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  }
+  .menu option {
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: var(--color-ink-2);
+  }
+  .menu option:is(:hover, :focus-visible, :checked) {
+    background: var(--color-raised);
+    color: var(--color-ink);
+    outline: none;
+  }
+}
+
+/* The photo on Log in and Register settles into place once. */
+@keyframes settle {
+  from {
+    scale: 1.12;
+  }
+}
+.auth-photo {
+  animation: settle 1.6s var(--ease-out-soft) both;
+}

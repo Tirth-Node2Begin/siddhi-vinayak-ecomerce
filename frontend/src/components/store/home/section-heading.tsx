@@ -23,7 +23,7 @@ export function SectionHeading({
   return (
     <div className={cn("mb-[34px] flex flex-wrap items-end justify-between gap-6", className)}>
       <div>
-        <p className="eyebrow mb-2.5 text-red-600">{eyebrow}</p>
+        <p className="eyebrow mb-2.5 text-red-400">{eyebrow}</p>
         <h2 id={id} className="text-[28px] leading-[1.1] font-extrabold md:text-[clamp(28px,3vw,40px)]">
           {title}
         </h2>

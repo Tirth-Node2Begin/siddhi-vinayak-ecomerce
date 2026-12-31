@@ -22,7 +22,7 @@ export function Logo({ inverse = false, className }: { inverse?: boolean; classN
         <b className={cn("block text-[19px] font-extrabold tracking-[-0.02em]", inverse ? "text-white" : "text-grey-900")}>
           Siddhi Vinayak
         </b>
-        <small className="mt-[3px] hidden text-[10.5px] font-semibold tracking-[0.14em] text-grey-500 sm:block">
+        <small className={cn("mt-[3px] hidden text-[10.5px] font-semibold tracking-[0.14em] sm:block", inverse ? "text-grey-300" : "text-grey-500")}>
           POWER SOLUTIONS
         </small>
       </span>

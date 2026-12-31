@@ -10,7 +10,7 @@ export default function NotFound() {
   return (
     <StoreShell>
       <section className="page-wrap flex min-h-[56vh] flex-col items-start justify-center gap-5 py-20">
-        <p className="eyebrow text-red-600">Error 404</p>
+        <p className="eyebrow text-red-400">Error 404</p>
         <h1 className="max-w-[20ch] text-[34px] leading-[1.1] font-extrabold md:text-[44px]">We couldn&rsquo;t find that page.</h1>
         <p className="max-w-[52ch] text-[17px] text-grey-600">
           The link may be old, or this part of the store isn&rsquo;t open yet. Search for a product, or go back to the home page.

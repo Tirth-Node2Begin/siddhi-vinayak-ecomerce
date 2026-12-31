@@ -16,7 +16,7 @@ export function FilterSheet({ activeCount, total, children }: { activeCount: num
           <SlidersHorizontal strokeWidth={1.75} aria-hidden />
           Filters
           {activeCount > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-grey-900 px-1.5 text-[11px] font-bold text-white tabular">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-grey-900 px-1.5 text-[11px] font-bold text-grey-0 tabular">
               {activeCount}
             </span>
           )}
