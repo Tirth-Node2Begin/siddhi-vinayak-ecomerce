@@ -113,6 +113,7 @@ test("values are written for people", () => {
   expect(["lowStockLevel", "address.city", "subtotalPaise", "hsnCode"].map(fieldText)).toEqual([
     ...["Low stock level", "City", "Subtotal", "HSN code"],
   ]);
-  expect(recordHref({ type: "brand", id: "b", openId: "b", label: "A & B" })).toBe("/crm/brands/?q=A%20%26%20B");
+  expect(recordHref({ type: "brand", id: "b", openId: "b", label: "A & B" })).toBeUndefined(); // hidden
+  expect(recordHref({ type: "category", id: "c", openId: "c", label: "A & B" })).toBe("/crm/categories/?q=A%20%26%20B");
   expect(recordHref({ type: "vendor", id: "b", openId: null, label: null })).toBeUndefined();
 });

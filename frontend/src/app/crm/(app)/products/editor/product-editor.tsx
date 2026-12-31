@@ -14,14 +14,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toaster";
 import { usePermissions } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
-import {
-  getProduct,
-  setProductState,
-  type Brand,
-  type Category,
-  type ProductDetail,
-  type ProductState,
-} from "@/lib/crm-api";
+import { getProduct, setProductState, type Category, type ProductDetail, type ProductState } from "@/lib/crm-api";
 import { formatDateInSentence } from "@/lib/format";
 import { qk, refreshProductLists } from "@/lib/query-keys";
 import { productPricesSchema, productSchema, type ProductForm } from "@/shared/schemas/product";
@@ -120,12 +113,11 @@ const AFTER = {
 type Props = {
   /** null while adding one; then what is saved of it, as soon as it is there */
   product: ProductDetail | null;
-  brands: Brand[];
   categories: Category[];
   gstRates: number[];
 };
 
-export function ProductEditor({ product, brands, categories, gstRates }: Props) {
+export function ProductEditor({ product, categories, gstRates }: Props) {
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const canEdit = can("catalog.edit");
@@ -428,7 +420,6 @@ export function ProductEditor({ product, brands, categories, gstRates }: Props) 
                         key={`basics-${round}`}
                         isNew={baseline.id === null}
                         savedSlug={baseline.form.slug}
-                        brands={brands}
                         categories={categories}
                         disabled={busy}
                         onRunning={(change) => setRunning((count) => count + change)}

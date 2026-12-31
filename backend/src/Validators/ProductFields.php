@@ -14,7 +14,7 @@ final class ProductFields
     public const NEVER = ['costPricePaise', 'stockOnHand'];
     /** Changed only by publish, unpublish, archive and restore */
     private const STATE = ['isPublished', 'publishedAt', 'archivedAt'];
-    private const REQUIRED = ['name', 'slug', 'brandId', 'categoryId', 'hsnCode', 'gstRateBp', 'unit'];
+    private const REQUIRED = ['name', 'slug', 'categoryId', 'hsnCode', 'gstRateBp', 'unit'];
 
     /**
      * Says so instead of dropping it: otherwise the form would report a price as saved that never was.

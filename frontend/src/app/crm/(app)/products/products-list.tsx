@@ -8,7 +8,7 @@ import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, ty
 import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
-import { parseAsId, useCatalogFilters } from "@/components/crm/list-filters";
+import { parseAsId, useCategoryFilter } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -53,11 +53,10 @@ const COLUMNS: Column<ProductListItem>[] = [
       </span>
     ),
   },
-  { key: "brandName", head: "Brand", card: "2 left", cell: (product) => product.brandName },
   {
     key: "categoryName",
     head: "Category",
-    card: "3 left",
+    card: "2 left",
     className: "max-md:whitespace-normal md:@max-[52rem]:hidden",
     cell: (product) => product.categoryName,
   },
@@ -110,7 +109,6 @@ const STATES = ["draft", "published", "archived"] as const;
 const ADDRESS = {
   q: parseAsString.withDefault(""),
   category: parseAsId,
-  brand: parseAsId,
   state: parseAsStringLiteral(STATES),
   sort: parseAsStringLiteral(["updatedAt:desc", "updatedAt:asc", "name:asc", "name:desc"]).withDefault(
     "updatedAt:desc",
@@ -119,7 +117,7 @@ const ADDRESS = {
 };
 type Query = inferParserType<typeof ADDRESS>;
 
-const NO_FILTERS = { category: null, brand: null, state: null, page: null };
+const NO_FILTERS = { category: null, state: null, page: null };
 
 const STATE_FILTER: Filter = {
   kind: "one",
@@ -142,7 +140,7 @@ export function ProductsList() {
     placeholderData: keepPreviousData,
     enabled,
   });
-  const filters = [...useCatalogFilters(address, enabled), STATE_FILTER];
+  const filters = [useCategoryFilter(address.category, enabled), STATE_FILTER];
 
   const search = useSearchParams().toString();
   useEffect(() => rememberProductList(search), [search]);
@@ -158,7 +156,7 @@ export function ProductsList() {
     </Link>
   );
   const total = data?.total ?? 0;
-  const filtered = !!(address.q || address.category || address.brand || address.state);
+  const filtered = !!(address.q || address.category || address.state);
   const none = !isError && data?.total === 0 && !filtered;
   return (
     <>

@@ -11,7 +11,7 @@ import * as api from "@/lib/crm-api";
 import { formatMoney } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import type { PermissionKey } from "@/shared/permissions";
-import { BRAND, CATEGORIES, PRODUCT_ID, savedProduct } from "./product-example";
+import { CATEGORIES, PRODUCT_ID, savedProduct } from "./product-example";
 
 // a real form with many fields, so slower than the other tests
 vi.setConfig({ testTimeout: 20_000 });
@@ -20,7 +20,6 @@ vi.mock("@/lib/crm-api", async (original) => ({
   ...(await original<typeof api>()),
   getMe: vi.fn(),
   getProduct: vi.fn(),
-  getBrands: vi.fn(),
   getCategories: vi.fn(),
   getGstRates: vi.fn(),
   createProduct: vi.fn(),
@@ -66,7 +65,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   product = savedProduct();
   vi.mocked(api.getProduct).mockImplementation(async () => structuredClone(product));
-  vi.mocked(api.getBrands).mockResolvedValue([BRAND]);
   vi.mocked(api.getCategories).mockResolvedValue(CATEGORIES);
   vi.mocked(api.getGstRates).mockResolvedValue([0, 500, 1800, 4000]);
 });
@@ -289,10 +287,10 @@ test("a new draft: the address follows the name, and after a refused variant it 
   await user.type(field("Name"), "Test LED Light");
   expect(field("Address on the website").value).toBe("test-led-light");
   await user.click(save());
-  await waitFor(() => expect(document.activeElement).toBe(field("Brand"))); // the first one that is wrong
+  await waitFor(() => expect(document.activeElement).toBe(field("Category"))); // the first one that is wrong
+  expect(screen.queryByLabelText("Brand")).toBeNull();
   expect(api.createProduct).not.toHaveBeenCalled();
 
-  await choose(user, "Brand", "Philips");
   await choose(user, "Category", "Lighting");
   await choose(user, "Subcategory", "Street lights");
   await user.type(field("SKU"), "tsl-1");
@@ -569,11 +567,10 @@ test("a datasheet is uploaded, replaced and removed", async () => {
   expect(vi.mocked(api.uploadFile).mock.lastCall?.[3]?.aborted).toBe(true);
 });
 
-test("after a save, categories and brands count their products again", async () => {
+test("after a save, categories count their products again", async () => {
   const user = await open(MANAGER);
   vi.mocked(api.updateProduct).mockResolvedValue({ id: PRODUCT_ID, version: 99 });
   await user.type(field("Name"), " X");
   await user.click(save());
   await waitFor(() => expect(api.getCategories).toHaveBeenCalledTimes(2));
-  expect(api.getBrands).toHaveBeenCalledTimes(2);
 });

@@ -20,7 +20,6 @@ export function BasicDetails({ product }: Props) {
           rows={[
             ["Name", product.name],
             ["Address on the website", <Mono key="slug">{product.slug}</Mono>],
-            ["Brand", product.brandName],
             ["Category", product.categoryName],
             ["Model number", product.modelNumber],
             ["Sold by the", UNITS.find(({ value }) => value === product.unit)?.label],

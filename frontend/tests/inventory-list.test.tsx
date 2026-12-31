@@ -10,7 +10,7 @@ import { lastInventoryList } from "@/app/crm/(app)/inventory/last-list";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
 import { DEFAULT_ROLES, type PermissionKey } from "@/shared/permissions";
-import { brand, category } from "./product-example";
+import { category } from "./product-example";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("next/navigation", () => ({
@@ -22,12 +22,10 @@ vi.mock("@/lib/crm-api", async (original) => ({
   getMe: vi.fn(),
   getInventory: vi.fn(),
   getCategories: vi.fn(),
-  getBrands: vi.fn(),
   getOrders: vi.fn(),
 }));
 
 const LIGHTING = "11111111-1111-4111-8111-111111111111";
-const PHILIPS = "33333333-3333-4333-8333-333333333333";
 
 const COIL: api.InventoryItem = {
   id: "v1",
@@ -90,7 +88,6 @@ beforeEach(() => {
   signIn(DEFAULT_ROLES["Sales / Orders"]);
   serve([COIL]);
   vi.mocked(api.getCategories).mockResolvedValue([{ ...category(LIGHTING, "Lighting"), children: [] }]);
-  vi.mocked(api.getBrands).mockResolvedValue([brand(PHILIPS, "Philips")]);
   vi.mocked(api.getOrders).mockResolvedValue({ items: [], page: 1, pageSize: 100, total: 0 });
 });
 afterEach(() => {
@@ -112,7 +109,7 @@ test("a row shows the stock with its unit and leads to the history", async () =>
 test("the address goes to the API as it is, and what it can't mean is left out", async () => {
   show(`/crm/inventory/?stock=low&q=TST&category=${LIGHTING}&brand=nonsense&sort=price&page=0`);
   await row();
-  expect(lastQuery()).toEqual({ q: "TST", category: LIGHTING, brand: null, stock: "low", sort: "name:asc", page: 1 });
+  expect(lastQuery()).toEqual({ q: "TST", category: LIGHTING, stock: "low", sort: "name:asc", page: 1 });
   expect(lastInventoryList()).toContain("/crm/inventory/?stock=low&q=TST");
   screen.getByRole("button", { name: "Remove filter Stock: Low and out of stock" });
   await screen.findByRole("button", { name: "Remove filter Category: Lighting" });

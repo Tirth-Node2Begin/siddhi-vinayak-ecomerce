@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createParser } from "nuqs";
 import type { Filter } from "@/components/crm/filter-bar";
-import { getBrands, getCategories } from "@/lib/crm-api";
+import { getCategories } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
 import { date } from "@/shared/schemas/common";
 
@@ -33,33 +33,19 @@ const loaded = (plural: string, options: Options | undefined, failed: boolean, c
   hint: failed ? `Couldn't load the ${plural}. Reload the page to try again.` : undefined,
 });
 
-/** The Category and Brand filters of a list of products or variants, in that order. */
-export function useCatalogFilters(
-  { category, brand }: { category: string | null; brand: string | null },
-  enabled: boolean,
-): Filter[] {
+/** The Category filter of a list of products or variants. */
+export function useCategoryFilter(category: string | null, enabled: boolean): Filter {
   const categories = useQuery({ queryKey: qk.crm.categories(), queryFn: getCategories, enabled });
-  const brands = useQuery({ queryKey: qk.crm.brands(), queryFn: getBrands, enabled });
 
   const categoryOptions = categories.data?.flatMap((parent) => [
     { value: parent.id, label: parent.children.length > 0 ? `${parent.name} (all)` : parent.name },
     ...parent.children.map((child) => ({ value: child.id, label: `${parent.name} › ${child.name}` })),
   ]);
-  const brandOptions = brands.data?.map(({ id, name }) => ({ value: id, label: name }));
-  return [
-    {
-      kind: "one",
-      key: "category",
-      label: "Category",
-      all: "All categories",
-      ...loaded("categories", categoryOptions, categories.isError, category),
-    },
-    {
-      kind: "one",
-      key: "brand",
-      label: "Brand",
-      all: "All brands",
-      ...loaded("brands", brandOptions, brands.isError, brand),
-    },
-  ];
+  return {
+    kind: "one",
+    key: "category",
+    label: "Category",
+    all: "All categories",
+    ...loaded("categories", categoryOptions, categories.isError, category),
+  };
 }

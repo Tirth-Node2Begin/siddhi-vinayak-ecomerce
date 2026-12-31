@@ -159,7 +159,6 @@ function Summary({ variant }: { variant: InventoryItem }) {
               </Link>,
             ],
             ["Model", variant.modelNumber],
-            ["Brand", variant.brandName],
             ["Category", variant.categoryName],
           ]}
         />

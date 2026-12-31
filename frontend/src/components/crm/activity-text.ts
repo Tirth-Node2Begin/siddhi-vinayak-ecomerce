@@ -64,12 +64,12 @@ export const ACTIONS: Record<string, string> = {
 const list = (path: string) => (_id: string, label: string) => `/crm/${path}/?q=${encodeURIComponent(label)}`;
 const view = (path: string) => (id: string) => `/crm/${path}/view/?id=${id}`;
 
-/** The types of ActivityQueryService::RECORDS, and the page of each. Categories and brands have only their list. */
-export const RECORDS: Record<string, { label: string; href: (id: string, label: string) => string }> = {
+/** The types of ActivityQueryService::RECORDS, and the page of each. Categories have only their list; brands are hidden. */
+export const RECORDS: Record<string, { label: string; href?: (id: string, label: string) => string }> = {
   product: { label: "Product", href: view("products") },
   product_variant: { label: "Variant", href: view("products") },
   category: { label: "Category", href: list("categories") },
-  brand: { label: "Brand", href: list("brands") },
+  brand: { label: "Brand" },
   vendor: { label: "Vendor", href: view("vendors") },
   purchase: { label: "Purchase", href: view("purchases") },
   order: { label: "Order", href: view("orders") },
@@ -90,7 +90,7 @@ export function recordText({ type, label }: ActivityEntry["record"]) {
 }
 
 export function recordHref({ type, openId, label }: ActivityEntry["record"]) {
-  return openId && label ? RECORDS[type]?.href(openId, label) : undefined;
+  return openId && label ? RECORDS[type]?.href?.(openId, label) : undefined;
 }
 
 export const actorText = ({ type, name }: ActivityEntry["actor"]) =>

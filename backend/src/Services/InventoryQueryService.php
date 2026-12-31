@@ -27,7 +27,7 @@ final class InventoryQueryService
         'stockOnHand:desc' => 'v.stockOnHand DESC, v.sku DESC',
     ];
     private const FROM = 'FROM product_variants v JOIN products p ON p.id = v.productId
-        JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId';
+        LEFT JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId';
 
     public function __construct(private readonly Db $db)
     {

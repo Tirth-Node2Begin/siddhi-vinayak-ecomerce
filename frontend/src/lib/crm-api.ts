@@ -362,7 +362,7 @@ export type ProductListItem = {
   id: string;
   name: string;
   modelNumber: string | null;
-  brandName: string;
+  brandName: string | null;
   categoryName: string;
   /** For photoUrl() */
   photoUrl: string | null;
@@ -407,8 +407,8 @@ export type ProductDetail = {
   version: number;
   name: string;
   slug: string;
-  brandId: string;
-  brandName: string;
+  brandId: string | null;
+  brandName: string | null;
   categoryId: string;
   categoryName: string;
   modelNumber: string | null;
@@ -433,7 +433,7 @@ export type ProductFields = {
   name: string;
   /** Left out: made from the name */
   slug?: string;
-  brandId: string;
+  brandId: string | null;
   categoryId: string;
   modelNumber: string | null;
   shortDescription: string | null;
@@ -792,7 +792,7 @@ export type InventoryItem = {
   productId: string;
   productName: string;
   modelNumber: string | null;
-  brandName: string;
+  brandName: string | null;
   categoryName: string;
   unit: Unit;
   gstRateBp: number;

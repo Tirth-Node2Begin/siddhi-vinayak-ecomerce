@@ -1127,6 +1127,13 @@ CREATE TRIGGER tr_stock_movements_no_delete BEFORE DELETE ON stock_movements
   - If they can't, only the PHP code protects these two tables. Mark the file as done in phpMyAdmin, or no later migration will run: `INSERT INTO schema_migrations (name) VALUES ('003_append_only.sql');`
 - Create them with the migration script, not inside phpMyAdmin. cPanel may open phpMyAdmin as a temporary user, and triggers owned by a user that no longer exists stop working (error 1449). Check the owner with `SHOW TRIGGERS`.
 
+File `backend/database/migrations/004_optional_brand.sql`. It changes `products.brandId` from section 5:
+
+```sql
+-- The CRM no longer asks for a brand (client request, 31-12-2026). Products that have one keep it.
+ALTER TABLE products MODIFY brandId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL;
+```
+
 ### 7.1 Database users
 
 Made in cPanel → MySQL Databases, which adds the account name in front.

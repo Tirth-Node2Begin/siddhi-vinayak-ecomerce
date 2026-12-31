@@ -12,6 +12,8 @@ Status, 28 Dec 2026: Customers and Retailers (step 7) are built from the screens
 
 Status, 29 Dec 2026: Categories and Brands are built from the screens to MySQL, which completes the screens of step 4: the two-level tree with moves and guarded deletion, brands with logo and active switch, old addresses that redirect, and product search that follows every rename. Categories have no active switch, because the API plan has none.
 
+Status, 31 Dec 2026: brands are hidden in the CRM (client request) and optional in the API. How to bring them back: [frontend.md](frontend.md), section 7.
+
 Status, 29 Dec 2026: Admin (step 3) is built from the screens to MySQL: staff, roles, settings and the activity log. Step 2 is complete with it: changing a password, the forced change after a temporary one, and the message to the owner when an account is locked. That message waits in the outbox; sending is step 8. Payments, delivery, order and message settings are saved and checked, and start to work with the steps that use them.
 
 ---

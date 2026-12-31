@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/field";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Brand, CatalogueEntry, Category } from "@/lib/crm-api";
+import type { CatalogueEntry, Category } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
 import { FileLink, Section } from "./parts";
 
@@ -28,14 +28,13 @@ type Props = {
   /** The address follows the name until the draft exists or someone writes their own */
   isNew: boolean;
   savedSlug: string;
-  brands: Brand[];
   categories: Category[];
   /** While saving: a file that is dropped now would be lost */
   disabled: boolean;
   onRunning: (change: 1 | -1) => void;
 };
 
-export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunning }: Props) {
+export function Basics({ isNew, savedSlug, categories, disabled, onRunning }: Props) {
   const {
     register,
     control,
@@ -47,27 +46,7 @@ export function Basics({ isNew, savedSlug, brands, categories, disabled, onRunni
   return (
     <Section title="Basic info" note="The same for every variant.">
       <NameSlugFields isNew={isNew} savedSlug={savedSlug} noun="product" maxSlug={220} />
-      {/* the subcategory isn't always there */}
-      <div className="grid items-start gap-5 @md:grid-cols-2 @md:@max-2xl:[&>:nth-child(3)]:col-span-2 @2xl:has-[>:nth-child(3)]:grid-cols-3">
-        <Field label="Brand" error={errors.brandId?.message}>
-          {(attributes) => (
-            <Controller
-              control={control}
-              name="brandId"
-              render={({ field }) => (
-                <Select
-                  {...attributes}
-                  ref={field.ref}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  onBlur={field.onBlur}
-                  options={brands.filter(usable(defaultValues?.brandId)).map(toOption)}
-                  placeholder="Choose a brand"
-                />
-              )}
-            />
-          )}
-        </Field>
+      <div className="grid items-start gap-5 @md:grid-cols-2">
         <Controller
           control={control}
           name="categoryId"

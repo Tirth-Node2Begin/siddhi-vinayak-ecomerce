@@ -49,7 +49,7 @@ final class ProductQueryService
             $where[] = 'p.brandId = ?';
             $params[] = $query['brand'];
         }
-        $from = 'FROM products p JOIN categories c ON c.id = p.categoryId JOIN brands b ON b.id = p.brandId WHERE ' . implode(' AND ', $where);
+        $from = 'FROM products p JOIN categories c ON c.id = p.categoryId LEFT JOIN brands b ON b.id = p.brandId WHERE ' . implode(' AND ', $where);
 
         $rows = $this->db->all(
             "SELECT p.id, p.name, p.modelNumber, p.isPublished, p.archivedAt, p.updatedAt, b.name AS brandName, c.name AS categoryName,
@@ -84,7 +84,7 @@ final class ProductQueryService
         $actor->assertCan('catalog.view');
         $row = $this->db->one(
             'SELECT p.*, b.name AS brandName, c.name AS categoryName, s.name AS updatedBy, u.storageKey, u.originalName
-             FROM products p JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId
+             FROM products p LEFT JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId
              LEFT JOIN staff s ON s.id = p.updatedById LEFT JOIN uploads u ON u.id = p.datasheetUploadId
              WHERE p.id = ?',
             [$id],

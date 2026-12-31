@@ -25,12 +25,12 @@ final class StoreCatalogue
         $brands = $this->db->all('SELECT slug, name FROM brands WHERE isActive = 1 ORDER BY sortOrder, name, id');
 
         // Restrict each collection to the same public products. A sold-out item still has a page.
-        $from = 'FROM products p JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId';
+        $from = 'FROM products p LEFT JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId';
         $visible = 'p.isPublished = 1 AND p.archivedAt IS NULL';
         $buyable = 'v.isActive = 1 AND v.customerPricePaise IS NOT NULL';
         $products = $this->db->all(
             "SELECT p.id, p.name, p.slug, p.modelNumber, p.shortDescription, p.description, p.unit, p.gstRateBp,
-                    p.publishedAt, p.isFeatured, b.slug AS brandSlug, c.slug AS categorySlug
+                    p.publishedAt, p.isFeatured, COALESCE(b.slug, '') AS brandSlug, c.slug AS categorySlug
              $from WHERE $visible AND EXISTS (SELECT 1 FROM product_variants v WHERE v.productId = p.id AND $buyable)
              ORDER BY p.publishedAt DESC, p.id DESC"
         );

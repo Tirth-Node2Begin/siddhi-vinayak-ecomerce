@@ -902,7 +902,7 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
 | GET | `/crm/products` | `staff:catalog.view` | `q`, `category`, `brand` (IDs), `state` (`published` \| `draft` \| `archived`), `page`, `pageSize`, `sort` (`updatedAt` or `name`) | Product list. Without `state`, archived products are left out. |
-| POST | `/crm/products` 🔁 | `staff:catalog.edit` | `{ name, slug?, brandId, categoryId, modelNumber?, shortDescription?, description?, hsnCode, gstRateBp, unit, datasheetUploadId? }` | Creates a draft product |
+| POST | `/crm/products` 🔁 | `staff:catalog.edit` | `{ name, slug?, brandId?, categoryId, modelNumber?, shortDescription?, description?, hsnCode, gstRateBp, unit, datasheetUploadId? }` | Creates a draft product |
 | GET | `/crm/products/{id}` | `staff:catalog.view` | — | Full product with variants. `costPricePaise` only with `cost_price.view`. |
 | PATCH | `/crm/products/{id}` | `staff:catalog.edit` | `{ version, …fields }` | Edits product fields |
 | PUT | `/crm/products/{id}/images` | `staff:catalog.edit` | `{ version, images: [{ uploadId, alt?, variantId? }] }` in display order | Replaces the image list |

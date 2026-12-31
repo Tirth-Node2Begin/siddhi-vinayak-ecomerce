@@ -233,7 +233,7 @@ The PHP API checks the permission on every request; that is the security check. 
 | `/crm/orders`, `/crm/orders/view/?id=…` | `orders.view` (actions: `orders.update_status`, `orders.cancel`, `payments.record`) |
 | `/crm/products`, `/crm/products/view/?id=…` | `catalog.view` (edit: `catalog.edit`; prices: `prices.edit`; cost: `cost_price.view`) |
 | `/crm/products/new` | `catalog.edit` |
-| `/crm/categories`, `/crm/brands` | `catalog.view` (edit: `catalog.edit`) |
+| `/crm/categories` | `catalog.view` (edit: `catalog.edit`) |
 | `/crm/inventory`, `/crm/inventory/view/?id=…` (variant) | `catalog.view` (adjust: `stock.adjust`) |
 | `/crm/purchases`, `/crm/purchases/view/?id=…` | `purchases.view` (create/receive: `purchases.manage`) |
 | `/crm/purchases/new` | `purchases.manage` |
@@ -374,7 +374,7 @@ The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and 
 
 - **Left sidebar:** logo, Dashboard, then nav groups:
   - **Sell:** Orders, Customers, Retailers.
-  - **Catalogue:** Products, Categories, Brands.
+  - **Catalogue:** Products, Categories. Brands are hidden (client request, 31-12-2026).
   - **Stock:** Inventory, Purchases, Vendors.
   - **Admin:** Staff, Roles, Settings, Activity log.
 - Badge counts on Orders (waiting to confirm) and Retailers (pending).
@@ -432,7 +432,7 @@ flowchart TB
 | **Product editor** | Main column: Basic info, Variants, Specifications (add/remove rows).<br>Side column: Visibility, Photos (drag to reorder; the first is the main photo), Tax (HSN, GST rate). On phones it follows the main column.<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
 | **Categories** | Main categories start collapsed. Use the arrow beside a parent to show or hide its subcategories. Search and filters expand matching families automatically. A page holds 25 whole families, and the main category of a match stays in view. The "⋯" of a row has Edit, Add subcategory and Delete. The form shows the new path before a move is saved. Delete explains what is in the way, with links, instead of failing. |
-| **Brands** | Logo or initials, address, status and products. Edit, Deactivate and Reactivate are in the "⋯" of a row; the question names what happens to the products. |
+| **Brands** (hidden since 31-12-2026) | Brands are not shown in the menu, Products or Inventory, and `/crm/brands/` answers 404. Products keep the brand they have, and new ones have none. To bring the page back, restore `brands/page.tsx` and its line in `menu.ts`; the list itself is still there. It shows: logo or initials, address, status and products. Edit, Deactivate and Reactivate are in the "⋯" of a row; the question names what happens to the products. |
 | **Inventory** | Table of variant, SKU, status, stock and low-stock level. A row opens the history of that variant: its stock, latest cost (`cost_price.view`) and movements, filtered by type and dates, with links to the purchase or order. **Adjust stock** is on that page and opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note (required for Other). It shows the balance after the change and asks for confirmation. |
 | **Vendors** | The list shows the vendor and contact person, city, phone and status. Tables at least 52 rem wide also show GSTIN. At 72 rem and above, Email takes a quarter of the table width so long addresses can wrap. |
 | **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. **Receive stock** and **Cancel draft** are in a Stock card beside the form, **Save draft** is in the bar for unsaved changes. Receive saves what was changed first, then lists the quantity of each SKU and the total and asks for confirmation. A received or cancelled purchase opens as plain text. |

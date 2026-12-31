@@ -224,6 +224,24 @@ final class ProductTest extends ApiTestCase
         self::assertSame(['brandId', 'categoryId', 'gstRateBp'], array_keys($fields));
     }
 
+    public function testAProductNeedsNoBrand(): void
+    {
+        $body = $this->productBody();
+        unset($body['brandId']);
+        $id = $this->ok('POST', '/crm/products', $body)['id'];
+        $this->ok('POST', "/crm/products/$id/variants", $this->variantBody('A'));
+
+        self::assertSame([null, null], [$this->detail($id)['brandId'], $this->detail($id)['brandName']]);
+        foreach (['products', 'inventory'] as $list) {
+            $found = $this->ok('GET', "/crm/$list?q=$this->tag");
+            self::assertSame([1, null], [$found['total'], $found['items'][0]['brandName']]);
+        }
+        // one that has a brand keeps it when the CRM saves without naming it
+        $other = $this->product(fields: ['slug' => "other-$this->tag"]);
+        $this->ok('PATCH', "/crm/products/$other", ['version' => 1, 'modelNumber' => 'M']);
+        self::assertSame('Philips', $this->detail($other)['brandName']);
+    }
+
     public function testACategoryInsideAnInactiveOneCanNotBeChosen(): void
     {
         [$parent, $category] = [Uuid::v7(), Uuid::v7()];

@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Store,
-  Tag,
   Truck,
   UserCog,
   Users,
@@ -43,7 +42,6 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
     entries: [
       { href: "/crm/products/", label: "Products", icon: Package, permission: "catalog.view" },
       { href: "/crm/categories/", label: "Categories", icon: FolderTree, permission: "catalog.view" },
-      { href: "/crm/brands/", label: "Brands", icon: Tag, permission: "catalog.view" },
     ],
   },
   {

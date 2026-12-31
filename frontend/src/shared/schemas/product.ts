@@ -62,7 +62,8 @@ const variant = z
 export const productSchema = z.object({
   name: requiredText(200),
   slug,
-  brandId: chosen("Choose a brand."),
+  /** Not on screen: brands are hidden, and a product keeps the one it has */
+  brandId: z.string().nullable(),
   categoryId: chosen("Choose a category."),
   modelNumber: optionalText(80),
   shortDescription: optionalText(300),

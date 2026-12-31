@@ -179,7 +179,7 @@ final class CatalogueRecords
         foreach ($products as $product) {
             $category = $categories[$product['categoryId']] ?? null;
             $words = [
-                $product['name'], $product['modelNumber'], $brands[$product['brandId']] ?? null,
+                $product['name'], $product['modelNumber'], $brands[$product['brandId'] ?? ''] ?? null,
                 $category['name'] ?? null, $category['parent'] ?? null, ...($variants[$product['id']] ?? []),
             ];
             $texts[$product['id']] = mb_strtolower(implode(' ', array_filter($words, is_string(...))));

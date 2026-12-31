@@ -146,7 +146,7 @@ Steps of 4 px. Card padding 20 px (16 on phones); 16 px between cards; 24 px aro
 ```mermaid
 block-beta
   columns 5
-  side["Sidebar, 256 px<br/>charcoal, full height, 12 px from the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories, Brands<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
+  side["Sidebar, 256 px<br/>charcoal, full height, 12 px from the window edge<br/><br/>Logo<br/><br/>Dashboard<br/><br/>SELL · Orders, Customers, Retailers<br/>CATALOGUE · Products, Categories<br/>STOCK · Inventory, Purchases, Vendors<br/>ADMIN · Staff, Roles, Settings, Activity log<br/><br/>Log out · Unpin menu"]:1
   block:page:4
     columns 1
     top["Top bar: page title or greeting — dashboard search, account (theme and bell roll out of it)"]

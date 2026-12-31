@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: SlugPageProps): Promise<Metad
   const { slug } = await params;
   const product = await getProductDetail(slug, VISITOR);
   if (!product) return { title: "Product not found" };
-  const title = product.modelNumber ? `${product.brand.name} ${product.modelNumber} ${product.name}` : `${product.brand.name} ${product.name}`;
+  const title = [product.brand.name, product.modelNumber, product.name].filter(Boolean).join(" ");
   const image = product.gallery[0].src;
   return {
     title,
@@ -49,9 +49,9 @@ export default async function ProductPage({ params, searchParams }: SlugPageProp
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${product.brand.name} ${product.name}`,
+    name: [product.brand.name, product.name].filter(Boolean).join(" "),
     description: product.summary,
-    brand: { "@type": "Brand", name: product.brand.name },
+    ...(product.brand.name ? { brand: { "@type": "Brand", name: product.brand.name } } : {}),
     ...(product.modelNumber ? { model: product.modelNumber } : {}),
     image: product.gallery.filter((g) => g.src).map((g) => new URL(g.src as string, SITE_ORIGIN).toString()),
     ...(product.kind === "BUYABLE" && product.variants.length
@@ -84,7 +84,7 @@ export default async function ProductPage({ params, searchParams }: SlugPageProp
           <div>
             <p className="text-[13px] font-bold tracking-[0.06em] text-grey-500 uppercase">
               {product.brand.name}
-              {product.modelNumber && <span className="text-grey-400"> · Model {product.modelNumber}</span>}
+              {product.modelNumber && <span className="text-grey-400">{product.brand.name && " · "}Model {product.modelNumber}</span>}
             </p>
             <h1 className="mt-2 text-[28px] leading-[1.12] font-extrabold md:text-[36px]">{product.name}</h1>
             <p className="mt-3 text-[16px] text-grey-600">{product.summary}</p>

@@ -143,9 +143,7 @@ export function CrmSearch({ page, query, onClear }: { page?: boolean; query?: st
           links: found(products).map((product) => ({
             href: `/crm/products/view/?id=${product.id}`,
             label: product.name,
-            hint: [product.modelNumber, product.brandName, PRODUCT_STATES[product.state].label]
-              .filter(Boolean)
-              .join(" · "),
+            hint: [product.modelNumber, PRODUCT_STATES[product.state].label].filter(Boolean).join(" · "),
           })),
         },
         {

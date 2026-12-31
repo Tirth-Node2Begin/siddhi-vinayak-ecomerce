@@ -6,7 +6,7 @@ import type { ProductForm, VariantRow } from "@/shared/schemas/product";
 export const EMPTY: ProductForm = {
   name: "",
   slug: "",
-  brandId: "",
+  brandId: null,
   categoryId: "",
   modelNumber: "",
   shortDescription: "",

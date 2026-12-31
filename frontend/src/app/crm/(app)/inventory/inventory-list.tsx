@@ -7,7 +7,7 @@ import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates, ty
 import { useEffect, type ComponentProps } from "react";
 import { DataTable, type Column } from "@/components/crm/data-table";
 import { FilterBar, type Filter } from "@/components/crm/filter-bar";
-import { parseAsId, useCatalogFilters } from "@/components/crm/list-filters";
+import { parseAsId, useCategoryFilter } from "@/components/crm/list-filters";
 import { NotAllowed } from "@/components/crm/not-allowed";
 import { PageHeader } from "@/components/crm/page-header";
 import { Pagination } from "@/components/crm/pagination";
@@ -34,7 +34,7 @@ const COLUMNS: Column<InventoryItem>[] = [
         <span className="block text-xs font-normal text-text-secondary">{item.variantLabel}</span>
         {/* in a narrow table they stand here, so the numbers have room */}
         <span className="hidden text-xs font-normal text-text-secondary md:@max-[52rem]:block">
-          {item.brandName} · {item.categoryName}
+          {item.categoryName}
         </span>
       </span>
     ),
@@ -64,20 +64,9 @@ const COLUMNS: Column<InventoryItem>[] = [
     cell: (item) => formatQuantity(item.stockOnHand, item.unit),
   },
   {
-    key: "brandName",
-    head: "Brand",
-    card: "3 left",
-    className: "whitespace-normal md:@max-[52rem]:hidden",
-    cell: (item) => (
-      <span className="wrap-anywhere">
-        {item.brandName}
-        <span className="md:hidden"> · {item.categoryName}</span>
-      </span>
-    ),
-  },
-  {
     key: "categoryName",
     head: "Category",
+    card: "3 left",
     className: "whitespace-normal md:@max-[52rem]:hidden",
     cell: (item) => item.categoryName,
   },
@@ -108,7 +97,6 @@ export function InventoryTable(
 const ADDRESS = {
   q: parseAsString.withDefault(""),
   category: parseAsId,
-  brand: parseAsId,
   stock: parseAsStringLiteral(["low", "out"]),
   sort: parseAsStringLiteral([
     "name:asc",
@@ -122,7 +110,7 @@ const ADDRESS = {
 };
 type Query = inferParserType<typeof ADDRESS>;
 
-const NO_FILTERS = { category: null, brand: null, stock: null, page: null };
+const NO_FILTERS = { category: null, stock: null, page: null };
 
 const STOCK_FILTER: Filter = {
   kind: "one",
@@ -148,7 +136,7 @@ export function InventoryList() {
     placeholderData: keepPreviousData,
     enabled,
   });
-  const filters = [STOCK_FILTER, ...useCatalogFilters(address, enabled)];
+  const filters = [STOCK_FILTER, useCategoryFilter(address.category, enabled)];
 
   const search = useSearchParams().toString();
   useEffect(() => rememberInventoryList(search), [search]);
@@ -160,7 +148,7 @@ export function InventoryList() {
   const change = (next: Partial<Query>) => setAddress({ page: null, ...next }, { history: "push" });
 
   const total = data?.total ?? 0;
-  const filtered = !!(address.q || address.category || address.brand || address.stock);
+  const filtered = !!(address.q || address.category || address.stock);
   return (
     <>
       <PageHeader

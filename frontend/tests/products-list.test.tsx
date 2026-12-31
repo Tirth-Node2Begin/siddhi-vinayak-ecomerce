@@ -11,7 +11,7 @@ import { ProductsList } from "@/app/crm/(app)/products/products-list";
 import { CrmSearch } from "@/components/crm/crm-search";
 import * as api from "@/lib/crm-api";
 import { DEFAULT_ROLES, type PermissionKey } from "@/shared/permissions";
-import { brand, category } from "./product-example";
+import { category } from "./product-example";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("next/navigation", () => ({
@@ -23,14 +23,12 @@ vi.mock("@/lib/crm-api", async (original) => ({
   getMe: vi.fn(),
   getProducts: vi.fn(),
   getCategories: vi.fn(),
-  getBrands: vi.fn(),
   getOrders: vi.fn(),
   getVendors: vi.fn(),
 }));
 
 const LIGHTING = "11111111-1111-4111-8111-111111111111";
 const STREET = "22222222-2222-4222-8222-222222222222";
-const PHILIPS = "33333333-3333-4333-8333-333333333333";
 const GONE = "44444444-4444-4444-8444-444444444444";
 
 const LIGHT: api.ProductListItem = {
@@ -88,7 +86,6 @@ beforeEach(() => {
   vi.mocked(api.getCategories).mockResolvedValue([
     { ...category(LIGHTING, "Lighting"), children: [category(STREET, "Street lights", LIGHTING)] },
   ]);
-  vi.mocked(api.getBrands).mockResolvedValue([brand(PHILIPS, "Philips")]);
   vi.mocked(api.getOrders).mockResolvedValue({ items: [], page: 1, pageSize: 100, total: 0 });
   vi.mocked(api.getVendors).mockResolvedValue({ items: [], page: 1, pageSize: 25, total: 0 });
 });
@@ -114,7 +111,6 @@ test("the address goes to the API as it is, and what it can't mean is left out",
   expect(lastQuery()).toEqual({
     q: "TSL-100",
     category: GONE,
-    brand: null,
     state: null,
     sort: "updatedAt:desc",
     page: 1,

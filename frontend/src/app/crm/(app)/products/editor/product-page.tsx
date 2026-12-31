@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
-import { getBrands, getCategories, getGstRates, getProduct } from "@/lib/crm-api";
+import { getCategories, getGstRates, getProduct } from "@/lib/crm-api";
 import { qk } from "@/lib/query-keys";
 import { lastProductList } from "../last-list";
 import { EditorSkeleton } from "./editor-skeleton";
@@ -43,7 +43,6 @@ export function ProductPage({ create = false }: { create?: boolean }) {
     enabled: !!me && valid && can("catalog.view"),
   });
   const lists = { enabled: !!me && canEdit };
-  const brands = useQuery({ queryKey: qk.crm.brands(), queryFn: getBrands, ...lists });
   const categories = useQuery({ queryKey: qk.crm.categories(), queryFn: getCategories, ...lists });
   const gstRates = useQuery({ queryKey: qk.crm.gstRates(), queryFn: getGstRates, ...lists });
 
@@ -71,7 +70,7 @@ export function ProductPage({ create = false }: { create?: boolean }) {
     );
   }
 
-  const needed = [...(isNew ? [] : [product]), ...(canEdit ? [brands, categories, gstRates] : [])];
+  const needed = [...(isNew ? [] : [product]), ...(canEdit ? [categories, gstRates] : [])];
   const missing = needed.filter((query) => query.data === undefined);
   const failed = missing.filter((query) => query.isError);
   if (failed.length > 0) {
@@ -96,7 +95,6 @@ export function ProductPage({ create = false }: { create?: boolean }) {
     <ProductEditor
       key={isNew ? `new-${shown.round}` : id}
       product={product.data ?? null}
-      brands={brands.data ?? []}
       categories={categories.data ?? []}
       gstRates={gstRates.data ?? []}
     />
