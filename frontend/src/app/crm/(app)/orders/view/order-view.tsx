@@ -18,7 +18,7 @@ import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
-import { getOrder, type OrderDetail } from "@/lib/crm-api";
+import { getCustomers, getOrder, type OrderDetail } from "@/lib/crm-api";
 import { formatDateInSentence, formatMoney, formatQuantity } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { BUYER_TYPES, DELIVERY_METHODS, PAYMENT_METHODS, STATES, type OrderStatus } from "@/shared/constants";
@@ -102,13 +102,28 @@ function Totals({ order }: { order: OrderDetail }) {
 function BuyerCards({ order }: { order: OrderDetail }) {
   const { can } = usePermissions();
   const { address } = order;
+  const canViewCustomer = can("customers.view");
+  // DemoData uses the account mobile for every sample delivery. Live orders use only the API's userId.
+  const search = { q: order.mobile, type: order.buyerType };
+  const { data: customers } = useQuery({
+    queryKey: qk.crm.customers(search),
+    queryFn: () => getCustomers(search),
+    enabled: !!order.isSample && !order.userId && canViewCustomer,
+  });
+  const sampleBuyer = customers?.items.find(
+    (buyer) =>
+      buyer.mobile === order.mobile &&
+      (buyer.businessName ?? buyer.name) === order.buyerName &&
+      /\.(sample|demo)@example\.com$/.test(buyer.email),
+  );
+  const userId = order.userId ?? (order.isSample && sampleBuyer?.id);
   return (
     <>
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Buyer details</CardTitle>
-          {order.userId && can("customers.view") && (
-            <Link href={`/crm/customers/view/?id=${order.userId}`} className={buttonClass({ size: "sm" })}>
+          {userId && canViewCustomer && (
+            <Link href={`/crm/customers/view/?id=${userId}`} className={buttonClass({ size: "sm" })}>
               <User aria-hidden className="size-4" />
               Customer profile
             </Link>

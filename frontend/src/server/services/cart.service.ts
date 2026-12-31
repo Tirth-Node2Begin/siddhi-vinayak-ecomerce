@@ -5,13 +5,14 @@ import type { CartLine, CartPreview } from "@/shared/types/cart";
 import type { Viewer } from "@/server/auth/viewer";
 import { getPublicSettings } from "@/server/services/settings.service";
 import { toViewerLineTotal, toViewerPrice } from "@/server/services/pricing.service";
-import { BRANDS, PRODUCTS, type ProductRow, type VariantRow } from "@/server/catalog/sample-data";
+import { getCatalogue } from "@/server/catalog/catalogue";
+import type { ProductRow, VariantRow } from "@/server/catalog/sample-data";
 import { MAX_LINE_QUANTITY } from "@/shared/schemas/cart";
 
 type Found = { product: Extract<ProductRow, { kind: "BUYABLE" }>; variant: VariantRow };
 
-function findVariant(variantId: string): Found | null {
-  for (const product of PRODUCTS) {
+function findVariant(products: ProductRow[], variantId: string): Found | null {
+  for (const product of products) {
     if (!product.published || product.kind !== "BUYABLE") continue;
     const variant = product.variants.find((v) => v.id === variantId && v.active);
     if (variant) return { product, variant };
@@ -26,6 +27,7 @@ function findVariant(variantId: string): Found | null {
  */
 export async function previewCart(items: CartItemInput[], viewer: Viewer): Promise<CartPreview> {
   const { pricing } = await getPublicSettings();
+  const { products, brands } = await getCatalogue();
 
   // Merge repeated variants, keeping first-seen order.
   const merged = new Map<string, number>();
@@ -37,7 +39,7 @@ export async function previewCart(items: CartItemInput[], viewer: Viewer): Promi
   const unavailable: string[] = [];
 
   for (const [variantId, requested] of merged) {
-    const found = findVariant(variantId);
+    const found = findVariant(products, variantId);
     if (!found) {
       unavailable.push(variantId);
       continue;
@@ -52,7 +54,7 @@ export async function previewCart(items: CartItemInput[], viewer: Viewer): Promi
       sku: variant.sku,
       productSlug: product.slug,
       productName: product.name,
-      brandName: BRANDS.find((b) => b.slug === product.brandSlug)?.name ?? product.brandSlug,
+      brandName: brands.find((b) => b.slug === product.brandSlug)?.name ?? product.brandSlug,
       variantLabel: variant.label,
       optionName: product.optionName,
       image: product.gallery[0],

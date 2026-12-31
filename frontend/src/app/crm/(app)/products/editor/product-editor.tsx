@@ -320,7 +320,11 @@ export function ProductEditor({ product, brands, categories, gstRates }: Props) 
       missing > 0 ? (
         <>
           Not on the website yet. {missing === 1 ? "One thing is" : `${missing} things are`} missing,{" "}
-          <button type="button" onClick={goToVisibility} className="cursor-pointer underline underline-offset-4">
+          <button
+            type="button"
+            onClick={goToVisibility}
+            className="cursor-pointer rounded-field font-semibold hover:bg-bg-muted"
+          >
             see Visibility
           </button>
           .

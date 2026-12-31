@@ -314,7 +314,11 @@ export function stockAndCost(
   return [
     [
       "Stock on hand",
-      <Link key="stock" href={`/crm/inventory/view/?id=${id}`} className="underline">
+      <Link
+        key="stock"
+        href={`/crm/inventory/view/?id=${id}`}
+        className="rounded-field font-semibold hover:bg-bg-muted"
+      >
         {formatQuantity(stockOnHand, unit)}
       </Link>,
     ],

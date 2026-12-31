@@ -4,6 +4,7 @@ import type { Viewer } from "@/server/auth/viewer";
 import { toViewerProduct } from "@/server/dto/viewer-product";
 import { previewCart } from "@/server/services/cart.service";
 import { getHomeBestsellers } from "@/server/services/catalog.service";
+import { sampleCatalogue } from "@/server/catalog/catalogue";
 import { PRODUCTS } from "@/server/catalog/sample-data";
 import { inclGst } from "@/shared/gst";
 
@@ -13,7 +14,7 @@ const pricing = { customerDisplay: "INCL_GST", retailerDisplay: "PLUS_GST" } as 
 
 const allRetailerPrices = PRODUCTS.flatMap((p) => (p.kind === "BUYABLE" ? p.variants : [])).flatMap((v) => [
   v.retailerPricePaise,
-  inclGst(v.retailerPricePaise, 1800),
+  inclGst(v.retailerPricePaise!, 1800),
   v.costPricePaise,
 ]);
 
@@ -27,7 +28,7 @@ describe("price safety (info.md §12 flow 4)", () => {
 
   it("gives a visitor the GST-inclusive customer price with the MRP", () => {
     const row = PRODUCTS.find((p) => p.id === "p_raw_crs70")!;
-    const p = toViewerProduct(row, visitor, pricing);
+    const p = toViewerProduct(row, visitor, pricing, sampleCatalogue);
     if (p.kind !== "BUYABLE") throw new Error("expected buyable");
     expect(p.variants[0].price).toEqual({
       amountPaise: 485000,
@@ -43,7 +44,7 @@ describe("price safety (info.md §12 flow 4)", () => {
   it("gives an approved retailer only the trade price, plus GST", () => {
     const row = PRODUCTS.find((p) => p.id === "p_raw_crs70")!;
     if (row.kind !== "BUYABLE") throw new Error("expected buyable");
-    const p = toViewerProduct(row, retailer, pricing);
+    const p = toViewerProduct(row, retailer, pricing, sampleCatalogue);
     if (p.kind !== "BUYABLE") throw new Error("expected buyable");
     const price = p.variants[0].price;
     expect(price.isTradePrice).toBe(true);
@@ -55,7 +56,7 @@ describe("price safety (info.md §12 flow 4)", () => {
 
   it("reports stock states without exact counts unless stock is low", () => {
     const row = PRODUCTS.find((p) => p.id === "p_finolex_frlsh")!;
-    const p = toViewerProduct(row, visitor, pricing);
+    const p = toViewerProduct(row, visitor, pricing, sampleCatalogue);
     if (p.kind !== "BUYABLE") throw new Error("expected buyable");
     expect(p.variants.find((v) => v.label === "Yellow")!.stock).toEqual({ state: "OUT_OF_STOCK" });
     expect(p.variants.find((v) => v.label === "Red")!.stock).toEqual({ state: "IN_STOCK" });

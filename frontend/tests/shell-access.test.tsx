@@ -12,13 +12,13 @@ import type { PermissionKey } from "@/shared/permissions";
 const address = vi.hoisted(() => ({ path: "/crm/retailers/", replace: vi.fn() }));
 const router = vi.hoisted(() => ({ replace: address.replace }));
 vi.mock("next/navigation", () => ({
-  useSelectedLayoutSegment: () => "retailers",
+  useSelectedLayoutSegment: () => address.path.split("/")[2] || null,
   usePathname: () => address.path,
   useRouter: () => router,
 }));
 vi.mock("nuqs/adapters/next/app", () => ({ NuqsAdapter: ({ children }: { children: ReactNode }) => children }));
-vi.mock("@/components/crm/sidebar", () => ({ Sidebar: () => null }));
-vi.mock("@/components/crm/top-bar", () => ({ TopBar: () => null }));
+vi.mock("@/components/crm/sidebar", () => ({ Sidebar: () => <nav>Sidebar</nav> }));
+vi.mock("@/components/crm/top-bar", () => ({ TopBar: () => <header>Top bar</header> }));
 vi.mock("@/lib/crm-api", async (original) => ({ ...(await original<typeof api>()), getMe: vi.fn() }));
 
 const signIn = (id: string, permissions: PermissionKey[], mustChangePassword = false) =>
@@ -94,6 +94,8 @@ test("a temporary password leads to the new one from everywhere, and that page i
   address.path = "/crm/account/";
   rerender(<Shell>the form</Shell>);
   await screen.findByText("the form");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(screen.queryByRole("banner")).toBeNull();
   expect(address.replace).toHaveBeenCalledTimes(1);
 });
 

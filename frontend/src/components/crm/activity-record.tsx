@@ -12,7 +12,7 @@ export function ActivityRecord({ record }: { record: ActivityEntry["record"] }) 
       {href ? (
         <Link
           href={href}
-          className="-mx-1 -my-2 inline-block rounded-field px-1 py-2 text-text underline pointer-coarse:-my-3 pointer-coarse:py-3"
+          className="-mx-1 -my-2 inline-block rounded-field px-1 py-2 font-semibold text-text transition hover:bg-bg-muted pointer-coarse:-my-3 pointer-coarse:py-3"
         >
           {label}
         </Link>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CatalogueEntry } from "@/lib/crm-api";
 
 const LINK =
-  "-mx-2 inline-flex min-h-9 items-center rounded-field px-2 whitespace-nowrap underline underline-offset-4 transition hover:bg-bg-muted pointer-coarse:min-h-11";
+  "-mx-2 inline-flex min-h-9 items-center rounded-field px-2 whitespace-nowrap transition hover:bg-bg-muted pointer-coarse:min-h-11";
 
 type Props = { entry: CatalogueEntry; filter: "category" | "brand" };
 

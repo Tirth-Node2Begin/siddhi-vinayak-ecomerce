@@ -1,4 +1,5 @@
 import "server-only";
+import { getCatalogue } from "@/server/catalog/catalogue";
 
 import type { PriceDisplayMode } from "@/shared/types/catalog";
 
@@ -39,5 +40,6 @@ const DEFAULTS: PublicSettings = {
 };
 
 export async function getPublicSettings(): Promise<PublicSettings> {
-  return DEFAULTS;
+  const { customerDisplay } = await getCatalogue();
+  return { ...DEFAULTS, pricing: { ...DEFAULTS.pricing, customerDisplay } };
 }

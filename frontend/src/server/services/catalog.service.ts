@@ -12,18 +12,15 @@ import { PAGE_SIZE, type ListingQuery } from "@/shared/schemas/listing";
 import type { Viewer } from "@/server/auth/viewer";
 import { getPublicSettings } from "@/server/services/settings.service";
 import { toViewerProduct, toViewerProductDetail } from "@/server/dto/viewer-product";
-import { BRANDS, CATEGORIES, IS_SAMPLE_CATALOGUE, PRODUCTS, type ProductRow } from "@/server/catalog/sample-data";
+import type { ProductRow } from "@/server/catalog/sample-data";
+import { getCatalogue } from "@/server/catalog/catalogue";
 
-/** Catalogue reads for the store. Backed by sample data until Prisma lands. */
-
-const published = () => PRODUCTS.filter((p) => p.published && (p.kind === "QUOTE" || p.variants.some((v) => v.active)));
-
-function parentOf(childSlug: string): CategoryNode | undefined {
-  return CATEGORIES.find((c) => c.children.some((ch) => ch.slug === childSlug));
+function parentOf(categories: CategoryNode[], childSlug: string): CategoryNode | undefined {
+  return categories.find((c) => c.children.some((ch) => ch.slug === childSlug));
 }
 
 export async function getCategoryTree(): Promise<CategoryNode[]> {
-  return CATEGORIES;
+  return (await getCatalogue()).categories;
 }
 
 export type CategoryPage = {
@@ -37,46 +34,48 @@ export type CategoryPage = {
 };
 
 export async function getCategory(slug: string): Promise<CategoryPage | null> {
-  const top = CATEGORIES.find((c) => c.slug === slug);
+  const { categories } = await getCatalogue();
+  const top = categories.find((c) => c.slug === slug);
   if (top) return { slug: top.slug, name: top.name, blurb: top.blurb, children: top.children };
-  const parent = parentOf(slug);
+  const parent = parentOf(categories, slug);
   const child = parent?.children.find((c) => c.slug === slug);
   if (!parent || !child) return null;
   return { slug: child.slug, name: child.name, blurb: child.blurb, parent: { slug: parent.slug, name: parent.name }, children: [] };
 }
 
 export async function getAllCategorySlugs(): Promise<string[]> {
-  return CATEGORIES.flatMap((c) => [c.slug, ...c.children.map((ch) => ch.slug)]);
+  return (await getCatalogue()).categories.flatMap((c) => [c.slug, ...c.children.map((ch) => ch.slug)]);
 }
 
 export async function getFeaturedBrands(): Promise<BrandSummary[]> {
-  return BRANDS.filter((b) => b.featured).map(({ slug, name }) => ({ slug, name }));
+  return (await getCatalogue()).brands.filter((b) => b.featured).map(({ slug, name }) => ({ slug, name }));
 }
 
 export async function getBrand(slug: string): Promise<(BrandSummary & { about?: string }) | null> {
-  const b = BRANDS.find((x) => x.slug === slug);
+  const b = (await getCatalogue()).brands.find((x) => x.slug === slug);
   return b ? { slug: b.slug, name: b.name, about: b.about } : null;
 }
 
 export async function getAllBrandSlugs(): Promise<string[]> {
-  return BRANDS.map((b) => b.slug);
+  return (await getCatalogue()).brands.map((b) => b.slug);
 }
 
 export async function getAllProductSlugs(): Promise<string[]> {
-  return published().map((p) => p.slug);
+  return (await getCatalogue()).products.map((p) => p.slug);
 }
 
 export async function isSampleCatalogue(): Promise<boolean> {
-  return IS_SAMPLE_CATALOGUE;
+  return (await getCatalogue()).sample;
 }
 
 /** Products picked for the home page bestsellers, priced for this viewer. */
 export async function getHomeBestsellers(viewer: Viewer): Promise<ViewerProduct[]> {
+  const catalogue = await getCatalogue();
   const { pricing } = await getPublicSettings();
-  return published()
+  return catalogue.products
     .filter((p) => p.homeRank !== undefined)
     .sort((a, b) => (a.homeRank ?? 0) - (b.homeRank ?? 0))
-    .map((p) => toViewerProduct(p, viewer, pricing));
+    .map((p) => toViewerProduct(p, viewer, pricing, catalogue));
 }
 
 /* ------------------------------------------------------------------ */
@@ -99,10 +98,10 @@ function naturalCompare(a: string, b: string) {
   return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
 }
 
-function inScope(row: ProductRow, scope: ListingScope): boolean {
+function inScope(row: ProductRow, scope: ListingScope, categories: CategoryNode[]): boolean {
   if (scope.kind === "all") return true;
   if (scope.kind === "brand") return row.brandSlug === scope.slug;
-  return row.categorySlug === scope.slug || parentOf(row.categorySlug)?.slug === scope.slug;
+  return row.categorySlug === scope.slug || parentOf(categories, row.categorySlug)?.slug === scope.slug;
 }
 
 /**
@@ -136,10 +135,11 @@ function matchesOptions(row: ProductRow, opts: Record<string, string[]>): boolea
 export async function listProducts(scope: ListingScope, query: ListingQuery, viewer: Viewer): Promise<ListingResult> {
   const { pricing } = await getPublicSettings();
 
-  const candidates: Candidate[] = published()
-    .filter((row) => inScope(row, scope))
+  const catalogue = await getCatalogue();
+  const candidates: Candidate[] = catalogue.products
+    .filter((row) => inScope(row, scope, catalogue.categories))
     .map((row) => {
-      const product = toViewerProduct(row, viewer, pricing);
+      const product = toViewerProduct(row, viewer, pricing, catalogue);
       let minPrice: number | null = null;
       if (product.kind === "BUYABLE" && product.variants.length) {
         minPrice = Math.min(...product.variants.map((v) => v.price.amountPaise));
@@ -150,7 +150,7 @@ export async function listProducts(scope: ListingScope, query: ListingQuery, vie
           .sort((a, b) => Number(a.out) - Number(b.out) || a.price - b.price);
         product.defaultVariant = order[0].i;
       }
-      const parent = parentOf(row.categorySlug);
+      const parent = parentOf(catalogue.categories, row.categorySlug);
       return { row, product, minPrice, cats: parent ? [row.categorySlug, parent.slug] : [row.categorySlug] };
     });
 
@@ -177,8 +177,8 @@ export async function listProducts(scope: ListingScope, query: ListingQuery, vie
   /* Facets: each one ignores its own filter so buyers can widen a choice. */
   const categoryChoices: { slug: string; name: string }[] =
     scope.kind === "category"
-      ? (CATEGORIES.find((c) => c.slug === scope.slug)?.children ?? [])
-      : CATEGORIES.map((c) => ({ slug: c.slug, name: c.name }));
+      ? (catalogue.categories.find((c) => c.slug === scope.slug)?.children ?? [])
+      : catalogue.categories.map((c) => ({ slug: c.slug, name: c.name }));
   const forCats = candidates.filter((c) => passes(c, "cat"));
   const categories: FacetValue[] = categoryChoices
     .map((ch) => ({
@@ -190,7 +190,7 @@ export async function listProducts(scope: ListingScope, query: ListingQuery, vie
     .filter((f) => f.count > 0 || f.selected);
 
   const forBrands = candidates.filter((c) => passes(c, "brand"));
-  const brands: FacetValue[] = BRANDS.map((b) => ({
+  const brands: FacetValue[] = catalogue.brands.map((b) => ({
     value: b.slug,
     label: b.name,
     count: forBrands.filter((c) => c.row.brandSlug === b.slug).length,
@@ -260,20 +260,22 @@ export async function listProducts(scope: ListingScope, query: ListingQuery, vie
 /* ------------------------------------------------------------------ */
 
 export async function getProductDetail(slug: string, viewer: Viewer): Promise<ViewerProductDetail | null> {
-  const row = published().find((p) => p.slug === slug);
+  const catalogue = await getCatalogue();
+  const row = catalogue.products.find((p) => p.slug === slug);
   if (!row) return null;
   const { pricing } = await getPublicSettings();
-  return toViewerProductDetail(row, viewer, pricing);
+  return toViewerProductDetail(row, viewer, pricing, catalogue);
 }
 
 /** Up to `limit` other products from the same sub-category, then the same top category. */
 export async function getRelatedProducts(slug: string, viewer: Viewer, limit = 4): Promise<ViewerProduct[]> {
-  const row = published().find((p) => p.slug === slug);
+  const catalogue = await getCatalogue();
+  const row = catalogue.products.find((p) => p.slug === slug);
   if (!row) return [];
   const { pricing } = await getPublicSettings();
-  const parent = parentOf(row.categorySlug)?.slug;
-  const others = published().filter((p) => p.id !== row.id);
+  const parent = parentOf(catalogue.categories, row.categorySlug)?.slug;
+  const others = catalogue.products.filter((p) => p.id !== row.id);
   const same = others.filter((p) => p.categorySlug === row.categorySlug);
-  const near = others.filter((p) => p.categorySlug !== row.categorySlug && parentOf(p.categorySlug)?.slug === parent);
-  return [...same, ...near].slice(0, limit).map((p) => toViewerProduct(p, viewer, pricing));
+  const near = others.filter((p) => p.categorySlug !== row.categorySlug && parentOf(catalogue.categories, p.categorySlug)?.slug === parent);
+  return [...same, ...near].slice(0, limit).map((p) => toViewerProduct(p, viewer, pricing, catalogue));
 }

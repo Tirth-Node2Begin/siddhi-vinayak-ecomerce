@@ -15,14 +15,14 @@ Online store and CRM on one database. The store is at `/`, the CRM at `/crm/`.
 
 You need Windows, Node.js 22.12 or newer, and [XAMPP](https://www.apachefriends.org) with PHP 8.2 or newer. XAMPP doesn't have to run: `start.bat` uses only its programs, with separate settings and data in `.local/`.
 
-Double-click `start.bat`. It installs the packages, creates the database with demo data, opens the CRM and prints the address and a QR code for a phone on the same Wi-Fi. The first time, Windows asks for administrator rights to let phones in. Running it again while the website is on only shows the links.
+Double-click `start.bat`. It runs npm inside `frontend/` to install the packages, creates the database with demo data, opens the CRM and prints the address and a QR code for a phone on the same Wi-Fi. The first time, Windows asks for administrator rights to let phones in. Running it again while the website is on only shows the links.
 
 If the phone can't open it: it must be on the same Wi-Fi, and Windows must treat that Wi-Fi as Private (Settings, Network & Internet, Properties). `start.bat` says so when it is Public.
 
 | Address | |
 |---|---|
 | `http://localhost:3030/` | Website and CRM, in development. The store shows sample products here; the finished build doesn't have them yet ([frontend.md §3.2](docs/frontend.md)). |
-| `http://localhost:8080/phpmyadmin/` | Sign in with the local database account described below. |
+| `http://localhost:8083/phpmyadmin/` | Sign in with the local database account described below. |
 | `http://localhost:8081/` | The finished build, laid out as on the server |
 
 The CRM asks for a login. Use one of the demo accounts that `start.bat` prints, such as `demo.manager@example.com`. The first Owner from the starting data has a temporary password and can't work in the CRM until the page to change it is built.

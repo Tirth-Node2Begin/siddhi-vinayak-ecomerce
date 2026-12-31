@@ -97,22 +97,26 @@ export function CategoriesList() {
     };
   }, [dialog]);
 
-  // Parents that someone closed. A search or filter starts with all of them open and has its own.
-  const [closed, setClosed] = useState<string[]>([]);
+  // Start collapsed, but show matching children when searching or filtering.
+  const [toggled, setToggled] = useState<string[]>([]);
   const { q, level, parent, status } = address;
-  const closedKey = (id: string) => JSON.stringify([q, level, parent, status, id]);
-  const toggle = (id: string) =>
-    setClosed((keys) =>
-      keys.includes(closedKey(id)) ? keys.filter((key) => key !== closedKey(id)) : [...keys, closedKey(id)],
-    );
+  const filtered = !!(q || level || parent || status);
+  const toggleKey = (id: string) => JSON.stringify([q, level, parent, status, id]);
+  const toggle = (id: string) => {
+    const key = toggleKey(id);
+    setToggled((keys) => (keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key]));
+  };
+  const isClosed = (id: string) => {
+    const changed = toggled.includes(toggleKey(id));
+    return filtered ? changed : !changed;
+  };
 
   if (!can("catalog.view")) return <NotAllowed title="Categories" />;
 
   // shortcut: searches and pages the whole tree in the browser, fine for hundreds, ask the API when there are thousands
   const families = data && findFamilies(data, address);
-  const rows = families && toRows(families, page, PAGE_SIZE, (id) => closed.includes(closedKey(id)));
+  const rows = families && toRows(families, page, PAGE_SIZE, isClosed);
   const total = families && countMatches(families);
-  const filtered = !!(q || level || parent || status);
   const none = !isError && data?.length === 0 && !filtered;
 
   const change = (next: Partial<Query>) => setAddress({ page: null, ...next }, { history: "push" });

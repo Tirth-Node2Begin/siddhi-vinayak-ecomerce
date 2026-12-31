@@ -4,15 +4,17 @@ import type { ViewerProduct, ViewerProductDetail } from "@/shared/types/catalog"
 import type { Viewer } from "@/server/auth/viewer";
 import type { PublicSettings } from "@/server/services/settings.service";
 import { toStockState, toViewerPrice } from "@/server/services/pricing.service";
-import { BRANDS, CATEGORIES, type ProductRow } from "@/server/catalog/sample-data";
+import type { Catalogue } from "@/server/catalog/catalogue";
+import type { ProductRow } from "@/server/catalog/sample-data";
 
-function brandOf(slug: string) {
-  const brand = BRANDS.find((b) => b.slug === slug);
+function brandOf(slug: string, { brands }: Catalogue) {
+  const brand = brands.find((b) => b.slug === slug);
   return { name: brand?.name ?? slug, slug };
 }
 
-export function categoryOf(slug: string) {
-  for (const parent of CATEGORIES) {
+function categoryOf(slug: string, { categories }: Catalogue) {
+  for (const parent of categories) {
+    if (parent.slug === slug) return { name: parent.name, slug, parentSlug: slug };
     const child = parent.children.find((c) => c.slug === slug);
     if (child) return { name: child.name, slug: child.slug, parentSlug: parent.slug };
   }
@@ -24,14 +26,14 @@ export function categoryOf(slug: string) {
  * Never copies retailerPricePaise, customerPricePaise or costPricePaise across —
  * only the ViewerPrice built for this viewer.
  */
-export function toViewerProduct(row: ProductRow, viewer: Viewer, pricing: PublicSettings["pricing"]): ViewerProduct {
+export function toViewerProduct(row: ProductRow, viewer: Viewer, pricing: PublicSettings["pricing"], catalogue: Catalogue): ViewerProduct {
   const base = {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    brand: brandOf(row.brandSlug),
+    brand: brandOf(row.brandSlug, catalogue),
     modelNumber: row.modelNumber,
-    category: categoryOf(row.categorySlug),
+    category: categoryOf(row.categorySlug, catalogue),
     image: row.gallery[0],
     highlights: row.highlights,
     badges: row.badges,
@@ -69,9 +71,10 @@ export function toViewerProductDetail(
   row: ProductRow,
   viewer: Viewer,
   pricing: PublicSettings["pricing"],
+  catalogue: Catalogue,
 ): ViewerProductDetail {
   return {
-    ...toViewerProduct(row, viewer, pricing),
+    ...toViewerProduct(row, viewer, pricing, catalogue),
     gallery: row.gallery,
     summary: row.summary,
     description: row.description,

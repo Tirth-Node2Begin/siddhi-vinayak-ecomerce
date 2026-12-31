@@ -1322,7 +1322,7 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.
 
 **Environments:**
-- **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8080 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used. The project generates a password for the local MariaDB administrator and uses a separate phpMyAdmin configuration with cookie login. Apache access logs omit query strings.
+- **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8083 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used. The project generates a password for the local MariaDB administrator and uses a separate phpMyAdmin configuration with cookie login. Apache access logs omit query strings.
 - **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own two folders, database and `config.php`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
 - **Production.**
 

@@ -175,7 +175,11 @@ export function Lookup<T extends { id: string }>(props: Props<T>) {
             {error ? (
               <>
                 {error instanceof ApiError ? error.message : "Couldn't search."}{" "}
-                <button type="button" onClick={() => void refetch()} className="cursor-pointer font-semibold underline">
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="cursor-pointer rounded-field font-semibold hover:bg-bg-muted"
+                >
                   Try again
                 </button>
               </>

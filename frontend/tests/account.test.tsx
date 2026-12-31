@@ -13,7 +13,6 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("@/components/ui/toaster", () => ({ toast, dismissSuccessToasts: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/crm/account/", useRouter: () => router }));
-vi.mock("@/components/crm/crm-search", () => ({ CrmSearch: () => <button>Search</button> }));
 vi.mock("@/lib/crm-api", async (original) => ({
   ...(await original<typeof api>()),
   getMe: vi.fn(),
@@ -58,7 +57,10 @@ test("a forced change saves once and leads to the first page this person may ope
   vi.mocked(api.changePassword).mockReturnValue(new Promise((resolve) => (answer = resolve)));
   await open(true);
   await screen.findByRole("heading", { name: "Choose a new password" });
-  expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+  expect(screen.getByText("Siddhi Vinayak")).toBeTruthy();
+  expect(screen.getByText(ME.name)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log out" }).getAttribute("href")).toMatch(/^\/crm\/login\/?\?logout=1$/);
+  expect(screen.queryByRole("link", { name: /Back to/ })).toBeNull();
   await fill(user, { "Temporary password": OLD, "New password": NEW, "New password again": NEW });
   await user.dblClick(button("Save and continue"));
   await user.click(button("Save and continue"));
@@ -77,7 +79,7 @@ test("a forced change saves once and leads to the first page this person may ope
 test("mistakes are shown at their fields, here and from the server", async () => {
   const user = userEvent.setup();
   await open(false);
-  expect(button("Search")).toBeTruthy();
+  expect((await screen.findByRole("link", { name: /Back to/ })).getAttribute("href")).toMatch(/^\/crm\/orders\/?$/);
   await user.click(button("Change password"));
   expect(await screen.findAllByText("Fill in this field.")).toHaveLength(3);
 

@@ -13,7 +13,6 @@ import type { CategoryNode, ProductBadge, ProductImage, ProductSpec } from "@/sh
  * client's product list (info.md Q11) is loaded. Facts from the client's
  * Instagram (info.md §1.1) are used where known; other specs are examples.
  */
-export const IS_SAMPLE_CATALOGUE = true;
 
 const GST_18 = 1800;
 
@@ -41,8 +40,8 @@ export type VariantRow = {
   swatch?: string;
   mrpPaise: number | null;
   customerPricePaise: number;
-  retailerPricePaise: number;
-  costPricePaise: number;
+  retailerPricePaise?: number;
+  costPricePaise?: number;
   stockOnHand: number;
   lowStockLevel: number;
   active: boolean;

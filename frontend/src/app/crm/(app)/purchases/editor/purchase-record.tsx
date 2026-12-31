@@ -115,7 +115,10 @@ export function PurchaseRecord({ purchase }: { purchase: PurchaseDetail }) {
                 [
                   "Vendor",
                   <span key="vendor" className="flex flex-wrap items-center justify-end gap-2">
-                    <Link href={`/crm/vendors/view/?id=${vendor.id}`} className="underline">
+                    <Link
+                      href={`/crm/vendors/view/?id=${vendor.id}`}
+                      className="rounded-field font-semibold hover:bg-bg-muted"
+                    >
                       {vendor.name}
                     </Link>
                     {!vendor.isActive && <ActiveBadge active={false} />}

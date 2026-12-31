@@ -161,6 +161,7 @@ block-beta
 
 - **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four rounded corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white tile with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
 - **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. The page always makes room for it; it never covers the page (client request, 26-12-2026).
+- The change-password page uses a single centered card with the logo, staff name and Log out. It omits the sidebar and top bar.
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it, and the open entry is always scrolled into view.
 - The top bar scrolls away with the page, so tables get the height. On phones it stays at the top.
 - Menu order and permissions: [frontend.md §7.1](frontend.md).
@@ -202,7 +203,7 @@ Where a component started as a Kokonut UI or Watermelon UI part, the name is giv
 
 - **Size:** 44 px high. A small one of 36 px is for table rows and card headers; on touch screens it is 44.
 - **Hover:** one step of background, in 120 ms. **Pressed:** slightly darker, and the button doesn't move. **Focus:** 2 px ring, 2 px away from the button.
-- **Links** (client request, 28-12-2026): nothing gets an underline on hover. A table row changes its background, and its first column has weight 600, except codes in Plex Mono, which come in 400 only, and names in rows that open nothing. A link that stands alone has an icon and changes its background or colour. Only a link inside a sentence is underlined, always.
+- **Links** (client request, 28-12-2026): Links and buttons have no underline, including inside sentences and on hover. A table row changes its background, and its first column has weight 600, except codes in Plex Mono, which come in 400 only, and names in rows that open nothing. A link that stands alone has an icon and changes its background or colour. Use a heavier weight for actions inside a sentence.
 - **Disabled:** 60% opacity with the reason in a tooltip ("Needs permission: Change prices").
 - **Busy:** spinner before the label, same width, can't be pressed again.
 - **Success button** (Kokonut *particle-button*): a main button that lets off one short burst after the server says yes. Only for **Approve retailer**, **Mark as delivered** and **Record payment received**. The words change too ("Approved"), so nothing is lost with reduced motion.

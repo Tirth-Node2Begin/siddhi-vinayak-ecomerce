@@ -94,8 +94,12 @@ const names = () =>
     .map((row) => row.querySelector("td .font-mono")?.previousElementSibling?.textContent);
 
 /** With the keyboard, as someone without a mouse does it */
-async function choose(name: string, action: string) {
+async function choose(name: string, action: string, parentName?: string) {
   const user = userEvent.setup();
+  if (parentName) {
+    const parent = await screen.findByRole("button", { name: `Subcategories of ${parentName}` });
+    if (parent.getAttribute("aria-expanded") === "false") await user.click(parent);
+  }
   (await screen.findByRole("button", { name: `Actions for ${name}` })).focus();
   await user.keyboard("{Enter}");
   const item = await screen.findByRole("menuitem", { name: action });
@@ -138,8 +142,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("the tree: counts lead to Products, an inactive parent is the reason, and a parent can be closed", async () => {
+test("parents start closed and can be expanded independently with the keyboard and mouse", async () => {
   show();
+  const toggle = await screen.findByRole("button", { name: "Subcategories of Lighting" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(names()).toEqual(["Lighting", "Outdoor lighting", "Old stock"]);
+  toggle.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.queryByText("Flood lamps")).toBeNull();
+  await userEvent.click(button("Subcategories of Old stock"));
   const link = await screen.findByRole("link", { name: "2 products in Street lights" });
   expect(link.getAttribute("href")).toBe(`/crm/products/?category=${STREET}`);
   expect(screen.getByRole("link", { name: /1 archived in Street lights/ }).getAttribute("href")).toBe(
@@ -154,8 +166,6 @@ test("the tree: counts lead to Products, an inactive parent is the reason, and a
   ]);
   expect(screen.getByRole("row", { name: /Flood lamps/ }).textContent).toContain("InactiveParent inactive");
 
-  const toggle = button("Subcategories of Lighting");
-  expect(toggle.getAttribute("aria-expanded")).toBe("true");
   toggle.focus();
   await userEvent.keyboard("{Enter}");
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -189,12 +199,14 @@ test("25 families to a page, and a page past the end leads back", async () => {
   );
   show("/crm/categories/?page=2");
   await screen.findByText("Test 26");
+  expect(names()).toEqual(["Test 26"]);
+  await userEvent.click(button("Subcategories of Test 26"));
   expect(names()).toEqual(["Test 26", "Test 26 › Part 26"]);
   expect(screen.getByText("26–26 of 26")).toBeTruthy();
   cleanup();
   show("/crm/categories/?page=9");
   await userEvent.click(await screen.findByRole("button", { name: "Go to page 1" }));
-  await waitFor(() => expect(names()).toHaveLength(50));
+  await waitFor(() => expect(names()).toHaveLength(25));
 });
 
 test("a subcategory is added below the row it was started from", async () => {
@@ -223,7 +235,7 @@ test("a subcategory is added below the row it was started from", async () => {
 
 test("a move shows the new path and sends only the parent", async () => {
   show();
-  const user = await choose("Street lights", "Edit");
+  const user = await choose("Street lights", "Edit", "Lighting");
   await chooseParent(user, "Outdoor lighting");
   expect(screen.getByText("It will be: Outdoor lighting › Street lights. Its 3 products move with it.")).toBeTruthy();
   await user.click(button("Save changes"));
@@ -236,12 +248,12 @@ test("a move shows the new path and sends only the parent", async () => {
 
 test("to the top level, and nothing is sent when nothing changed", async () => {
   show();
-  let user = await choose("Street lights", "Edit");
+  let user = await choose("Street lights", "Edit", "Lighting");
   await user.click(button("Save changes"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.updateCategory).not.toHaveBeenCalled();
 
-  user = await choose("Street lights", "Edit");
+  user = await choose("Street lights", "Edit", "Lighting");
   await chooseParent(user, "Top level");
   expect(screen.getByText(/It will be: Street lights, at the top level/)).toBeTruthy();
   await user.click(button("Save changes"));
@@ -257,7 +269,7 @@ test("parents: active ones and the saved one, never itself, and locked with subc
   cleanup();
 
   show();
-  user = await choose("Flood lamps", "Edit");
+  user = await choose("Flood lamps", "Edit", "Old stock");
   expect(screen.getByRole("combobox", { name: "Parent category" }).textContent).toBe("Old stock (inactive)");
   cleanup();
 
@@ -289,7 +301,7 @@ test("after someone else's change the form opens again with the latest version",
     new ApiError(409, { code: "VERSION_CONFLICT", message: "This category was changed by someone else." }),
   );
   show();
-  const user = await choose("Street lights", "Edit");
+  const user = await choose("Street lights", "Edit", "Lighting");
   await user.type(textbox("Name"), " X");
   await user.click(button("Save changes"));
   serve(tree(street({ name: "Road lights", updatedAt: "2026-12-29T08:00:00.000Z" })));
@@ -299,7 +311,7 @@ test("after someone else's change the form opens again with the latest version",
 
 test("a category in use is explained with links instead of deleted", async () => {
   show();
-  const user = await choose("Street lights", "Delete");
+  const user = await choose("Street lights", "Delete", "Lighting");
   let dialog = screen.getByRole("dialog", { name: "Street lights can't be deleted yet" });
   expect(within(dialog).queryByRole("button", { name: "Delete category" })).toBeNull();
   expect(within(dialog).getByRole("link", { name: "Show 2 products" }).getAttribute("href")).toBe(
@@ -320,7 +332,7 @@ test("a category in use is explained with links instead of deleted", async () =>
 test("an empty one is deleted once, and the focus goes to the title", async () => {
   serve(tree(street(EMPTY)));
   show();
-  const user = await choose("Street lights", "Delete");
+  const user = await choose("Street lights", "Delete", "Lighting");
   expect(screen.getByRole("dialog", { name: "Delete Street lights?" })).toBeTruthy();
   serve([{ ...category(LIGHTING, "Lighting"), children: [] }]);
   await user.dblClick(button("Delete category"));
@@ -340,7 +352,7 @@ test("the server's refusal shows its own counts; offline can be tried again; alr
     )
     .mockRejectedValueOnce(new ApiError(404, { code: "NOT_FOUND" }));
   show();
-  const user = await choose("Street lights", "Delete");
+  const user = await choose("Street lights", "Delete", "Lighting");
   await user.click(button("Delete category"));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No connection to the server.", undefined));
   await user.click(button("Delete category"));
@@ -348,7 +360,7 @@ test("the server's refusal shows its own counts; offline can be tried again; alr
   expect(link.getAttribute("href")).toBe(`/crm/products/?category=${STREET}&state=archived`);
   await user.keyboard("{Escape}");
 
-  await choose("Street lights", "Delete");
+  await choose("Street lights", "Delete", "Lighting");
   await user.click(button("Delete category"));
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Street lights was already deleted."));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -357,6 +369,7 @@ test("the server's refusal shows its own counts; offline can be tried again; alr
 test("who may only look gets the list without actions; without the right, nothing is asked for", async () => {
   signIn(DEFAULT_ROLES["Sales / Orders"]);
   show();
+  await userEvent.click(await screen.findByRole("button", { name: "Subcategories of Lighting" }));
   await screen.findByRole("link", { name: "2 products in Street lights" });
   expect(screen.queryByRole("button", { name: /Actions for|Add category/ })).toBeNull();
   cleanup();

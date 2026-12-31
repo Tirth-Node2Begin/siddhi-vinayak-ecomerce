@@ -109,7 +109,7 @@ function Member({ member, isSelf }: { member: StaffMember; isSelf: boolean }) {
                 <Link
                   key="role"
                   href={`/crm/roles/view/?id=${role.id}`}
-                  className="-mx-2 -my-2 inline-flex min-h-9 items-center rounded-field px-2 underline underline-offset-2 transition hover:bg-bg-muted pointer-coarse:-my-3 pointer-coarse:min-h-11"
+                  className="-mx-2 -my-2 inline-flex min-h-9 items-center rounded-field px-2 transition hover:bg-bg-muted pointer-coarse:-my-3 pointer-coarse:min-h-11"
                 >
                   {role.name}
                 </Link>,

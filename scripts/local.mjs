@@ -15,7 +15,7 @@ import path from "node:path";
 const slash = (p) => p.replaceAll("\\", "/");
 const ROOT = slash(path.resolve(import.meta.dirname, ".."));
 const LOCAL = `${ROOT}/.local`;
-const PORTS = { dev: 8080, site: 8081, test: 8082, db: 3307 };
+const PORTS = { dev: 8083, site: 8081, test: 8082, db: 3307 };
 
 function fail(message) {
   console.error(message);
@@ -256,6 +256,12 @@ function writeConfig() {
 
 // ---- commands ----
 
+/** Whether the Apache in our PID file is running, so another program's port is not taken for ours. */
+function ownsApache() {
+  const pidFile = `${LOCAL}/httpd.pid`;
+  return existsSync(pidFile) && isRunning(Number(readFileSync(pidFile, "utf8")));
+}
+
 async function start() {
   writeSettings();
   await startDatabase();
@@ -265,6 +271,8 @@ async function start() {
     if (check.status !== 0) fail(`Apache's settings are wrong:\n${check.stderr}`);
     detached(`${xampp}/apache/bin/httpd.exe`, ["-f", `${LOCAL}/httpd.conf`]);
     await waitFor(() => isUp(PORTS.dev), "Apache did not start.");
+  } else if (!ownsApache()) {
+    fail(`Port ${PORTS.dev} is used by another program. Close it, or change PORTS.dev in scripts/local.mjs and the port in frontend/next.config.ts.`);
   }
   console.log(`  API:        http://localhost:${PORTS.dev}/api/v1/health`);
   console.log(`  phpMyAdmin: http://localhost:${PORTS.dev}/phpmyadmin/  (this PC only)`);

@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\App;
 use App\Auth\Cookies;
 use App\Auth\StaffSessions;
+use App\Http\AppError;
 use App\Http\Request;
 use App\Http\Response;
 use App\Services\StaffAuthService;
+use App\Services\StoreCatalogue;
 use App\Validators\ActivityQueryValidator;
 use App\Validators\BrandCreateValidator;
 use App\Validators\BrandUpdateValidator;
@@ -65,6 +67,17 @@ return fn (App $app): array => [
 
             // start.bat recognises its own website by "app"
             return ['app' => 'siddhi-vinayak', 'status' => 'ok', 'db' => 'ok', 'version' => is_file($version) ? trim((string) file_get_contents($version)) : 'dev'];
+        },
+    ],
+
+    // The development storefront reads this on the server. The static build has no catalogue yet.
+    'GET /store/catalogue' => [
+        'access' => 'public',
+        'handler' => function () use ($app) {
+            if (!$app->config->isLocal()) {
+                throw AppError::notFound();
+            }
+            return (new StoreCatalogue($app->db()))->read();
         },
     ],
 

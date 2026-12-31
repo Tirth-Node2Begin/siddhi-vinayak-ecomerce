@@ -12,6 +12,13 @@ set "APP_ID=siddhi-vinayak"
 set "WEB_PORT=3030"
 set "SYS=%SystemRoot%\System32"
 where node >nul 2>&1 || (echo Node.js is not installed: https://nodejs.org/ & goto :fail)
+rem Tailwind's loader needs require() of ES modules: built in from Node 22.12, behind a flag in some older versions.
+set "NODE_FLAG="
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)" && goto :nodeok
+node --experimental-require-module -e "0" >nul 2>&1 || (echo Node.js is too old. Install 22.12 or newer: https://nodejs.org/ & goto :fail)
+set "NODE_FLAG=--experimental-require-module"
+echo NOTE: this Node.js is older than 22.12. Starting anyway, but please update it: https://nodejs.org/
+:nodeok
 
 rem ---- 2. Port: never touch a program that belongs to another project ----
 call :portstate
@@ -20,7 +27,10 @@ if "%STATE%"=="ours" (echo %APP_NAME% is already running. & goto :show)
 
 rem ---- 3. Packages (quick when nothing changed) ----
 echo Checking packages...
-call npm --prefix frontend install --no-audit --no-fund --loglevel=error || goto :fail
+rem Run inside frontend\: npm 10 on Windows ignores --prefix for install. --no-save leaves package-lock.json alone.
+pushd frontend || goto :fail
+call npm install --no-save --no-audit --no-fund --loglevel=error || (popd & goto :fail)
+popd
 node scripts\local.mjs composer install --no-interaction --quiet || goto :fail
 
 rem ---- 4. Apache and the database, then the tables and data that are still missing ----
@@ -37,7 +47,10 @@ if errorlevel 1 (
 )
 
 rem ---- 6. The website (all interfaces; it passes /api on to PHP) ----
-start "%APP_NAME% website" /min cmd /k npm --prefix frontend run dev -- -p %WEB_PORT%
+if defined NODE_FLAG set "NODE_OPTIONS=%NODE_OPTIONS% %NODE_FLAG%"
+pushd frontend || goto :fail
+start "%APP_NAME% website" /min cmd /k npm run dev -- -p %WEB_PORT%
+popd
 echo Waiting for %APP_NAME%...
 set /a TRIES=0
 :waitweb

@@ -87,7 +87,8 @@ function Page({ children }: { children: ReactNode }) {
 
 /** Everything around a CRM page: menu, top bar, and the data and address the pages share. */
 export function Shell({ children }: { children: ReactNode }) {
-  const dashboard = useSelectedLayoutSegment() === null;
+  const segment = useSelectedLayoutSegment();
+  const dashboard = segment === null;
   const [queryClient] = useState(makeQueryClient);
   useEffect(() => {
     // TanStack Query only hears when a tab is hidden and shown. With two windows side by side neither is ever hidden.
@@ -95,6 +96,11 @@ export function Shell({ children }: { children: ReactNode }) {
     addEventListener("focus", ask);
     return () => removeEventListener("focus", ask);
   }, [queryClient]);
+  const page = (
+    <main id="main" tabIndex={-1} className="outline-none max-md:has-data-bottom-bar:pb-24">
+      <Page>{children}</Page>
+    </main>
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <NuqsAdapter>
@@ -104,19 +110,21 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <div className="lg:flex">
-          <Sidebar />
-          <div
-            data-dashboard={dashboard || undefined}
-            className="relative mx-auto max-w-[1440px] min-w-0 flex-1 px-4 pb-6 md:px-6 lg:[--tools:10rem] lg:data-dashboard:[--tools:30rem] xl:data-dashboard:[--tools:33rem]"
-          >
-            <TopBar dashboard={dashboard} />
-            {/* room for the buttons that stay at the bottom of the screen on phones */}
-            <main id="main" tabIndex={-1} className="outline-none max-md:has-data-bottom-bar:pb-24">
-              <Page>{children}</Page>
-            </main>
+        {segment === "account" ? (
+          <div className="mx-auto grid min-h-dvh max-w-lg items-center px-4 py-6">{page}</div>
+        ) : (
+          <div className="lg:flex">
+            <Sidebar />
+            <div
+              data-dashboard={dashboard || undefined}
+              className="relative mx-auto max-w-[1440px] min-w-0 flex-1 px-4 pb-6 md:px-6 lg:[--tools:10rem] lg:data-dashboard:[--tools:30rem] xl:data-dashboard:[--tools:33rem]"
+            >
+              <TopBar dashboard={dashboard} />
+              {/* room for the buttons that stay at the bottom of the screen on phones */}
+              {page}
+            </div>
           </div>
-        </div>
+        )}
       </NuqsAdapter>
     </QueryClientProvider>
   );
