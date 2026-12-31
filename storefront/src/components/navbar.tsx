@@ -30,7 +30,6 @@ const inCategory = (slug: string) => PRODUCTS.filter((p) => p.category === slug)
 const LINKS = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact us" },
-  { href: "/brands", label: "Brands" },
 ];
 
 const textCls = "flex h-11 items-center rounded-control px-3.5 text-[15px] font-medium transition-colors";

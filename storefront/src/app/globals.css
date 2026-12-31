@@ -3,7 +3,7 @@
 /* Values come from docs/color-theme.md: red scale from the logo, store in its dark form. */
 /* Laptops with little height, e.g. 1366x768 minus the browser bars. */
 @custom-variant short (@media (max-height: 720px));
-/* Room to hold a section still while it scrolls. Same query as PIN in product-rail.tsx. */
+/* Room to hold a section still while it scrolls. */
 @custom-variant pin (@media (min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference));
 
 @theme {
@@ -200,34 +200,6 @@ dialog.from-right:not([open]) {
     animation: none !important;
     transition: none !important;
   }
-}
-
-/* Slider bar: a real range input, so it can be dragged, tapped or moved with the arrow keys. */
-.slider-bar {
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 28px;
-  background: linear-gradient(to right, var(--color-ink) var(--at), var(--color-line) var(--at)) center / 100% 3px no-repeat;
-  cursor: grab;
-}
-.slider-bar:active {
-  cursor: grabbing;
-}
-.slider-bar::-webkit-slider-thumb {
-  appearance: none;
-  width: 56px;
-  height: 20px;
-  border: 5px solid var(--color-page);
-  border-radius: 99px;
-  background: var(--color-red-600);
-}
-.slider-bar::-moz-range-thumb {
-  width: 46px;
-  height: 10px;
-  border: 5px solid var(--color-page);
-  border-radius: 99px;
-  background: var(--color-red-600);
 }
 
 /* Filter menus. base-select lets supporting browsers style the open list too. */

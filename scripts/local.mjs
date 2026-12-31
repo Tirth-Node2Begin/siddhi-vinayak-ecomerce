@@ -236,7 +236,7 @@ function writeConfig() {
   if (existsSync(file)) return;
   const values = {
     APP_ENV: "local",
-    APP_ORIGIN: "http://localhost:3030",
+    APP_ORIGIN: "http://localhost:3200",
     DB_HOST: "127.0.0.1",
     DB_PORT: PORTS.db,
     DB_NAME: "sv_dev",

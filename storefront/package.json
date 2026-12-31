@@ -8,7 +8,8 @@
     "start": "next start -p 3100",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "orders": "node --env-file-if-exists=.env scripts/orders.mjs"
+    "orders": "node --env-file-if-exists=.env scripts/orders.mjs",
+    "messages": "node --env-file-if-exists=.env scripts/messages.mjs"
   },
   "dependencies": {
     "lenis": "^1.3.32",

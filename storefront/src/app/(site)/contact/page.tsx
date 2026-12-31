@@ -1,46 +1,25 @@
 import type { Metadata } from "next";
 
-import { CopyButton } from "@/components/copy-button";
-import { COMPANY } from "@/data/store";
+import { ContactForm } from "@/components/contact-form";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Phone, email and address of Siddhi Vinayak Power Solutions in Palsana, Surat.",
+  description: "Write to Siddhi Vinayak Power Solutions in Palsana, Surat about products or site work.",
 };
-
-const WAYS = [
-  { label: "Phone", value: COMPANY.phone },
-  { label: "Email", value: COMPANY.email },
-  { label: "Address", value: COMPANY.address },
-];
 
 const PREPARE = [
   { title: "Buying products?", items: ["Product names or model numbers", "Sizes and quantities", "Where to deliver"] },
   { title: "Need site work?", items: ["What has to be done", "Transformer or panel rating, if you know it", "Site location and a few photos"] },
 ];
 
-/** Phone and email are plain text with a copy button by decision (frontend.md section 6): no call or WhatsApp links. */
 export default function ContactPage() {
   return (
     <div className="p-2 pt-28 min-[960px]:p-3 min-[960px]:pt-32">
       <div className="grid gap-2 min-[960px]:grid-cols-2 min-[960px]:gap-3">
         <div className="flex flex-col rounded-band bg-card p-6 min-[960px]:min-h-[680px] min-[960px]:p-14">
           <h1 className="text-[clamp(2.5rem,1.6rem+3.6vw,5rem)] leading-none font-bold tracking-[-0.05em]">Talk to us</h1>
-          <p className="mt-5 max-w-[38ch] text-lg text-ink-2">Call, write, or come to the shop in Palsana.</p>
-          <dl className="mt-auto pt-14">
-            {WAYS.map((w) => (
-              <div key={w.label} className="border-t border-line py-5">
-                <dt className="text-sm text-ink-3">{w.label}</dt>
-                <dd className="mt-1 flex items-center justify-between gap-6">
-                  <span className={w.label === "Address" ? "max-w-[36ch] leading-relaxed" : "text-lg font-bold tracking-tight sm:text-xl min-[960px]:text-2xl"}>{w.value}</span>
-                  <CopyButton text={w.value} label={w.label.toLowerCase()} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <a href={COMPANY.map} target="_blank" rel="noreferrer" className="btn btn-red mt-4 sm:self-start">
-            Get directions
-          </a>
+          <p className="mt-5 max-w-[38ch] text-lg text-ink-2">Tell us what you need and we&apos;ll get back to you.</p>
+          <ContactForm />
         </div>
 
         <div className="relative min-h-[420px] overflow-clip rounded-band bg-card">
