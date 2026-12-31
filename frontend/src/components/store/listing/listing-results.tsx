@@ -95,7 +95,7 @@ export async function ListingResults({ scope, basePath, searchParams, defaultVie
                     aria-current={on ? "true" : undefined}
                     className={cn(
                       "grid size-9 place-items-center rounded-tag transition-colors",
-                      on ? "bg-grey-900 text-white" : "text-grey-600 hover:bg-grey-50 hover:text-grey-900",
+                      on ? "bg-grey-900 text-grey-0" : "text-grey-600 hover:bg-grey-50 hover:text-grey-900",
                     )}
                   >
                     <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />

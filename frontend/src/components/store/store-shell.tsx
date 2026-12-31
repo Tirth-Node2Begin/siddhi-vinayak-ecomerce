@@ -17,8 +17,9 @@ export async function StoreShell({ children }: { children: React.ReactNode }) {
 
   return (
     <StoreProviders>
-      <SiteHeader categories={categories} phone={settings.company.phone} />
-      <main id="main" tabIndex={-1} className="outline-none">
+      <SiteHeader categories={categories} />
+      {/* data-store turns on the dark theme (styles/color-theme.css). */}
+      <main id="main" data-store tabIndex={-1} className="outline-none">
         {children}
       </main>
       <SiteFooter company={settings.company} categories={categories} year={year} sampleNotice={sample} />

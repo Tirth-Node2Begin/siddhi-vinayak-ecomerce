@@ -18,7 +18,7 @@ function FacetLink({ href, facet }: { href: string; facet: FacetValue }) {
         aria-hidden
         className={cn(
           "grid size-[18px] flex-none place-items-center rounded-[5px] border transition-colors",
-          facet.selected ? "border-grey-900 bg-grey-900 text-white" : "border-border-input bg-white group-hover/facet:border-grey-700",
+          facet.selected ? "border-grey-900 bg-grey-900 text-grey-0" : "border-border-input bg-surface group-hover/facet:border-grey-700",
         )}
       >
         {facet.selected && <Check className="size-3" strokeWidth={3} />}
@@ -117,7 +117,7 @@ export function FilterRail({
                   step={1}
                   defaultValue={query.min}
                   placeholder={minRupees !== undefined ? String(minRupees) : undefined}
-                  className="h-11 rounded-control border border-border-input bg-white px-3 text-[15px] font-normal text-grey-900 tabular focus:border-grey-900 focus:outline-none"
+                  className="h-11 rounded-control border border-border-input bg-surface px-3 text-[15px] font-normal text-grey-900 tabular focus:border-grey-900 focus:outline-none"
                 />
               </label>
               <label className="grid gap-1 text-[13px] font-semibold text-grey-600">
@@ -130,7 +130,7 @@ export function FilterRail({
                   step={1}
                   defaultValue={query.max}
                   placeholder={maxRupees !== undefined ? String(maxRupees) : undefined}
-                  className="h-11 rounded-control border border-border-input bg-white px-3 text-[15px] font-normal text-grey-900 tabular focus:border-grey-900 focus:outline-none"
+                  className="h-11 rounded-control border border-border-input bg-surface px-3 text-[15px] font-normal text-grey-900 tabular focus:border-grey-900 focus:outline-none"
                 />
               </label>
             </div>

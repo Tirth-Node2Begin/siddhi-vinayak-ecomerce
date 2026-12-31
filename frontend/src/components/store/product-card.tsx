@@ -20,7 +20,7 @@ const BADGE_LABEL: Record<ProductBadge, string> = {
 };
 
 const cardClass =
-  "group/card flex flex-col overflow-hidden rounded-card border border-border-soft bg-white transition-[transform,box-shadow] duration-[350ms] ease-brand hover:-translate-y-1 hover:shadow-card motion-reduce:hover:translate-y-0";
+  "group/card flex flex-col overflow-hidden rounded-card border border-border-soft bg-surface transition-[transform,box-shadow] duration-[350ms] ease-brand hover:-translate-y-1 hover:shadow-card motion-reduce:hover:translate-y-0";
 
 const actionClass =
   "flex h-[46px] items-center justify-center gap-2 rounded-control text-[15px] font-bold transition-[background-color,color,box-shadow] duration-200 max-sm:h-[42px] max-sm:text-sm [&_svg]:size-[18px]";
@@ -38,9 +38,9 @@ function CardMedia({ product, href, discount }: { product: ViewerProduct; href: 
     ...product.badges.map((b) => ({
       key: b,
       label: BADGE_LABEL[b],
-      tone: b === "MADE_TO_ORDER" ? "bg-grey-900 text-white" : "bg-red-600 text-white",
+      tone: b === "MADE_TO_ORDER" ? "bg-grey-900 text-grey-0" : "bg-red-600 text-white",
     })),
-    ...(discount ? [{ key: "off", label: `−${discount}%`, tone: "bg-white text-grey-900" }] : []),
+    ...(discount ? [{ key: "off", label: `−${discount}%`, tone: "bg-white text-grey-950" }] : []),
   ];
   return (
     <Link href={href} tabIndex={-1} aria-hidden className="relative block aspect-square overflow-hidden bg-grey-50">
@@ -67,9 +67,9 @@ function CardMedia({ product, href, discount }: { product: ViewerProduct; href: 
 
 function SpecStrip({ highlights }: { highlights: ViewerProduct["highlights"] }) {
   return (
-    <p className="flex items-center justify-between gap-2 bg-grey-900 px-3.5 py-[9px] text-[12.5px] font-semibold text-white max-sm:px-2.5 max-sm:py-[7px] max-sm:text-[11px]">
+    <p className="flex items-center justify-between gap-2 bg-grey-200 px-3.5 py-[9px] text-[12.5px] font-semibold text-grey-900 max-sm:px-2.5 max-sm:py-[7px] max-sm:text-[11px]">
       <span className="truncate">{highlights[0]}</span>
-      {highlights[1] && <span className="flex-none text-grey-300 max-sm:hidden">{highlights[1]}</span>}
+      {highlights[1] && <span className="flex-none text-grey-600 max-sm:hidden">{highlights[1]}</span>}
     </p>
   );
 }
@@ -130,8 +130,8 @@ function BuyableCard({ product }: { product: ViewerBuyableProduct }) {
             className={cn(
               actionClass,
               added
-                ? "bg-success text-white"
-                : "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white",
+                ? "bg-success text-grey-0"
+                : "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0",
             )}
           >
             {added ? <Check aria-hidden /> : <ShoppingBag aria-hidden strokeWidth={1.75} />}
@@ -174,7 +174,7 @@ function QuoteCard({ product }: { product: ViewerQuoteProduct }) {
           <span aria-hidden className="size-[7px] rounded-full bg-current" />
           {product.leadTime}
         </span>
-        <Link href={href} className={cn(actionClass, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white")}>
+        <Link href={href} className={cn(actionClass, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0")}>
           View details
           <span className="sr-only">: {product.name}</span>
         </Link>

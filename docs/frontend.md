@@ -235,6 +235,8 @@ The permission keys are defined in `src/shared/permissions.ts` and listed in [ba
 > **Decision, 26 Dec 2026: no WhatsApp or call buttons anywhere on the store.** No floating WhatsApp button, no "Ask on WhatsApp", "Request a quote on WhatsApp" or "Call 24/7" buttons, and no `tel:` links. Where this section mentions WhatsApp or call actions (top strip link, product page contact row, out-of-stock fallback, empty-result link), leave them out. The company phone number may still appear as plain text (top strip, footer). Made-to-order items show "Price on request", their types and lead time, with no action button.
 
 ### 6.1 Header (all store pages)
+> **Updated 26 Dec 2026:** the main bar is dark. On the home page it is see-through over the hero; once scrolled, and on every other page, it is a frosted grey 950 plate. The top strip and the red line under the header described below were removed. The page links sit in a centred glass rail with a red rim. The bar hides on scroll down and returns on scroll up.
+
 - **Top strip** (thin, charcoal grey 950): "24/7 Industrial Power Solutions", phone `+91 99983 20254`, a WhatsApp link, and for visitors only: *"Shop owner or contractor? Get trade prices →"*, linking to `/signup/retailer`. Text is grey 300; any red text here uses red 400.
 - **Under the header:** a 3 px red 600 line, the brand identity line.
 - **Main bar:** logo, search box (takes the full middle on desktop, opens a full-screen sheet on mobile), Account and Cart (with item count).
@@ -607,6 +609,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 | Spec table "Show all" / accordions | height expand | `base` |
 | Toasts | slide in from bottom | `base` |
 | Home page sections | fade-up **once** as they enter view (`whileInView`, `viewport={{ once: true }}`) | `slow` |
+| Home category tiles | each tile rises **once** as it enters view, staggered across the row; its photo settles from a slight zoom | 0.6–1.4 s |
 | CRM | **only** dialogs, sheets, toasts and popovers | `fast`–`base` |
 
 Not allowed:

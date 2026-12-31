@@ -17,7 +17,7 @@ export function BusinessBand() {
     <section id="business" aria-labelledby="biz-title">
       <div className="page-wrap">
         <Reveal>
-          <div className="on-dark grid min-h-[440px] overflow-hidden rounded-band bg-grey-950 text-white md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+          <div className="on-dark grid min-h-[440px] overflow-hidden rounded-band bg-grey-900 text-white md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
             <div className="flex flex-col justify-center gap-5 px-[26px] py-9 md:px-[52px] md:py-14">
               <p className="eyebrow text-red-400">For retailers &amp; contractors</p>
               <h2 id="biz-title" className="text-[30px] leading-[1.08] font-extrabold md:text-[clamp(30px,3.2vw,44px)]">
@@ -54,13 +54,13 @@ export function BusinessBand() {
                 sizes="(min-width: 960px) 50vw, 100vw"
                 className="object-cover"
               />
-              <div className="absolute bottom-6 left-6 flex max-w-[320px] items-center gap-3.5 rounded-tile bg-white px-[18px] py-4 text-grey-900 shadow-[0_20px_40px_-20px_rgb(0_0_0/0.5)] max-sm:right-6">
+              <div className="absolute bottom-6 left-6 flex max-w-[320px] items-center gap-3.5 rounded-tile border border-white/10 bg-grey-900 px-[18px] py-4 text-white shadow-[0_20px_40px_-20px_rgb(0_0_0/0.5)] max-sm:right-6">
                 <span className="grid size-11 flex-none place-items-center rounded-control bg-success-bg text-success">
                   <ShieldCheck className="size-[22px]" strokeWidth={1.75} aria-hidden />
                 </span>
                 <span>
                   <b className="block text-[15px]">We check every application</b>
-                  <small className="text-[13px] text-grey-600">Our team reviews your GST and PAN documents</small>
+                  <small className="text-[13px] text-grey-300">Our team reviews your GST and PAN documents</small>
                 </span>
               </div>
             </div>

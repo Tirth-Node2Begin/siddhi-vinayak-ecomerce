@@ -37,7 +37,7 @@ export function ProductRow({ product }: { product: ViewerProduct }) {
     );
     stock = <span className="text-[13px] font-semibold text-grey-600">{product.leadTime}</span>;
     cta = (
-      <Link href={href} className={cn(action, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white")}>
+      <Link href={href} className={cn(action, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0")}>
         View details
         <span className="sr-only">: {product.name}</span>
       </Link>
@@ -80,7 +80,7 @@ export function ProductRow({ product }: { product: ViewerProduct }) {
           }}
           className={cn(
             action,
-            added ? "bg-success text-white" : "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white",
+            added ? "bg-success text-grey-0" : "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0",
           )}
         >
           {added ? <Check aria-hidden /> : <ShoppingBag strokeWidth={1.75} aria-hidden />}
@@ -88,7 +88,7 @@ export function ProductRow({ product }: { product: ViewerProduct }) {
           <span className="sr-only">: {product.name}</span>
         </button>
       ) : (
-        <Link href={href} className={cn(action, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-white")}>
+        <Link href={href} className={cn(action, "shadow-[inset_0_0_0_1.5px_var(--color-grey-900)] hover:bg-grey-900 hover:text-grey-0")}>
           {allOut ? "View details" : "Choose option"}
           <span className="sr-only">: {product.name}</span>
         </Link>
@@ -96,7 +96,7 @@ export function ProductRow({ product }: { product: ViewerProduct }) {
   }
 
   return (
-    <article className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-card border border-border-soft bg-white p-3.5 transition-[border-color] duration-200 hover:border-grey-300 sm:grid-cols-[112px_minmax(0,1fr)] md:grid-cols-[112px_minmax(0,1fr)_200px_auto] md:items-center md:gap-x-6 md:p-4">
+    <article className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-card border border-border-soft bg-surface p-3.5 transition-[border-color] duration-200 hover:border-grey-300 sm:grid-cols-[112px_minmax(0,1fr)] md:grid-cols-[112px_minmax(0,1fr)_200px_auto] md:items-center md:gap-x-6 md:p-4">
       <Link href={href} tabIndex={-1} aria-hidden className="relative row-span-2 aspect-square overflow-hidden rounded-tile bg-grey-50 md:row-span-1">
         <ProductPhoto image={product.image} sizes="112px" compact />
       </Link>

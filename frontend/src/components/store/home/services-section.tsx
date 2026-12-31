@@ -29,8 +29,8 @@ export function ServicesSection() {
               sizes="(min-width: 960px) 50vw, 100vw"
               className="object-cover"
             />
-            <div className="absolute inset-x-3.5 bottom-3.5 rounded-card bg-white p-[18px] shadow-[0_24px_48px_-24px_rgb(0_0_0/0.45)] sm:inset-x-6 sm:bottom-6 sm:px-6 sm:py-[22px]">
-              <p className="eyebrow mb-1.5 text-red-600">Maintenance package</p>
+            <div className="absolute inset-x-3.5 bottom-3.5 rounded-card bg-surface p-[18px] shadow-[0_24px_48px_-24px_rgb(0_0_0/0.45)] sm:inset-x-6 sm:bottom-6 sm:px-6 sm:py-[22px]">
+              <p className="eyebrow mb-1.5 text-red-400">Maintenance package</p>
               <h3 className="text-xl font-extrabold">{pkg.title}</h3>
               <ul className="mt-2.5 mb-3.5 list-disc pl-[18px] text-[14.5px] text-grey-700">
                 {pkg.points.map((p) => (
@@ -49,7 +49,7 @@ export function ServicesSection() {
               {SERVICES.map((s) => (
                 <li
                   key={s.title}
-                  className="flex items-center gap-4 rounded-tile border border-border-soft bg-white px-5 py-[18px]"
+                  className="flex items-center gap-4 rounded-tile border border-border-soft bg-surface px-5 py-[18px]"
                 >
                   <span className="grid size-12 flex-none place-items-center rounded-[12px] bg-grey-50 text-grey-900">
                     <Icon name={s.icon} className="size-[22px]" />

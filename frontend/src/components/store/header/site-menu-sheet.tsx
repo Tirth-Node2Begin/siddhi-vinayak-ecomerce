@@ -50,7 +50,8 @@ export function SiteMenuSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent
-        side="left"
+        side="top"
+        dark
         title="Menu"
         onCloseAutoFocus={(e) => {
           if (!closedByResize.current) return;
@@ -60,14 +61,14 @@ export function SiteMenuSheet({
         }}
       >
         <div className="flex-1 overflow-y-auto px-5 py-4" data-lenis-prevent>
-          <p className="eyebrow mb-3 text-xs text-grey-500">Products</p>
-          <ul className="grid gap-5">
+          <p className="eyebrow mb-3 text-xs text-grey-400">Products</p>
+          <ul className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
             {categories.map((cat) => (
               <li key={cat.slug}>
                 <SheetClose asChild>
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="flex min-h-11 items-center justify-between text-[17px] font-bold text-grey-900"
+                    className="flex min-h-11 items-center justify-between text-[17px] font-bold text-white"
                   >
                     {cat.name}
                     <ChevronRight className="size-5 text-grey-400" strokeWidth={1.75} aria-hidden />
@@ -79,7 +80,7 @@ export function SiteMenuSheet({
                       <SheetClose asChild>
                         <Link
                           href={`/category/${child.slug}`}
-                          className="flex min-h-11 items-center text-[15px] text-grey-600 hover:text-grey-900"
+                          className="flex min-h-11 items-center text-[15px] text-grey-300 hover:text-white"
                         >
                           {child.name}
                         </Link>
@@ -90,11 +91,11 @@ export function SiteMenuSheet({
               </li>
             ))}
           </ul>
-          <ul className="mt-6 grid border-t border-border-soft pt-4">
+          <ul className="mt-6 grid border-t border-white/10 pt-4">
             {PAGE_LINKS.map((page) => (
               <li key={page.href}>
                 <SheetClose asChild>
-                  <Link href={page.href} className="flex min-h-12 items-center gap-1.5 text-[16px] font-semibold text-grey-900">
+                  <Link href={page.href} className="flex min-h-12 items-center gap-1.5 text-[16px] font-semibold text-white">
                     {page.label}
                     {"isNew" in page && page.isNew && <NewTag />}
                   </Link>

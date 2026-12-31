@@ -142,7 +142,7 @@ export function BuyableBuyBox({ product, initialSku }: { product: ViewerBuyableP
         aria-hidden={!showBar}
         inert={!showBar}
         className={cn(
-          "fixed inset-x-0 bottom-16 z-[54] flex items-center gap-3 border-t border-border bg-white px-4 py-3 shadow-[0_-8px_24px_-16px_rgb(22_22_22/0.35)] transition-transform duration-300 ease-brand md:hidden",
+          "fixed inset-x-0 bottom-16 z-[54] flex items-center gap-3 border-t border-border bg-surface px-4 py-3 shadow-[0_-8px_24px_-16px_rgb(22_22_22/0.35)] transition-transform duration-300 ease-brand md:hidden",
           showBar ? "translate-y-0" : "pointer-events-none translate-y-[calc(100%+64px)]",
         )}
       >

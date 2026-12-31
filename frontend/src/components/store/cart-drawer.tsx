@@ -217,7 +217,7 @@ export function CartDrawer() {
           <>
             <div className="flex-1 overflow-y-auto" data-lenis-prevent>
               {error ? (
-                <div className="m-5 rounded-control border border-red-200 bg-danger-bg p-4 text-[15px] text-danger" role="alert">
+                <div className="m-5 rounded-control border border-danger/40 bg-danger-bg p-4 text-[15px] text-danger" role="alert">
                   <p className="font-semibold">{error}</p>
                   <button type="button" onClick={retry} className="mt-2 font-bold underline underline-offset-2">
                     Try again
@@ -233,7 +233,7 @@ export function CartDrawer() {
                 </ul>
               )}
             </div>
-            <div className="border-t border-border-soft bg-white px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))]">
+            <div className="border-t border-border-soft bg-surface px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))]">
               <div className="flex items-baseline justify-between">
                 <span className="text-[15px] font-semibold">Subtotal</span>
                 <span className={cn("text-xl font-extrabold tabular", loading && "text-grey-500")}>

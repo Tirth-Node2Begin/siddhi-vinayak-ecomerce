@@ -21,7 +21,7 @@ export function ListingHeader({
   return (
     <header className="page-wrap pt-6 pb-8 md:pt-8 md:pb-10">
       <Breadcrumbs items={crumbs} origin={origin} />
-      {eyebrow && <p className="eyebrow mt-6 text-red-600">{eyebrow}</p>}
+      {eyebrow && <p className="eyebrow mt-6 text-red-400">{eyebrow}</p>}
       <h1 className={eyebrow ? "mt-2 text-[32px] leading-[1.08] font-extrabold md:text-[44px]" : "mt-6 text-[32px] leading-[1.08] font-extrabold md:text-[44px]"}>
         {title}
       </h1>
@@ -35,8 +35,8 @@ export function ListingHeader({
                 aria-current={l.current ? "page" : undefined}
                 className={
                   l.current
-                    ? "inline-flex h-10 items-center rounded-full bg-grey-900 px-4 text-[14.5px] font-semibold text-white"
-                    : "inline-flex h-10 items-center rounded-full border border-border bg-white px-4 text-[14.5px] font-semibold text-grey-800 transition-colors hover:border-grey-400 hover:text-grey-900"
+                    ? "inline-flex h-10 items-center rounded-full bg-grey-900 px-4 text-[14.5px] font-semibold text-grey-0"
+                    : "inline-flex h-10 items-center rounded-full border border-border bg-surface px-4 text-[14.5px] font-semibold text-grey-800 transition-colors hover:border-grey-400 hover:text-grey-900"
                 }
               >
                 {l.label}

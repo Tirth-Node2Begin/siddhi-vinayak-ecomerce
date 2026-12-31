@@ -19,9 +19,9 @@ export function MobileBar({ categories }: { categories: CategoryNode[] }) {
   return (
     <nav
       aria-label="Quick links"
-      className="fixed inset-x-0 bottom-0 z-[55] grid h-16 grid-cols-5 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[55] grid h-16 grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <Link href="/" className={cn(itemClass, isActive("/") && "text-red-600")} aria-current={isActive("/") ? "page" : undefined}>
+      <Link href="/" className={cn(itemClass, isActive("/") && "text-red-400")} aria-current={isActive("/") ? "page" : undefined}>
         <House className="size-[22px]" strokeWidth={1.75} aria-hidden />
         Home
       </Link>
@@ -35,12 +35,12 @@ export function MobileBar({ categories }: { categories: CategoryNode[] }) {
           </button>
         }
       />
-      <Link href="/signup/retailer" className={cn(itemClass, isActive("/signup") && "text-red-600")}>
+      <Link href="/signup/retailer" className={cn(itemClass, isActive("/signup") && "text-red-400")}>
         <BriefcaseBusiness className="size-[22px]" strokeWidth={1.75} aria-hidden />
         Business
       </Link>
       <CartButton />
-      <Link href="/login" className={cn(itemClass, isActive("/login") && "text-red-600")}>
+      <Link href="/login" className={cn(itemClass, isActive("/login") && "text-red-400")}>
         <UserRound className="size-[22px]" strokeWidth={1.75} aria-hidden />
         Account
       </Link>

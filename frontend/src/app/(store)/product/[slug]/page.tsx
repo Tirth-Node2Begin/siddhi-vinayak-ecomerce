@@ -96,7 +96,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <p className="mt-3 text-[16px] text-grey-600">{product.summary}</p>
             <ul className="mt-4 flex flex-wrap gap-2">
               {product.highlights.filter(Boolean).map((h) => (
-                <li key={h} className="rounded-chip bg-grey-900 px-2.5 py-1.5 text-[13px] font-semibold text-white">
+                <li key={h} className="rounded-chip bg-grey-200 px-2.5 py-1.5 text-[13px] font-semibold text-grey-900">
                   {h}
                 </li>
               ))}
@@ -126,7 +126,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </div>
       </section>
 
-      <section aria-label="Product details" className="border-t border-border-soft bg-white py-14 md:py-20">
+      <section aria-label="Product details" className="border-t border-border-soft bg-surface py-14 md:py-20">
         <div className="page-wrap grid gap-12 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16">
           <div>
             <h2 className="mb-5 text-[22px] font-extrabold md:text-[26px]">Specifications</h2>
