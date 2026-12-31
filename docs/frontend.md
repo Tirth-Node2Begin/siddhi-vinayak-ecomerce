@@ -134,11 +134,12 @@ Rules:
 
 ### 3.1 Running it on a PC
 
-`start.bat` starts everything and prints the addresses for this PC and for a phone. It uses XAMPP's programs with settings and data of its own in `.local/` ([backend.md §16](backend.md)), so XAMPP itself stays as it is.
+`start.bat` starts the storefront in `storefront/` and the CRM, and prints the addresses for this PC, and the CRM's for a phone. It uses XAMPP's programs with settings and data of its own in `.local/` ([backend.md §16](backend.md)), so XAMPP itself stays as it is.
 
 | Address | What |
 |---|---|
-| `http://localhost:3030` | `next dev`: the pages, with changes shown at once |
+| `http://localhost:3100` | `next dev` in `storefront/`: the storefront, with its own SQLite file |
+| `http://localhost:3200/crm/` | `next dev` in `frontend/`: the CRM, with changes shown at once |
 | `http://localhost:8083` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
 | `http://localhost:8081` | The built site, put together as on the server: `npm run build`, then `node scripts/local.mjs site` |
 
@@ -148,7 +149,7 @@ After each build, `npm run build` also runs `postbuild.mjs`. On Windows, Next.js
 
 ### 3.2 The store pages on sample data
 
-The store's home, listing and product pages and the cart drawer are designed and work at `http://localhost:3030`. They run on made-up products and prices, and they use a Node server, which Bluehost doesn't have. So they exist in `next dev` only, and the built site shows one "being built" page.
+The store's home, listing and product pages and the cart drawer are designed and work in development. `start.bat` turns them off with `CRM_ONLY=1`, because the storefront is the app in `storefront/`; to see them, run `npm run dev` in `frontend/` without it. They run on made-up products and prices, and they use a Node server, which Bluehost doesn't have. So they exist in `next dev` only, and the built site shows one "being built" page.
 
 | Part | Now | When the PHP store API exists |
 |---|---|---|

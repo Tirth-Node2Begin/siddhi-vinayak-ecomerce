@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { STATES } from "@/data/states";
 
 import * as auth from "./auth";
+import { saveMessage } from "./messages";
 import { CANCEL_REASONS } from "./order-status";
 import * as orders from "./orders";
 import { cleanMobile, RULES } from "./validate";
@@ -56,6 +57,27 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
 export async function logout() {
   await auth.endSession();
   redirect("/");
+}
+
+/** The contact form. Anyone can send it, logged in or not. */
+export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
+  const values = {
+    name: text(form, "name"),
+    mobile: cleanMobile(text(form, "mobile")),
+    email: text(form, "email").toLowerCase(),
+    message: text(form, "message").replace(/\r\n/g, "\n").slice(0, 1000),
+  };
+  const errors = check(values);
+  if (!values.email) delete errors.email; // The mobile number is enough to answer on.
+  if (Object.keys(errors).length) return { errors, values };
+  try {
+    if (saveMessage({ ...values, mobile: `+91${values.mobile}` })) return done("Message sent. We'll get back to you.");
+    errors.form = "Too many messages just now. Try again in an hour, or call us.";
+  } catch (e) {
+    console.error("Contact message not saved:", e);
+    errors.form = "Your message couldn't be sent. Try again, or call us.";
+  }
+  return { errors, values };
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {

@@ -4,29 +4,28 @@ Online store and CRM on one database. The store is at `/`, the CRM at `/crm/`.
 
 | Folder | What is in it |
 |---|---|
-| `frontend/` | Next.js, exported as static pages |
-| `storefront/` | Standalone Next.js store with SQLite for accounts and orders |
+| `frontend/` | The CRM and its store pages: Next.js, exported as static pages |
+| `storefront/` | The storefront: Next.js, with accounts and orders in its own SQLite file |
 | `backend/` | The API in core PHP, the MySQL tables and the starting data |
 | `shared-tests/` | Example values that both sides test against |
 | `scripts/` | The local Apache and database, the phone address, and the build of `live/` |
 | `live/` | The complete website for the server. Generated: never edit it by hand. |
 | `docs/` | What gets built and how. Start with [info.md](docs/info.md); the order of the CRM work is in [crm-plan.md](docs/crm-plan.md). |
 
-## Run the standalone storefront
-
-From the repository root, run `npm --prefix storefront ci` once and then `npm --prefix storefront run dev`. Open [localhost:3100](http://localhost:3100/). The development dependencies include Node.js 24 for the built-in `node:sqlite` driver. Restart any running storefront server after installing dependencies.
-
-## Run the website and CRM on this PC
+## Run it on this PC
 
 You need Windows, Node.js 22.12 or newer, and [XAMPP](https://www.apachefriends.org) with PHP 8.2 or newer. XAMPP doesn't have to run: `start.bat` uses only its programs, with separate settings and data in `.local/`.
 
-Double-click `start.bat`. It runs npm inside `frontend/` to install the packages, creates the database with demo data, opens the CRM and prints the address and a QR code for a phone on the same Wi-Fi. The first time, Windows asks for administrator rights to let phones in. Running it again while the website is on only shows the links.
+Double-click `start.bat`. It installs the packages, starts the storefront on port 3100, creates the database with demo data, starts the CRM on port 3200 and opens both. It also prints the CRM's address and a QR code for a phone on the same Wi-Fi. The first time, Windows asks for administrator rights to let phones in. Running it again while the website is on only shows the links.
+
+To run only the storefront: `npm ci` once in `storefront/`, then `npm run dev` there. Its packages include Node.js 24, which it needs for `node:sqlite`.
 
 If the phone can't open it: it must be on the same Wi-Fi, and Windows must treat that Wi-Fi as Private (Settings, Network & Internet, Properties). `start.bat` says so when it is Public.
 
 | Address | |
 |---|---|
-| `http://localhost:3030/` | Website and CRM, in development. The store shows sample products here; the finished build doesn't have them yet ([frontend.md §3.2](docs/frontend.md)). |
+| `http://localhost:3100/` | The storefront in `storefront/`, in development |
+| `http://localhost:3200/crm/` | The CRM in `frontend/`, in development. The store pages in that folder are off here: their addresses open the CRM ([frontend.md §3.2](docs/frontend.md)). |
 | `http://localhost:8083/phpmyadmin/` | Sign in with the local database account described below. |
 | `http://localhost:8081/` | The finished build, laid out as on the server |
 

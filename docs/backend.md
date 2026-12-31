@@ -110,7 +110,7 @@ shared-tests/                # example values run by both PHPUnit and Vitest
 |---|---|
 | Production | `https://siddhivinayak.cloud/api/v1` |
 | Staging | `https://staging.siddhivinayak.cloud/api/v1` |
-| Local | `http://localhost:3030/api/v1` |
+| Local | `http://localhost:3200/api/v1` |
 
 In development, `next dev` forwards `/api` to our local Apache (section 16). The router accepts paths with or without a final `/`, because the static site adds one to its own addresses.
 

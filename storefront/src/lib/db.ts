@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /**
- * ponytail: accounts, addresses and orders sit in one SQLite file (Node's own driver) because the PHP API and MySQL don't exist yet.
- * When they do, lib/auth.ts and lib/orders.ts become calls to /api/v1 (backend.md 5) and this file goes away.
+ * ponytail: accounts, addresses, orders and contact messages sit in one SQLite file (Node's own driver) because the PHP API and MySQL don't exist yet.
+ * When they do, lib/auth.ts, lib/orders.ts and lib/messages.ts become calls to /api/v1 (backend.md 5) and this file goes away.
  */
 let conn: DatabaseSync | undefined;
 export const db = () => (conn ??= open());
@@ -23,6 +23,9 @@ function open() {
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), key TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'placed',
       items TEXT NOT NULL, address TEXT NOT NULL, business TEXT NOT NULL DEFAULT '', gstin TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', log TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', message TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS addresses_user ON addresses (user_id);
     CREATE INDEX IF NOT EXISTS orders_user ON orders (user_id);`);
 

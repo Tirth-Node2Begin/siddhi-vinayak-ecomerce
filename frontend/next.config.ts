@@ -2,7 +2,7 @@ import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-// Lets a phone on the same network open the dev server at http://<LAN-IP>:3030
+// Lets a phone on the same network open the dev server at http://<LAN-IP>:3200
 const lanAddresses = Object.values(networkInterfaces())
   .flatMap((addresses) => addresses ?? [])
   .filter((address) => address.family === "IPv4" && !address.internal)
@@ -26,6 +26,15 @@ const development: NextConfig = {
   pageExtensions: ["dev.tsx", "dev.ts", "tsx", "ts"],
   // without this, trailingSlash answers every /api call with a redirect first
   skipTrailingSlashRedirect: true,
+  // start.bat sets CRM_ONLY: the storefront is storefront/, so the store pages in this folder open the CRM instead
+  redirects: async () =>
+    process.env.CRM_ONLY
+      ? ["/", "/:page(products|product|category|brand)/:rest*"].map((source) => ({
+          source,
+          destination: "/crm/",
+          permanent: false,
+        }))
+      : [],
   rewrites: async () => [
     { source: "/api/:path*", destination: `${api}/api/:path*` },
     { source: "/media/:path*", destination: `${api}/media/:path*` },

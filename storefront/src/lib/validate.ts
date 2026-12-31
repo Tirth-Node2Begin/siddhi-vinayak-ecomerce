@@ -20,5 +20,6 @@ export const RULES: Record<string, (value: string) => string | undefined> = {
   gstin: (v) => (validGstin(v.toUpperCase()) ? undefined : "This GSTIN isn't right. Check all 15 characters."),
   line: (v) => (v.length >= 5 && v.length <= 300 ? undefined : "Enter the building, street and area."),
   city: (v) => (v.length >= 2 && v.length <= 80 ? undefined : "Enter the city or town."),
+  message: (v) => (v.length >= 5 ? undefined : "Write a few words about what you need."),
   pincode: (v) => (/^[1-9]\d{5}$/.test(v.replace(/\s/g, "")) ? undefined : "Enter a 6-digit pincode."),
 };

@@ -18,7 +18,7 @@ final class Origin
         if ($origin === $config->get('APP_ORIGIN') || $request->header('sec-fetch-site') === 'same-origin') {
             return;
         }
-        // On a PC a phone opens the site at http://<LAN-IP>:3030, and `next dev` passes that name on.
+        // On a PC a phone opens the site at http://<LAN-IP>:3200, and `next dev` passes that name on.
         $host = $request->header('x-forwarded-host') ?? $request->header('host');
         if ($config->isLocal() && $origin !== null && $origin === "http://$host") {
             return;
