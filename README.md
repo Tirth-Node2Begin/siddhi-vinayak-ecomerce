@@ -5,13 +5,18 @@ Online store and CRM on one database. The store is at `/`, the CRM at `/crm/`.
 | Folder | What is in it |
 |---|---|
 | `frontend/` | Next.js, exported as static pages |
+| `storefront/` | Standalone Next.js store with SQLite for accounts and orders |
 | `backend/` | The API in core PHP, the MySQL tables and the starting data |
 | `shared-tests/` | Example values that both sides test against |
 | `scripts/` | The local Apache and database, the phone address, and the build of `live/` |
 | `live/` | The complete website for the server. Generated: never edit it by hand. |
 | `docs/` | What gets built and how. Start with [info.md](docs/info.md); the order of the CRM work is in [crm-plan.md](docs/crm-plan.md). |
 
-## Run it on this PC
+## Run the standalone storefront
+
+From the repository root, run `npm --prefix storefront ci` once and then `npm --prefix storefront run dev`. Open [localhost:3100](http://localhost:3100/). The development dependencies include Node.js 24 for the built-in `node:sqlite` driver. Restart any running storefront server after installing dependencies.
+
+## Run the website and CRM on this PC
 
 You need Windows, Node.js 22.12 or newer, and [XAMPP](https://www.apachefriends.org) with PHP 8.2 or newer. XAMPP doesn't have to run: `start.bat` uses only its programs, with separate settings and data in `.local/`.
 
