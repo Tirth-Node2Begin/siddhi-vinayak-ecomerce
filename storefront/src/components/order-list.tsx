@@ -31,7 +31,7 @@ export function OrderList({ orders }: { orders: OrderCard[] }) {
       actions={
         <div role="group" aria-label="Show" className="no-scrollbar flex gap-2 overflow-x-auto">
           {FILTERS.map((f, i) => (
-            <button key={f.label} type="button" aria-pressed={filter === i} onClick={() => setFilter(i)} className={`pill flex-none px-4 ${filter === i ? "pill-on" : ""}`}>
+            <button key={f.label} type="button" aria-pressed={filter === i} onClick={() => setFilter(i)} className={`pill flex-none px-4 ${filter === i ? "pill-on chosen" : ""}`}>
               {f.label}
             </button>
           ))}
@@ -40,12 +40,12 @@ export function OrderList({ orders }: { orders: OrderCard[] }) {
     >
       <label className="relative mb-3 block">
         <Search size={18} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-3" />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search orders" placeholder="Order number or product" className="h-13 w-full rounded-card border border-line bg-card pr-4 pl-11 placeholder:text-ink-3 focus-visible:border-ink focus-visible:outline-none" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search orders" placeholder="Order number or product" className="h-13 w-full rounded-card border border-line-strong bg-card pr-4 pl-11 placeholder:text-ink-3 focus-visible:border-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-ink)] focus-visible:outline-none!" />
       </label>
 
       {shown.length ? (
         <div className="overflow-clip rounded-card border border-line bg-card">
-          <div aria-hidden className={`caps border-b border-line bg-white/3 py-3 max-md:hidden ${COLUMNS}`}>
+          <div aria-hidden className={`caps border-b border-line bg-panel py-3 max-md:hidden ${COLUMNS}`}>
             <span>Order</span>
             <span>Products</span>
             <span className="max-[1239px]:hidden">Delivers to</span>
@@ -77,8 +77,8 @@ export function OrderList({ orders }: { orders: OrderCard[] }) {
   );
 }
 
-/** The address only has room on wide screens. */
-const COLUMNS = "grid items-center gap-x-5 px-4 md:grid-cols-[100px_1fr_112px_20px] md:px-5 min-[1240px]:grid-cols-[112px_1fr_110px_120px_20px]";
+/** The address only has room on wide screens. Both widths in px: Tailwind can't put `md` (in rem) and `min-[1240px]` in order. */
+const COLUMNS = "grid items-center gap-x-5 px-4 min-[768px]:grid-cols-[100px_1fr_112px_20px] md:px-5 min-[1240px]:grid-cols-[112px_1fr_110px_120px_20px]";
 
 /** A table line on desktop. On phones the products move under the order number. */
 function OrderRow({ order: o }: { order: OrderCard }) {

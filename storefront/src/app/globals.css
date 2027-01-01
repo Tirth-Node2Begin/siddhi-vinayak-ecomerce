@@ -1,34 +1,28 @@
 @import "tailwindcss";
+/* No page shows the old banner. Without this, every page waits for its styles too. Take it out to use the banner again. */
+@source not "../components/hero.tsx";
 
-/* Values come from docs/color-theme.md: red scale from the logo, store in its dark form. */
+/* Red and white only: docs/color-theme.md. Every red is a step on the hue of the logo. */
 /* Laptops with little height, e.g. 1366x768 minus the browser bars. */
 @custom-variant short (@media (max-height: 720px));
-/* Room to hold a section still while it scrolls. */
-@custom-variant pin (@media (min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference));
 
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
-  --color-page: #161616;
-  --color-panel: #1c1c1c;
-  --color-card: #232322;
-  --color-raised: #2b2b2a;
-  --color-line: #353534;
-  --color-line-strong: #80807d;
-  --color-ink: #f5f5f4;
-  --color-ink-2: #b9b9b5;
-  --color-ink-3: #a3a39f;
-  --color-red-400: #f9746c;
+  --color-page: #ffffff;
+  --color-panel: #fff8f7;
+  --color-card: #ffffff;
+  --color-raised: #ffeae8;
+  /* Between things. The edge of something to press or fill in is line-strong, which stands out 3:1. */
+  --color-line: #fbd3cf;
+  --color-line-strong: #c46760;
+  --color-ink: #5d1112;
+  --color-ink-2: #852f2b;
+  --color-ink-3: #9f4d47;
   --color-red-600: #be1622;
   --color-red-700: #a0171e;
   --color-red-800: #7e1417;
-  /* Order status: text, and the tint behind it. Dark values from frontend/src/styles/color-theme.css. */
-  --color-green: #7bd3a0;
-  --color-green-tint: #14291d;
-  --color-blue: #8fb8ee;
-  --color-blue-tint: #14233a;
-  --color-green: #7bd3a0;
-  --color-amber: #f2b661;
+  --color-red-900: #5d1112;
 
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
 
@@ -36,12 +30,19 @@
   --radius-control: 12px;
   --radius-card: 20px;
   --radius-band: 28px;
+  --shadow-pop: 0 24px 60px rgb(59 9 9 / 0.22);
 
   --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  accent-color: var(--color-red-600);
+  scrollbar-color: var(--color-line-strong) var(--color-panel);
+}
+::selection {
+  background: var(--color-ink);
+  color: var(--color-page);
 }
 body {
   background: var(--color-page);
@@ -98,17 +99,40 @@ summary {
   white-space: nowrap;
   transition: background-color 150ms, border-color 150ms;
 }
+/* The main action: red, or white where the ground is red itself. */
 @utility btn-red {
-  background: var(--color-red-600);
-  color: #fff;
+  background: var(--main, var(--color-red-600));
+  color: var(--main-text, var(--color-white));
   &:hover {
-    background: var(--color-red-700);
+    background: var(--main-hover, var(--color-red-700));
   }
   &:active {
-    background: var(--color-red-800);
+    background: var(--main-active, var(--color-red-800));
   }
 }
-/* Account pages: the smaller round buttons, and the white one for "this is on". */
+/*
+ * White on red: the red bands, the footer, the order slip and every photo with text on it. The colours keep their
+ * names and change their values, so what is inside needs nothing of its own. Brings no ground: that is bg-red-* or a photo.
+ * ink-3 is for red-800 and darker.
+ */
+@utility on-red {
+  --color-page: var(--color-red-800);
+  --color-panel: rgb(255 255 255 / 0.06);
+  --color-card: rgb(255 255 255 / 0.1);
+  --color-raised: rgb(255 255 255 / 0.14);
+  --color-line: rgb(255 255 255 / 0.28);
+  --color-line-strong: rgb(255 255 255 / 0.72);
+  --color-ink: #ffffff;
+  --color-ink-2: #ffe2df;
+  --color-ink-3: #ffcbc5;
+  --main: #ffffff;
+  --main-text: var(--color-red-700);
+  --main-hover: #ffe2df;
+  --main-active: #ffcbc5;
+  color: var(--color-ink);
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+/* The smaller round buttons and the category chips, and the red one for "this is on". */
 @utility pill {
   display: inline-flex;
   align-items: center;
@@ -116,21 +140,77 @@ summary {
   gap: 8px;
   min-height: 44px;
   padding-inline: 18px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: 99px;
-  background: var(--color-raised);
+  background: var(--color-card);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   transition: background-color 150ms, border-color 150ms, color 150ms;
   &:hover {
-    border-color: var(--color-line-strong);
+    background: var(--color-raised);
   }
 }
 @utility pill-on {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-page);
+  border-color: var(--color-red-600);
+  background: var(--color-red-600);
+  color: var(--color-white);
+  &:hover {
+    background: var(--color-red-700);
+  }
+}
+/* A checkbox or radio button. Left alone, browsers draw the empty one in grey. */
+@utility tick {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  background: var(--color-card);
+  &[type="radio"] {
+    border-radius: 99px;
+  }
+  &:checked {
+    border-color: var(--color-red-600);
+    background: var(--color-red-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 9.5 3 3 6-7'/%3E%3C/svg%3E");
+  }
+  &[type="radio"]:checked {
+    border-width: 6px;
+    background: var(--color-card);
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+/*
+ * Goes on whatever shows by its ground alone that something is chosen or on. Forced colours (high contrast in Windows)
+ * take our grounds and shadows away; the system's own colour for "chosen" stays. The browser keeps text on it readable.
+ */
+@utility chosen {
+  @media (forced-colors: active) {
+    background: Highlight;
+  }
+}
+/*
+ * On a list of cards: for the first second the browser skips the inside of those below the screen, from the ninth on.
+ * So a slow phone paints the first cards sooner. No longer than that: a screen reader doesn't get what is skipped.
+ * The sizes are about as high as a card is without its padding.
+ */
+@utility later-cards {
+  & > :nth-child(n + 9) > article {
+    contain-intrinsic-size: auto 427px;
+    animation: skip-below-screen 1s;
+    @media (width >= 48rem) {
+      contain-intrinsic-size: auto 535px;
+    }
+  }
+}
+@keyframes skip-below-screen {
+  from,
+  to {
+    content-visibility: auto;
+  }
 }
 @utility caps {
   color: var(--color-ink-3);
@@ -172,7 +252,7 @@ dialog {
     display 280ms allow-discrete, overlay 280ms allow-discrete;
 }
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(59 9 9 / 0.55);
   transition: opacity 280ms;
 }
 dialog:not([open]),
@@ -202,11 +282,31 @@ dialog.from-right:not([open]) {
   }
 }
 
-/* Filter menus. base-select lets supporting browsers style the open list too. */
+/* Browsers paint a box blue when they have filled it in, and the cross in a search box grey. */
+:is(input, textarea, select):autofill {
+  /* The first shadow is the inner half of the 2 px edge, which the fill would cover. */
+  box-shadow: inset 0 0 0 1px var(--edge, transparent), inset 0 0 0 999px var(--color-raised);
+  -webkit-text-fill-color: var(--color-ink);
+  &[aria-invalid] {
+    --edge: var(--color-red-600);
+  }
+  &:focus {
+    --edge: var(--color-ink);
+  }
+}
+::-webkit-search-cancel-button {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--color-ink-2);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='red' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m3 3 10 10M13 3 3 13'/%3E%3C/svg%3E");
+}
+
+/* Select boxes. base-select lets supporting browsers style the open list too. */
 .menu {
   appearance: none;
   padding-right: 36px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b8b8b6' stroke-width='1.6'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") no-repeat right 16px center;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23852f2b' stroke-width='1.6'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") no-repeat right 16px center;
   color: var(--color-ink);
 }
 .menu option {
@@ -220,16 +320,17 @@ dialog.from-right:not([open]) {
   .menu {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding-right: 16px;
+    gap: 4px;
+    padding-right: 14px;
     border: 0;
+    white-space: nowrap;
     background: none;
   }
   .menu::picker-icon {
     content: "";
     width: 7px;
     height: 7px;
-    margin: -4px 2px 0 2px;
+    margin: -4px 2px 0 auto;
     border: solid var(--color-ink-2);
     border-width: 0 1.5px 1.5px 0;
     rotate: 45deg;
@@ -240,7 +341,7 @@ dialog.from-right:not([open]) {
     border: 1px solid var(--color-line);
     border-radius: 18px;
     background: var(--color-card);
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+    box-shadow: var(--shadow-pop);
   }
   .menu option {
     min-height: 40px;

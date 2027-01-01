@@ -11,6 +11,8 @@ import type {
   BusinessType,
   BuyerType,
   DeliveryMethod,
+  EnquiryKind,
+  EnquiryStatus,
   MovementType,
   OrderStatus,
   PaymentMethod,
@@ -18,6 +20,7 @@ import type {
   PurchaseStatus,
   RetailerDocumentKind,
   RetailerStatus,
+  SellingMode,
   StaffState,
   StateCode,
   StockStatus,
@@ -350,7 +353,6 @@ export type ProductQuery = {
   q?: string;
   /** IDs. A category includes its subcategories. */
   category?: string | null;
-  brand?: string | null;
   state?: ProductState | null;
   sort?: ProductSort;
   page?: number;
@@ -362,7 +364,6 @@ export type ProductListItem = {
   id: string;
   name: string;
   modelNumber: string | null;
-  brandName: string | null;
   categoryName: string;
   /** For photoUrl() */
   photoUrl: string | null;
@@ -407,8 +408,6 @@ export type ProductDetail = {
   version: number;
   name: string;
   slug: string;
-  brandId: string | null;
-  brandName: string | null;
   categoryId: string;
   categoryName: string;
   modelNumber: string | null;
@@ -417,6 +416,9 @@ export type ProductDetail = {
   hsnCode: string;
   gstRateBp: number;
   unit: Unit;
+  sellingMode: SellingMode;
+  /** Shown with a product for a quote: "2 to 3 weeks" */
+  leadTime: string | null;
   state: ProductState;
   publishedAt: string | null;
   createdAt: string;
@@ -433,7 +435,6 @@ export type ProductFields = {
   name: string;
   /** Left out: made from the name */
   slug?: string;
-  brandId: string | null;
   categoryId: string;
   modelNumber: string | null;
   shortDescription: string | null;
@@ -441,13 +442,15 @@ export type ProductFields = {
   hsnCode: string;
   gstRateBp: number;
   unit: Unit;
+  sellingMode: SellingMode;
+  leadTime: string | null;
   datasheetUploadId: string | null;
 };
 
 /** An uploaded picture, with the address to show it */
 export type Picture = { uploadId: string; url: string };
 
-/** What a category and a brand have in common */
+/** What a category and a subcategory have in common */
 export type CatalogueEntry = {
   id: string;
   name: string;
@@ -459,7 +462,6 @@ export type CatalogueEntry = {
   /** Goes back with a change, so the server notices one that is based on an old version */
   updatedAt: string;
 };
-export type Brand = CatalogueEntry & { logo: Picture | null };
 export type Subcategory = CatalogueEntry & {
   parentId: string | null;
   description: string | null;
@@ -476,7 +478,6 @@ export type CategoryFields = {
   imageUploadId: string | null;
   sortOrder: number;
 };
-export type BrandFields = { name: string; slug: string; logoUploadId: string | null };
 
 /** What every change answers: the row that was written, with its new version */
 export type Saved = { id: string; version: number };
@@ -496,7 +497,6 @@ export const getProduct = (id: string) => orNull(api<ProductDetail>("GET", `/crm
 const items = async <T>(path: string) => (await api<{ items: T[] }>("GET", path)).items;
 
 export const getCategories = () => items<Category>("/crm/categories");
-export const getBrands = () => items<Brand>("/crm/brands");
 
 type Changed = { id: string; updatedAt: string };
 /** Only the fields that changed, with the updatedAt they were based on */
@@ -508,11 +508,6 @@ export const updateCategory = (id: string, change: Change<CategoryFields>) =>
   api<Changed>("PATCH", `/crm/categories/${id}`, { body: change });
 /** Refused with `blocking` in the ApiError while products or subcategories are in it */
 export const deleteCategory = (id: string) => api<{ id: string }>("DELETE", `/crm/categories/${id}`);
-
-export const createBrand = (fields: BrandFields, idempotencyKey: string) =>
-  api<Changed>("POST", "/crm/brands", { body: fields, idempotencyKey });
-export const updateBrand = (id: string, change: Change<BrandFields & { isActive: boolean }>) =>
-  api<Changed>("PATCH", `/crm/brands/${id}`, { body: change });
 
 /** Basis points: 1800 is 18% */
 export const getGstRates = () => items<number>("/crm/gst-rates");
@@ -547,7 +542,7 @@ export const updateVariantPrices = (id: string, prices: Versioned<VariantPrices>
 
 export async function uploadFile(
   file: File,
-  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "BRAND_LOGO" | "COMPANY_LOGO" | "PURCHASE_INVOICE",
+  purpose: "PRODUCT_IMAGE" | "PRODUCT_DATASHEET" | "CATEGORY_IMAGE" | "COMPANY_LOGO" | "PURCHASE_INVOICE",
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ) {
@@ -772,7 +767,6 @@ export type InventoryQuery = {
   q?: string;
   /** IDs. A category includes its subcategories. */
   category?: string | null;
-  brand?: string | null;
   /** low = at or below the level, the empty ones too; out = the empty ones. Neither has discontinued variants. */
   stock?: "low" | "out" | null;
   /** true: without the discontinued ones, for choosing what to buy */
@@ -792,7 +786,6 @@ export type InventoryItem = {
   productId: string;
   productName: string;
   modelNumber: string | null;
-  brandName: string | null;
   categoryName: string;
   unit: Unit;
   gstRateBp: number;
@@ -903,6 +896,60 @@ export const createVendor = (fields: VendorFields, idempotencyKey: string) =>
   api<Changed>("POST", "/crm/vendors", { body: fields, idempotencyKey });
 export const updateVendor = (id: string, change: Change<VendorFields & { isActive: boolean }>) =>
   api<Changed>("PATCH", `/crm/vendors/${id}`, { body: change });
+
+/** GET /crm/enquiries?… The latest first. */
+export type EnquiryQuery = {
+  /** Number, name, mobile, email, product or SKU */
+  q?: string;
+  status?: EnquiryStatus | null;
+  kind?: EnquiryKind | null;
+  page?: number;
+  /** 25 when left out, at most 100 */
+  pageSize?: number;
+};
+
+export type EnquiryListItem = {
+  id: string;
+  enquiryNumber: string;
+  kind: EnquiryKind;
+  status: EnquiryStatus;
+  name: string;
+  mobile: string;
+  /** As they were when the visitor asked */
+  productName: string | null;
+  variantLabel: string | null;
+  createdAt: string;
+  assignedTo: string | null;
+};
+
+export type EnquiryDetail = EnquiryListItem & {
+  email: string | null;
+  message: string;
+  productId: string | null;
+  sku: string | null;
+  unit: Unit | null;
+  quantity: number | null;
+  assignedToId: string | null;
+  updatedAt: string;
+  /** Oldest first */
+  events: {
+    id: string;
+    fromStatus: EnquiryStatus | null;
+    toStatus: EnquiryStatus | null;
+    note: string | null;
+    staffName: string;
+    createdAt: string;
+  }[];
+  /** Who it can be given to */
+  staff: { id: string; name: string }[];
+};
+
+export const getEnquiries = (query: EnquiryQuery) => api<Page<EnquiryListItem>>("GET", "/crm/enquiries", { query });
+export const getEnquiry = (id: string) => orNull(api<EnquiryDetail>("GET", `/crm/enquiries/${encodeURIComponent(id)}`));
+export const updateEnquiry = (
+  id: string,
+  change: Change<{ status: EnquiryStatus; assignedToId: string | null; note: string }>,
+) => api<Changed>("PATCH", `/crm/enquiries/${id}`, { body: change });
 
 export type PurchaseSort = `${"purchaseNumber" | "vendorInvoiceDate" | "totalPaise"}:${"asc" | "desc"}`;
 

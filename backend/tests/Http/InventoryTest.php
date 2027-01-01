@@ -52,17 +52,15 @@ final class InventoryTest extends CatalogueTestCase
         self::assertSame($out, $this->ok('GET', '/crm/inventory?stock=out')['total']);
     }
 
-    public function testCategoryBrandSortingAndPages(): void
+    public function testCategorySortingAndPages(): void
     {
         $child = $this->ok('POST', '/crm/categories', ['name' => "Street $this->tag", 'slug' => "street-$this->tag", 'parentId' => $this->category])['id'];
-        $brand = $this->ok('POST', '/crm/brands', ['name' => "Maker $this->tag", 'slug' => "maker-$this->tag"])['id'];
         $this->variant('A', ['stockOnHand' => 5]);
-        $this->variant('B', ['productId' => $this->product($child, $brand), 'stockOnHand' => 5]);
+        $this->variant('B', ['productId' => $this->product($child), 'stockOnHand' => 5]);
         $this->variant('C', ['stockOnHand' => 1]);
 
         self::assertSame(['A', 'B', 'C'], $this->names($this->ok('GET', "/crm/inventory?category=$this->category&sort=sku:asc")));
         self::assertSame(['B'], $this->names($this->ok('GET', "/crm/inventory?category=$child")));
-        self::assertSame(['B'], $this->names($this->ok('GET', "/crm/inventory?brand=$brand")));
         self::assertSame(['C', 'A', 'B'], $this->names($this->inventory('', 'stockOnHand:asc')));
         self::assertSame(['B', 'A', 'C'], $this->names($this->inventory('', 'stockOnHand:desc')));
         $second = $this->inventory('&pageSize=2&page=2');
@@ -72,8 +70,9 @@ final class InventoryTest extends CatalogueTestCase
 
     public function testSearchFindsEveryTypedWordAndTakesSignsAsTheyAre(): void
     {
-        $brand = $this->ok('POST', '/crm/brands', ['name' => "Maker$this->tag", 'slug' => "maker-$this->tag"])['id'];
-        $product = $this->product($this->category, $brand, ['name' => "Tube $this->tag", 'modelNumber' => "MOD-$this->tag"]);
+        $brand = Uuid::v7();
+        $this->db->insert('brands', ['id' => $brand, 'name' => "Maker$this->tag", 'slug' => "maker-$this->tag"]);
+        $product = $this->product($this->category, ['brandId' => $brand, 'name' => "Tube $this->tag", 'modelNumber' => "MOD-$this->tag"]);
         $this->variant('S1', ['productId' => $product, 'label' => '100% copper']);
         $this->variant('S_2', ['productId' => $product, 'label' => '100 W']);
         $find = fn (string $q) => $this->names($this->ok('GET', '/crm/inventory?sort=sku:asc&q=' . rawurlencode($q)));
@@ -91,7 +90,7 @@ final class InventoryTest extends CatalogueTestCase
     public function testCostIsOnlyForThoseWhoMaySeeIt(): void
     {
         $id = $this->variant('A', ['costPricePaise' => 10_000]);
-        $keys = ['id', 'sku', 'variantLabel', 'productId', 'productName', 'modelNumber', 'brandName', 'categoryName', 'unit', 'gstRateBp', 'stockOnHand', 'lowStockLevel', 'status'];
+        $keys = ['id', 'sku', 'variantLabel', 'productId', 'productName', 'modelNumber', 'categoryName', 'unit', 'gstRateBp', 'stockOnHand', 'lowStockLevel', 'status'];
         $history = "/crm/inventory/$id/movements";
         self::assertSame($keys, array_keys($this->inventory()['items'][0]));
         self::assertSame($keys, array_keys($this->ok('GET', $history)['variant']));

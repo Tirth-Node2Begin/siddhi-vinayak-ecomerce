@@ -1,10 +1,15 @@
-# The rules of public_html, for the built site, the API and the uploaded files (backend.md §16)
+# The rules of crm-live/, for the built CRM, the API and the uploaded files (backend.md §16)
 
 Options -Indexes
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
 AddType image/webp .webp
 AddType font/woff2 .woff2
+
+# Settings never open, not even without mod_rewrite
+<FilesMatch "^\.(?!well-known$)">
+  Require all denied
+</FilesMatch>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -22,6 +27,11 @@ AddType font/woff2 .woff2
   # Files that start with a dot are nobody's business
   RewriteCond %{REQUEST_URI} !^/\.well-known/
   RewriteRule (^|/)\. - [R=404,L]
+  # and neither is the code
+  RewriteRule ^backend(/|$) - [R=404,L]
+
+  # There is nothing but the CRM here
+  RewriteRule ^(index\.html)?$ /crm/ [R=302,L]
 
   # Product, category and brand pages are filled in by PHP (backend.md §7.16)
   RewriteRule ^(product|category|brand)/[^/]+/?$ page.php [L]

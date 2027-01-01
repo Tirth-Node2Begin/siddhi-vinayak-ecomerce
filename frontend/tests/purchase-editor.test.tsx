@@ -15,8 +15,9 @@ import type { PurchaseLine } from "@/shared/schemas/purchase";
 vi.setConfig({ testTimeout: 20_000 });
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams(location.search),
 }));
 vi.mock("@/components/crm/crm-search", () => ({ CrmSearch: () => null }));
@@ -62,7 +63,6 @@ const item = (sku: string, gstRateBp = 1800): api.InventoryItem => ({
   productId: `product-${sku}`,
   productName: `Wire ${sku}`,
   modelNumber: null,
-  brandName: "Test",
   categoryName: "Wires",
   unit: "COIL",
   gstRateBp,
@@ -201,7 +201,7 @@ test("the sums are in whole paise, half a paisa rounded up on each line", () => 
   });
 });
 
-test("adding one: the focus goes to the quantity, Enter sends nothing, and the draft gets its address", async () => {
+test("adding one: the focus goes to the quantity, Enter sends nothing, and the saved draft leads to the list", async () => {
   const user = await open(CLERK, NEW);
   await fillIn(user);
   expect(line(1).textContent).toContain("Line total ₹590.00");
@@ -217,6 +217,7 @@ test("adding one: the focus goes to the quantity, Enter sends nothing, and the d
   expect(location.pathname + location.search).toBe(`/crm/purchases/view/?id=${ID}`);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("PUR-000045");
   expect(screen.queryByText("Unsaved changes")).toBeNull();
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/crm/purchases/");
   expect(api.receivePurchase).not.toHaveBeenCalled();
 });
 
@@ -294,6 +295,7 @@ test("receiving saves first, names the exact quantities, and leaves a record tha
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.querySelectorAll("input, form")).toHaveLength(0);
   expect(screen.getByText(/by Ravi/)).toBeTruthy();
+  expect(router.replace).not.toHaveBeenCalled(); // only after adding one
 });
 
 test("saved but not received: it says so, and trying again uses the same key", async () => {
@@ -310,9 +312,11 @@ test("saved but not received: it says so, and trying again uses the same key", a
   await user.click(button("Try to receive it again"));
   await confirm();
   await screen.findByText(/didn't say whether it is received/);
+  expect(router.replace).not.toHaveBeenCalled();
   await user.click(button("Receive stock"));
   await confirm();
   await waitFor(() => expect(said.success).toHaveBeenCalledWith("PUR-000045 received. The stock is updated."));
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/crm/purchases/");
   const keys = vi.mocked(api.receivePurchase).mock.calls.map(([, version, key]) => `${version} ${key}`);
   expect(keys).toHaveLength(3);
   expect(new Set(keys).size).toBe(1);

@@ -1,10 +1,11 @@
-import { PRODUCTS, type Unit } from "@/data/store";
+import { type Unit, variantLabel } from "@/data/store";
 
+import { getCatalogue } from "./catalogue";
 import { db } from "./db";
 import { canCancel, MAX_QTY, type Status } from "./order-status";
 
 export type Address = { id: number; label: string; name: string; mobile: string; line: string; city: string; state: string; pincode: string; is_default: number };
-export type Item = { id: string; name: string; qty: number; unit?: Unit; note: string };
+export type Item = { id: string; variantId: string; name: string; label: string; qty: number; unit?: Unit; note: string };
 type Event = { status: Status; at: string; note?: string };
 export type Order = { number: string; status: Status; items: Item[]; address: Omit<Address, "id" | "is_default">; business: string; gstin: string; note: string; log: Event[] };
 
@@ -49,20 +50,26 @@ export function getOrder(user: number, number: string) {
   return row && toOrder(row);
 }
 
-/** The browser only sends ids, quantities and notes. Names come from the catalogue, and anything it doesn't know is dropped. */
-export function cleanItems(json: string): Item[] {
+/**
+ * The browser only sends ids, quantities and notes. Names, sizes and stock come from the CRM's catalogue.
+ * Null when any line can't be ordered as it stands, so nobody gets an order with something silently missing.
+ */
+export async function cleanItems(json: string): Promise<Item[] | null> {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
   } catch {
-    return [];
+    return null;
   }
-  if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 50).flatMap((x) => {
-    const product = PRODUCTS.find((p) => p.id === x?.id);
+  if (!Array.isArray(raw) || raw.length > 50) return null;
+  const { products } = await getCatalogue();
+  const items = raw.flatMap((x): Item[] => {
+    const product = products.find((p) => p.id === x?.id && !p.quote);
+    const variant = product?.variants.find((v) => v.id === x.variantId);
     const qty = Math.floor(Number(x?.qty));
-    return product && qty >= 1 && qty <= MAX_QTY ? [{ id: product.id, name: product.name, qty, unit: product.unit, note: String(x.note ?? "").trim().slice(0, 200) }] : [];
+    return product && variant && qty >= 1 && qty <= Math.min(MAX_QTY, variant.stock) ? [{ id: product.id, variantId: variant.id, name: product.name, label: variantLabel(product, variant), qty, unit: product.unit, note: String(x.note ?? "").trim().slice(0, 200) }] : [];
   });
+  return items.length === raw.length ? items : null;
 }
 
 /** `key` is made once per checkout page, so pressing the button twice still gives one order. */

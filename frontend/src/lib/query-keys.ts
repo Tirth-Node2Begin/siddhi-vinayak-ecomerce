@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type {
   ActivityQuery,
   CustomerQuery,
+  EnquiryQuery,
   InventoryQuery,
   MovementQuery,
   OrderQuery,
@@ -24,8 +25,9 @@ export const qk = {
     /** Without the id: every product that was opened. */
     product: (...id: [string?]) => ["crm", "product", ...id] as const,
     categories: () => ["crm", "categories"] as const,
-    brands: () => ["crm", "brands"] as const,
     gstRates: () => ["crm", "gst-rates"] as const,
+    enquiries: (...query: [EnquiryQuery?]) => ["crm", "enquiries", ...query] as const,
+    enquiry: (id: string) => ["crm", "enquiry", id] as const,
     customers: (...query: [CustomerQuery?]) => ["crm", "customers", ...query] as const,
     /** `page` of the order history. Without it: every page of this customer. */
     customer: (id: string, ...page: [number?]) => ["crm", "customer", id, ...page] as const,
@@ -50,17 +52,9 @@ export const qk = {
 const refresh = (client: QueryClient, ...keys: (readonly unknown[])[]) =>
   Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
 
-/** After a change to a product. Categories and brands show how many they have; stock and low stock go by its variants. */
+/** After a change to a product. Categories show how many they have; stock and low stock go by its variants. */
 export const refreshProductLists = (client: QueryClient) =>
-  refresh(
-    client,
-    qk.crm.products(),
-    qk.crm.categories(),
-    qk.crm.brands(),
-    qk.crm.inventory(),
-    qk.crm.movements(),
-    qk.crm.dashboard(),
-  );
+  refresh(client, qk.crm.products(), qk.crm.categories(), qk.crm.inventory(), qk.crm.movements(), qk.crm.dashboard());
 
 /** After an adjustment. An open product shows its stock too. */
 export const refreshStock = (client: QueryClient) =>
@@ -77,7 +71,7 @@ export const refreshReceipt = (client: QueryClient) => Promise.all([refreshPurch
 export const refreshVendors = (client: QueryClient) =>
   refresh(client, qk.crm.vendors(), qk.crm.vendor(), qk.crm.purchases(), qk.crm.purchase());
 
-/** After a change to a category or brand. Products show both names, and search and filters go by them. */
+/** After a change to a category. Products show its name, and search and filters go by it. */
 export const refreshCatalogue = (client: QueryClient) =>
   Promise.all([refreshProductLists(client), refresh(client, qk.crm.product())]);
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Answers one API request. Included by public/api/index.php.
+// Answers one API request. Included by public/api/index.php for the staff API, and by website.php for the website API.
 
 use App\App;
 use App\Http\AppError;
@@ -36,7 +36,7 @@ register_shutdown_function(function () use ($requestId): void {
 try {
     $config = require __DIR__ . '/bootstrap.php'; // also loads the classes
     $app = new App($config);
-    $response = (new Router($app, (require __DIR__ . '/routes.php')($app)))->handle(Request::fromGlobals($requestId));
+    $response = (new Router($app, (require __DIR__ . '/' . ($routesFile ?? 'routes.php'))($app)))->handle(Request::fromGlobals($requestId));
 } catch (Throwable $error) {
     // config.php is missing or wrong, so our own log may not exist either
     // of the messages, only Config's own are safe to log: they name the key, never its value

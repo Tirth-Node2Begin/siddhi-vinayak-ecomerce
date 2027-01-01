@@ -47,7 +47,7 @@ const slugOf = (max: number) =>
 /** The last part of a product's address: /product/led-street-light/ */
 export const slug = slugOf(220);
 
-/** Categories and brands */
+/** Categories */
 export const catalogueName = requiredText(80);
 export const catalogueSlug = slugOf(100);
 

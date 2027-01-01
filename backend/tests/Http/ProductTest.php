@@ -44,8 +44,8 @@ final class ProductTest extends ApiTestCase
 
         // the manager finds it by the second SKU, in small letters, and sees what is missing
         $found = $this->ok('GET', '/crm/products?q=' . strtolower($this->sku('100-40')));
-        self::assertSame([1, $id, 2, 'draft', 'Philips', 'Street lights', 'TSL-2'], [
-            $found['total'], ...array_map(fn ($key) => $found['items'][0][$key], ['id', 'variantCount', 'state', 'brandName', 'categoryName', 'modelNumber']),
+        self::assertSame([1, $id, 2, 'draft', 'Street lights', 'TSL-2'], [
+            $found['total'], ...array_map(fn ($key) => $found['items'][0][$key], ['id', 'variantCount', 'state', 'categoryName', 'modelNumber']),
         ]);
         self::assertStringStartsWith('/media/', $found['items'][0]['photoUrl']);
         $error = $this->refused('PUBLISH_CHECK_FAILED', 'POST', "/crm/products/$id/publish", ['version' => 3]);
@@ -231,15 +231,32 @@ final class ProductTest extends ApiTestCase
         $id = $this->ok('POST', '/crm/products', $body)['id'];
         $this->ok('POST', "/crm/products/$id/variants", $this->variantBody('A'));
 
-        self::assertSame([null, null], [$this->detail($id)['brandId'], $this->detail($id)['brandName']]);
+        self::assertNull($this->db->value('SELECT brandId FROM products WHERE id = ?', [$id]));
         foreach (['products', 'inventory'] as $list) {
-            $found = $this->ok('GET', "/crm/$list?q=$this->tag");
-            self::assertSame([1, null], [$found['total'], $found['items'][0]['brandName']]);
+            self::assertSame(1, $this->ok('GET', "/crm/$list?q=$this->tag")['total'], $list);
         }
-        // one that has a brand keeps it when the CRM saves without naming it
-        $other = $this->product(fields: ['slug' => "other-$this->tag"]);
-        $this->ok('PATCH', "/crm/products/$other", ['version' => 1, 'modelNumber' => 'M']);
-        self::assertSame('Philips', $this->detail($other)['brandName']);
+    }
+
+    /** The CRM has no brands any more, so its product form never sends one. */
+    public function testAProductKeepsItsBrandWhenTheCrmSavesIt(): void
+    {
+        $id = $this->product();
+        $body = $this->productBody(['name' => "Renamed $this->tag", 'sellingMode' => 'BUY_ONLINE', 'leadTime' => null]);
+        unset($body['brandId']);
+        $this->ok('PATCH', "/crm/products/$id", ['version' => 1] + $body);
+
+        self::assertSame(
+            ['Philips', "Renamed $this->tag"],
+            array_values($this->db->one('SELECT b.name AS brand, p.name FROM products p JOIN brands b ON b.id = p.brandId WHERE p.id = ?', [$id])),
+        );
+        self::assertSame([$id], array_column($this->ok('GET', "/crm/products?q=philips+$this->tag")['items'], 'id'));
+    }
+
+    public function testTheCrmHasNoBrands(): void
+    {
+        $this->refused('NOT_FOUND', 'GET', '/crm/brands');
+        $this->refused('NOT_FOUND', 'POST', '/crm/brands', ['name' => "Brand $this->tag"]);
+        $this->refused('NOT_FOUND', 'PATCH', '/crm/brands/' . $this->db->value('SELECT id FROM brands LIMIT 1'), ['name' => "Brand $this->tag"]);
     }
 
     public function testACategoryInsideAnInactiveOneCanNotBeChosen(): void
@@ -318,7 +335,7 @@ final class ProductTest extends ApiTestCase
         $this->refused('FORBIDDEN', 'PATCH', "/crm/variants/$variant/prices", ['version' => 1] + self::PRICES, $clerk);
         $this->refused('FORBIDDEN', 'PATCH', "/crm/variants/$variant", ['version' => 1, 'label' => 'X'], $pricer);
         $this->ok('PATCH', "/crm/variants/$variant/prices", ['version' => 1] + self::PRICES, $pricer);
-        foreach (['/crm/products', "/crm/products/$id", '/crm/categories', '/crm/brands', '/crm/gst-rates'] as $path) {
+        foreach (['/crm/products', "/crm/products/$id", '/crm/categories', '/crm/gst-rates'] as $path) {
             $this->refused('FORBIDDEN', 'GET', $path, staff: $pricer);
             self::assertSame('UNAUTHENTICATED', self::code($this->send("GET $path")));
         }
@@ -450,8 +467,7 @@ final class ProductTest extends ApiTestCase
 
         self::assertSame([2, 1, 0], $found("q=$this->tag&category=" . $id('categories', 'lighting')));
         self::assertSame([2, 1], $found("q=$this->tag&category=" . $id('categories', 'street-lights')));
-        self::assertSame([], $found("q=$this->tag&brand=" . $id('brands', 'polycab')));
-        self::assertSame([2, 1, 0], $found("q=$this->tag&state=draft&brand=" . $id('brands', 'philips')));
+        self::assertSame([2, 1, 0], $found("q=$this->tag&state=draft"));
         self::assertSame([], $found("q=$this->tag&state=published"));
 
         $second = $search("q=$this->tag&page=2&pageSize=2");
@@ -479,7 +495,6 @@ final class ProductTest extends ApiTestCase
             ['id', 'parentId', 'name', 'slug', 'description', 'sortOrder', 'isActive', 'image', 'productCount', 'archivedCount', 'updatedAt'],
             array_keys($lighting['children'][0]),
         );
-        self::assertContains('Philips', array_column($this->ok('GET', '/crm/brands')['items'], 'name'));
         self::assertSame(['items' => [0, 500, 1800, 4000]], $this->ok('GET', '/crm/gst-rates'));
     }
 

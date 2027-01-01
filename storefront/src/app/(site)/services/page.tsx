@@ -20,7 +20,7 @@ export default function ServicesPage() {
       <ul className="grid gap-x-4 gap-y-10 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-4">
         {SERVICES.map((s, i) => (
           <li key={s.id} id={s.id}>
-            <div className="relative aspect-[16/10] overflow-clip rounded-band bg-card min-[1200px]:aspect-[4/3]">
+            <div className="relative aspect-[16/10] overflow-clip rounded-band bg-raised min-[1200px]:aspect-[4/3]">
               <Image src={s.image} alt="" fill preload={i === 0} sizes="(min-width: 1200px) 320px, (min-width: 640px) 50vw, 100vw" style={{ objectPosition: s.position }} className="object-cover" />
             </div>
             <h2 className="mt-5 text-xl font-bold tracking-tight">{s.name}</h2>
@@ -30,7 +30,7 @@ export default function ServicesPage() {
       </ul>
 
       {/* The example package in docs/info.md 1.1, without its price. */}
-      <section aria-labelledby="package-title" className="mt-14 flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-band bg-card p-6 min-[960px]:p-10">
+      <section aria-labelledby="package-title" className="mt-14 flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-band bg-raised p-6 min-[960px]:p-10">
         <div>
           <h2 id="package-title" className="text-2xl font-bold tracking-tight min-[960px]:text-3xl">Transformer service, as one package</h2>
           <p className="mt-3 max-w-[62ch] text-[17px] leading-relaxed text-ink-2">Oil filtration for 315–800 kVA transformers, testing of 9 earthing pits, and VCB and ACB servicing.</p>

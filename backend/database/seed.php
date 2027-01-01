@@ -83,7 +83,7 @@ $temporaryPassword = connectAsOwner($config)->transaction(function (Db $db) use 
     }
 
     $saved = array_column($db->all('SELECT `key` FROM document_sequences'), 'key');
-    foreach (array_diff(['ORDER', 'PURCHASE', 'INVOICE:' . Clock::financialYear(Clock::now())], $saved) as $key) {
+    foreach (array_diff(['ORDER', 'PURCHASE', 'ENQUIRY', 'INVOICE:' . Clock::financialYear(Clock::now())], $saved) as $key) {
         $db->insert('document_sequences', ['key' => $key, 'nextValue' => 1]);
     }
 

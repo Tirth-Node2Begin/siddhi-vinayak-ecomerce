@@ -13,7 +13,6 @@ final class InventoryListQueryValidator implements Validator
         return [
             'q' => $in->text('q', 200, required: false),
             'category' => $in->uuid('category', required: false),
-            'brand' => $in->uuid('brand', required: false),
             'stock' => $in->oneOf('stock', ['low', 'out'], required: false),
             'active' => $in->oneOf('active', ['true'], required: false) !== null,
             'sort' => $in->oneOf('sort', self::SORTS, required: false) ?? 'name:asc',

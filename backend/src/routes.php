@@ -5,18 +5,16 @@ declare(strict_types=1);
 use App\App;
 use App\Auth\Cookies;
 use App\Auth\StaffSessions;
-use App\Http\AppError;
 use App\Http\Request;
 use App\Http\Response;
 use App\Services\StaffAuthService;
-use App\Services\StoreCatalogue;
 use App\Validators\ActivityQueryValidator;
-use App\Validators\BrandCreateValidator;
-use App\Validators\BrandUpdateValidator;
 use App\Validators\CategoryCreateValidator;
 use App\Validators\CategoryUpdateValidator;
 use App\Validators\CustomerDetailQueryValidator;
 use App\Validators\CustomerListQueryValidator;
+use App\Validators\EnquiryListQueryValidator;
+use App\Validators\EnquiryUpdateValidator;
 use App\Validators\FileQueryValidator;
 use App\Validators\InventoryListQueryValidator;
 use App\Validators\MovementListQueryValidator;
@@ -50,35 +48,11 @@ use App\Validators\VendorCreateValidator;
 use App\Validators\VendorListQueryValidator;
 use App\Validators\VendorUpdateValidator;
 
-// Every endpoint of the API (backend.md §8). What the keys mean: Http/Router.php
+// Every endpoint of the staff API (backend.md §8). The website has its own: website-routes.php. What the keys mean: Http/Router.php
 return fn (App $app): array => [
     'GET /health' => [
         'access' => 'public',
-        'handler' => function () use ($app) {
-            try {
-                $app->db()->value('SELECT 1');
-            } catch (PDOException $error) {
-                $app->log->error($error, 'health');
-
-                return Response::json(['app' => 'siddhi-vinayak', 'status' => 'error', 'db' => 'error'], 503);
-            }
-            // the release writes version.txt
-            $version = dirname(__DIR__) . '/version.txt';
-
-            // start.bat recognises its own website by "app"
-            return ['app' => 'siddhi-vinayak', 'status' => 'ok', 'db' => 'ok', 'version' => is_file($version) ? trim((string) file_get_contents($version)) : 'dev'];
-        },
-    ],
-
-    // The development storefront reads this on the server. The static build has no catalogue yet.
-    'GET /store/catalogue' => [
-        'access' => 'public',
-        'handler' => function () use ($app) {
-            if (!$app->config->isLocal()) {
-                throw AppError::notFound();
-            }
-            return (new StoreCatalogue($app->db()))->read();
-        },
+        'handler' => fn () => $app->health('siddhi-vinayak'),
     ],
 
     // ---- CRM: login ----
@@ -216,22 +190,6 @@ return fn (App $app): array => [
         'params' => ['id' => 'uuid'],
         'handler' => fn (Request $r) => $app->categories()->delete($r->actor, $r->ctx, $r->params['id']),
     ],
-    'GET /crm/brands' => [
-        'access' => ['staff' => 'catalog.view'],
-        'handler' => fn (Request $r) => $app->productQueries()->brands($r->actor),
-    ],
-    'POST /crm/brands' => [
-        'access' => ['staff' => 'catalog.edit'],
-        'body' => BrandCreateValidator::class,
-        'idempotent' => true,
-        'handler' => fn (Request $r) => $app->brands()->create($r->actor, $r->ctx, $r->body),
-    ],
-    'PATCH /crm/brands/{id}' => [
-        'access' => ['staff' => 'catalog.edit'],
-        'params' => ['id' => 'uuid'],
-        'body' => BrandUpdateValidator::class,
-        'handler' => fn (Request $r) => $app->brands()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
-    ],
     'GET /crm/gst-rates' => [
         'access' => ['staff' => 'catalog.view'],
         'handler' => fn (Request $r) => $app->productQueries()->gstRates($r->actor),
@@ -320,6 +278,25 @@ return fn (App $app): array => [
         'access' => ['staff' => 'orders.view'],
         'params' => ['id' => 'uuid'],
         'handler' => fn (Request $r) => $app->orderQueries()->detail($r->actor, $r->params['id']),
+    ],
+
+    // ---- CRM: enquiries from the website ----
+
+    'GET /crm/enquiries' => [
+        'access' => ['staff' => 'enquiries.view'],
+        'query' => EnquiryListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->enquiries()->list($r->actor, $r->query),
+    ],
+    'GET /crm/enquiries/{id}' => [
+        'access' => ['staff' => 'enquiries.view'],
+        'params' => ['id' => 'uuid'],
+        'handler' => fn (Request $r) => $app->enquiries()->detail($r->actor, $r->params['id']),
+    ],
+    'PATCH /crm/enquiries/{id}' => [
+        'access' => ['staff' => 'enquiries.manage'],
+        'params' => ['id' => 'uuid'],
+        'body' => EnquiryUpdateValidator::class,
+        'handler' => fn (Request $r) => $app->enquiries()->update($r->actor, $r->ctx, $r->params['id'], $r->body),
     ],
 
     // ---- CRM: customers and retailers ----

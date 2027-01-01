@@ -31,7 +31,7 @@ function AddressCard({ a, children }: { a: Address; children?: React.ReactNode }
 
 function AddCard({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex size-full min-h-[200px] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line-strong font-semibold text-ink-2 transition-colors hover:border-ink hover:bg-card hover:text-ink">
+    <button type="button" onClick={onClick} className="flex size-full min-h-[200px] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line-strong font-semibold text-ink-2 transition-colors hover:border-ink hover:bg-raised hover:text-ink">
       <Plus size={24} strokeWidth={1.75} />
       {label}
     </button>
@@ -107,7 +107,7 @@ export function AddressBook({ addresses, person }: { addresses: Address[]; perso
                       Make default
                     </button>
                   )}
-                  <button type="button" aria-label={`Remove ${a.label}`} title="Remove" onClick={() => setRemoving(a)} className="pill w-11 px-0 text-ink-2 hover:text-red-400">
+                  <button type="button" aria-label={`Remove ${a.label}`} title="Remove" onClick={() => setRemoving(a)} className="pill w-11 px-0 text-ink-2 hover:text-red-700">
                     <Trash2 size={16} strokeWidth={2} />
                   </button>
                 </AddressCard>

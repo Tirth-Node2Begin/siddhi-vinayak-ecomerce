@@ -165,8 +165,8 @@ final class CategoryTest extends CatalogueTestCase
             self::assertSame(['slug' => $taken], $this->refused('CONFLICT', 'PATCH', "/crm/categories/$other", ['updatedAt' => $this->version($other), 'slug' => "$slug-$this->tag"])['fields']);
         }
         self::assertSame("other-$this->tag", $this->row($other)['slug']);
-        // a brand has addresses of its own
-        $this->ok('POST', '/crm/brands', ['name' => "One $this->tag", 'slug' => "one-$this->tag"]);
+        // a product has addresses of its own
+        $this->product($other, fields: ['slug' => "one-$this->tag"]);
 
         $this->edit($id, ['slug' => "one-$this->tag"]);
         self::assertSame(200, $this->visit("/category/one-$this->tag/")['status']);
@@ -250,7 +250,7 @@ final class CategoryTest extends CatalogueTestCase
     {
         $first = $this->file('CATEGORY_IMAGE');
         $id = $this->category('Photo', ['imageUploadId' => $first]);
-        foreach ($this->unusableFiles('CATEGORY_IMAGE', 'BRAND_LOGO') as $which => $upload) {
+        foreach ($this->unusableFiles('CATEGORY_IMAGE', 'COMPANY_LOGO') as $which => $upload) {
             $error = $this->refused('VALIDATION_FAILED', 'PATCH', "/crm/categories/$id", ['updatedAt' => $this->version($id), 'imageUploadId' => $upload]);
             self::assertSame(['imageUploadId' => 'This picture is no longer available. Upload it again.'], $error['fields'], $which);
         }

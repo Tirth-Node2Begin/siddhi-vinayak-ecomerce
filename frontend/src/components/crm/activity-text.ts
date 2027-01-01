@@ -2,11 +2,13 @@ import type { ActivityEntry } from "@/lib/crm-api";
 import { formatDate, formatDateTime, formatMoney, formatPhone } from "@/lib/format";
 import {
   ADJUSTMENT_REASONS,
+  ENQUIRY_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   PURCHASE_STATUSES,
   RETAILER_STATUSES,
+  SELLING_MODES,
   STAFF_STATES,
   STATES,
 } from "@/shared/constants";
@@ -39,6 +41,8 @@ export const ACTIONS: Record<string, string> = {
   "vendor.updated": "Edited a vendor",
   "vendor.deactivated": "Deactivated a vendor",
   "vendor.reactivated": "Reactivated a vendor",
+  "enquiry.updated": "Edited an enquiry",
+  "enquiry.note_added": "Added a note to an enquiry",
   "retailer.approved": "Approved a retailer",
   "retailer.rejected": "Rejected a retailer",
   "retailer.suspended": "Suspended a retailer",
@@ -64,8 +68,11 @@ export const ACTIONS: Record<string, string> = {
 const list = (path: string) => (_id: string, label: string) => `/crm/${path}/?q=${encodeURIComponent(label)}`;
 const view = (path: string) => (id: string) => `/crm/${path}/view/?id=${id}`;
 
-/** The types of ActivityQueryService::RECORDS, and the page of each. Categories have only their list; brands are hidden. */
-export const RECORDS: Record<string, { label: string; href?: (id: string, label: string) => string }> = {
+/**
+ * The types of ActivityQueryService::RECORDS, and the page of each. Categories have only their list.
+ * Brands are not in the CRM any more, but old entries are about them.
+ */
+export const RECORDS: Record<string, { label: string; href?: (id: string, label: string) => string | undefined }> = {
   product: { label: "Product", href: view("products") },
   product_variant: { label: "Variant", href: view("products") },
   category: { label: "Category", href: list("categories") },
@@ -73,10 +80,15 @@ export const RECORDS: Record<string, { label: string; href?: (id: string, label:
   vendor: { label: "Vendor", href: view("vendors") },
   purchase: { label: "Purchase", href: view("purchases") },
   order: { label: "Order", href: view("orders") },
+  enquiry: { label: "Enquiry", href: view("enquiries") },
   retailer_profile: { label: "Retailer", href: view("retailers") },
   staff: { label: "Staff member", href: view("staff") },
   role: { label: "Role", href: view("roles") },
-  settings: { label: "Settings", href: (key) => `/crm/settings/?section=${key}` },
+  settings: {
+    label: "Settings",
+    // that section is gone, but old entries are about it
+    href: (key) => (key === "notifications" ? undefined : `/crm/settings/?section=${key}`),
+  },
 };
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -102,6 +114,7 @@ const FIELDS: Record<string, string> = {
   addressLine1: "Address",
   allowedGstRatesBp: "GST rates",
   archivedAt: "Archived on",
+  assignedToId: "Given to",
   bank: "Bank details",
   buyerCanCancelUntil: "Buyers can cancel until",
   codEnabled: "Cash on delivery",
@@ -127,6 +140,7 @@ const FIELDS: Record<string, string> = {
   quantityChange: "Change",
   retailerDisplay: "Prices for retailers",
   roundTotalToRupee: "Round totals to a rupee",
+  sellingMode: "Sold on the website as",
   serviceablePincodePrefixes: "Pincodes we deliver to",
   sku: "SKU",
   slug: "Website address",
@@ -152,6 +166,7 @@ const labels = (list: Record<string, { label: string }>) =>
 const CODES: Record<string, Record<string, string>> = {
   status: {
     ...labels(ORDER_STATUSES),
+    ...labels(ENQUIRY_STATUSES),
     ...labels(PURCHASE_STATUSES),
     ...labels(RETAILER_STATUSES),
     ...labels(STAFF_STATES),
@@ -159,6 +174,7 @@ const CODES: Record<string, Record<string, string>> = {
   state: { draft: "Draft", published: "Published", archived: "Archived" },
   paymentStatus: labels(PAYMENT_STATUSES),
   method: PAYMENT_METHODS,
+  sellingMode: SELLING_MODES,
   reason: ADJUSTMENT_REASONS,
   buyerCanCancelUntil: labels(ORDER_STATUSES),
   customerDisplay: { INCL_GST: "With GST", PLUS_GST: "Without GST" },

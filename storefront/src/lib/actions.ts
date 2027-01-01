@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { STATES } from "@/data/states";
 
 import * as auth from "./auth";
-import { saveMessage } from "./messages";
 import { CANCEL_REASONS } from "./order-status";
 import * as orders from "./orders";
 import { cleanMobile, RULES } from "./validate";
@@ -57,27 +56,6 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
 export async function logout() {
   await auth.endSession();
   redirect("/");
-}
-
-/** The contact form. Anyone can send it, logged in or not. */
-export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
-  const values = {
-    name: text(form, "name"),
-    mobile: cleanMobile(text(form, "mobile")),
-    email: text(form, "email").toLowerCase(),
-    message: text(form, "message").replace(/\r\n/g, "\n").slice(0, 1000),
-  };
-  const errors = check(values);
-  if (!values.email) delete errors.email; // The mobile number is enough to answer on.
-  if (Object.keys(errors).length) return { errors, values };
-  try {
-    if (saveMessage({ ...values, mobile: `+91${values.mobile}` })) return done("Message sent. We'll get back to you.");
-    errors.form = "Too many messages just now. Try again in an hour, or call us.";
-  } catch (e) {
-    console.error("Contact message not saved:", e);
-    errors.form = "Your message couldn't be sent. Try again, or call us.";
-  }
-  return { errors, values };
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
@@ -143,15 +121,17 @@ export async function placeOrder(_: FormState, form: FormData): Promise<FormStat
   const wantsGst = form.get("gst") === "on";
   const values = { note: text(form, "note").slice(0, 500), business: text(form, "business").slice(0, 120), gstin: text(form, "gstin").toUpperCase(), gst: wantsGst ? "on" : "" };
   const errors: Record<string, string> = {};
-  const items = orders.cleanItems(text(form, "items"));
+  const items = await orders.cleanItems(text(form, "items")).catch(() => undefined);
   const chosen = orders.getAddresses(user.id).find((a) => a.id === Number(form.get("address")));
-  if (!items.length) errors.form = "Your cart is empty.";
+  if (items === undefined) errors.form = "We can't check your order right now. Try again in a minute.";
+  else if (!items) errors.form = "Something in your cart has changed or run short. Open your cart, check it and try again.";
+  else if (!items.length) errors.form = "Your cart is empty.";
   if (!chosen) errors.address = "Choose where to deliver.";
   const badGstin = wantsGst && RULES.gstin!(values.gstin);
   if (badGstin) errors.gstin = badGstin;
   const badBusiness = wantsGst && RULES.business!(values.business);
   if (badBusiness) errors.business = badBusiness;
-  if (!chosen || Object.keys(errors).length) return { errors, values };
+  if (!chosen || !items || Object.keys(errors).length) return { errors, values };
 
   const { label, name, mobile, line, city, state, pincode } = chosen;
   const number = orders.createOrder(user.id, `${user.id}:${text(form, "key").slice(0, 60)}`, {

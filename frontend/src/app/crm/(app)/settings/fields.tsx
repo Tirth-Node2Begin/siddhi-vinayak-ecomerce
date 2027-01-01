@@ -79,19 +79,14 @@ export function ChoiceField({ name, label, hint, options }: Common & Pick<Compon
   );
 }
 
-export function SwitchField({ name, label, hint }: Common) {
+export function SwitchField({ name, label }: Common) {
   const { control, formState } = useFormContext();
   return (
     <Controller
       control={control}
       name={name}
       render={({ field }) => (
-        <Switch
-          checked={field.value}
-          onCheckedChange={field.onChange}
-          description={hint}
-          disabled={formState.isSubmitting}
-        >
+        <Switch checked={field.value} onCheckedChange={field.onChange} disabled={formState.isSubmitting}>
           {label}
         </Switch>
       )}

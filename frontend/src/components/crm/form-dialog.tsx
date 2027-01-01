@@ -27,7 +27,7 @@ type Upload = { disabled: boolean; onWaiting: (waiting: boolean) => void };
 type Props<In extends FieldValues, Out> = {
   title: string;
   description?: string;
-  /** "Add brand", "Save changes" */
+  /** "Add category", "Save changes" */
   saveLabel: string;
   methods: UseFormReturn<In, unknown, Out>;
   /** Asks once more, with what will happen, before onSave */

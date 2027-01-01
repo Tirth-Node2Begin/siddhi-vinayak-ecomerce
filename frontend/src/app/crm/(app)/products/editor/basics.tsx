@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogueEntry, Category } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
+import { SELLING_MODES } from "@/shared/constants";
 import { FileLink, Section } from "./parts";
 
 export const UNITS = [
@@ -120,6 +121,7 @@ export function Basics({ isNew, savedSlug, categories, disabled, onRunning }: Pr
           )}
         </Field>
       </div>
+      <SellingMode />
       <Field label="Short description" hint="One or two sentences" error={errors.shortDescription?.message}>
         {(attributes) => <Textarea {...attributes} {...register("shortDescription")} rows={2} />}
       </Field>
@@ -128,6 +130,43 @@ export function Basics({ isNew, savedSlug, categories, disabled, onRunning }: Pr
       </Field>
       <Datasheet disabled={disabled} onRunning={onRunning} />
     </Section>
+  );
+}
+
+function SellingMode() {
+  const { register, control, formState } = useFormContext<ProductForm>();
+  const mode = useWatch({ control, name: "sellingMode" });
+  return (
+    <div className="grid items-start gap-5 @md:grid-cols-2">
+      <Field
+        label="On the website"
+        hint={
+          mode === "REQUEST_QUOTE" ? "Buyers send a request. No price is shown." : "Buyers see the price and can order."
+        }
+      >
+        {(attributes) => (
+          <Controller
+            control={control}
+            name="sellingMode"
+            render={({ field }) => (
+              <Select
+                {...attributes}
+                ref={field.ref}
+                value={field.value}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={Object.entries(SELLING_MODES).map(([value, label]) => ({ value, label }))}
+              />
+            )}
+          />
+        )}
+      </Field>
+      {mode === "REQUEST_QUOTE" && (
+        <Field label="Lead time" hint="For example: 2 to 3 weeks" error={formState.errors.leadTime?.message}>
+          {(attributes) => <Input {...attributes} {...register("leadTime")} autoComplete="off" />}
+        </Field>
+      )}
+    </div>
   );
 }
 

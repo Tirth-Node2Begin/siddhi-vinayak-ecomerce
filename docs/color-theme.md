@@ -1,8 +1,8 @@
 # Colour theme: online store + CRM
 
-Decided 25 Dec 2026. Applies to the store, to `/crm`, and to the invoices, packing slips and emails made by PHP. The store has a light theme only. How the CRM uses these colours, its grey ground and its dark theme are in [crm-style.md](crm-style.md).
+Decided 25 Dec 2026. Applies to the website, to `/crm`, and to the invoices, packing slips and emails made by PHP. How the CRM uses these colours, its grey ground and its dark theme are in [crm-style.md](crm-style.md).
 
-**In one line:** white ground, the logo's red for the one main action on the store, charcoal for text and structure, and greys for everything else.
+**In one line:** the website (`storefront/`) is red and white only (§3). The CRM and the papers made by PHP have a white ground, charcoal for text and structure, greys for everything else, and red for the brand and for problems.
 
 ---
 
@@ -76,11 +76,58 @@ WhatsApp button (not used: the store has none, frontend.md §6): #0E7A3E with wh
 
 ## 3. Rules
 
-**Budget:** about 85% white and light greys, 10% text and lines, 5% or less red on any screen.
+**Budget in the CRM:** about 85% white and light greys, 10% text and lines, 5% or less red on any screen.
 
-### Online store
+### Website (`storefront/`): red and white only
 
-> **Updated 26 Dec 2026: the store is dark.** The grey scale is inverted on store pages (see `:root:has([data-store])` in `frontend/src/styles/color-theme.css`): page #161616, cards #232322, main text #F5F5F4. Red 600 stays for buttons; red *text* uses red 400. The CRM stays light. Where the table below says otherwise for the store, this note wins.
+Decided by the owner on 1 January 2027. Every colour of the interface is white or a shade of red, on every page, menu, dialog and message. There is no black, charcoal, grey, green, amber or blue, no second theme and no theme switch.
+
+**What keeps its own colours:** product photos, photos of sites, the logo, and the cable colours a buyer picks from (a black cable has to look black).
+
+The tokens are in `storefront/src/app/globals.css`. They are steps on the hue of the logo's red. Contrast is on white / on `panel` / on `raised`.
+
+| Token | Value | Contrast | Use |
+|---|---|---|---|
+| `page`, `card`, `white` | #FFFFFF | – | Page, cards, fields |
+| `panel` | #FFF8F7 | – | Every other section, panels |
+| `raised` | #FFEAE8 | – | Ground behind a photo, hover, quiet badges, a message that it worked |
+| `line` | #FBD3CF | 1.37 | Dividers and card edges, never the edge of a control |
+| `line-strong` | #C46760 | 3.85 / 3.67 / 3.33 | Edges of fields, checkboxes, chips and outline buttons |
+| `ink` | #5D1112 | 13.51 / 12.88 / 11.70 | Headings, text, prices, focus ring, the marker of what is selected |
+| `ink-2` | #852F2B | 8.61 / 8.21 / 7.46 | Secondary text |
+| `ink-3` | #9F4D47 | 5.79 / 5.52 / 5.01 | Hints, MRP, captions |
+| `red-600` | #BE1622 | 6.31 / 6.02 / 5.47 | Main button, intro band, chosen chip, % off, "Only 4 left" |
+| `red-700` | #A0171E | 7.97 / 7.60 / 6.90 | Its hover, and the text of a mistake |
+| `red-800` | #7E1417 | 10.50 / 10.01 / 9.10 | Pressed, and the badge "Delivered" |
+| `red-900` | #5D1112 | 13.51 | Footer, order slip, "Your order is in" |
+
+**White on red.** The class `on-red` gives the same tokens other values for everything inside it: white text (`ink-2` #FFE2DF, `ink-3` #FFCBC5), white edges, a white focus ring, and a main button that is white with red text. It brings no ground of its own. Put it beside `bg-red-600` or darker, and on **every photo with text on it**.
+
+- `ink-3` needs `red-800` or darker: 7.30 there, but 4.39 on `red-600`. `ink-2` has 5.17 on `red-600`.
+- A photo with text gets a gradient of deep red, `rgb(59 9 9 / …)`, strong enough for 4.5:1 on the lightest part behind the text.
+- Shadows and the shade behind a dialog are the same deep red, never black.
+
+**One main button.** `btn-red` is for the one action that matters in a view: "Add to cart" on a product page, "Checkout", "Place order", "Request a site quote". The buttons on product cards are red outlines that fill on hover.
+
+**Meaning without colour.** With only reds on the page, a colour can't tell good from bad. Each state has words and a shape of its own, and has to be clear in a black and white print.
+
+| State | How it reads |
+|---|---|
+| In stock | Check, `ink-2` |
+| Only 4 left | Filled dot, `red-600`, bold |
+| Out of stock | Crossed circle, `ink-3` |
+| Discount | "21% off" in `red-600`, bold, beside the MRP struck through in `ink-3` |
+| A field with a mistake | Alert sign and words in `red-700`, 2 px `red-600` edge. The focused field has a 2 px `ink` edge |
+| A form that failed | The same sign and words in a white box with a 2 px `red-600` edge (`Mistake` in `field.tsx`) |
+| It worked | Check and words on `raised`, without an edge (`Done` in `field.tsx`) |
+| Order on its way | `red-700` on `raised`, with a dot |
+| Delivered, default address | White on `red-800`, with a check |
+| Cancelled | White with a `line-strong` edge and a cross |
+| Password strength | The word, and bars in `red-600` on `line` |
+
+### Sample store in `frontend/`
+
+> This is the development reference that `storefront/` replaced. It is dark since 26 Dec 2026: the grey scale is inverted on its pages (see `:root:has([data-store])` in `frontend/src/styles/color-theme.css`), red 600 stays for buttons and red *text* uses red 400. Where the table below says otherwise, this note wins.
 
 | | |
 |---|---|
@@ -102,7 +149,7 @@ WhatsApp button (not used: the store has none, frontend.md §6): #0E7A3E with wh
 
 ### Everywhere
 
-- Focus ring: 2px grey 900 outline with a 2px offset, so it shows against white and around red buttons. On charcoal (top strip, footer, and the CRM's dark theme) the ring is white.
+- Focus ring: 2px outline with a 2px offset, so it shows against white and around red buttons: grey 900 in the CRM, `ink` on the website. On charcoal and on red the ring is white.
 - Never put small text on red 500, or red 600 text on charcoal (2.87:1).
 - Colour is never the only signal: errors and statuses always have words (and an icon for errors).
 
@@ -117,6 +164,8 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 ---
 
 ## 4. Status mapping
+
+For the CRM and the sample store. The website shows the same statuses in red and white (§3).
 
 | Area | Status | Tint |
 |---|---|---|
@@ -136,7 +185,7 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 | | Suspended | Grey |
 | Buyer accounts | Active | Green |
 | | Disabled | Grey |
-| Categories, brands, vendors | Active | Green |
+| Categories, vendors | Active | Green |
 | | Inactive, Parent inactive | Grey |
 | Stock | In stock | Green |
 | | Only N left / below low-stock level | Amber |
@@ -148,7 +197,7 @@ PHP makes these, and they don't load the website's CSS. Write the hex values fro
 
 ## 5. Tokens
 
-In the frontend this block is split in two, because Tailwind v4 only makes classes such as `bg-action` from names declared in `@theme`:
+The website has its own in `storefront/src/app/globals.css` (§3). In `frontend/` this block is split in two, because Tailwind v4 only makes classes such as `bg-action` from names declared in `@theme`:
 - the `--sv-*` scales go in `:root` in `frontend/src/styles/color-theme.css`;
 - the `--color-*` names go in `@theme static` in `frontend/src/styles/globals.css` (the store has its own `store.css`). `static` keeps each name as a real CSS variable, so the CRM can change its value in `frontend/src/styles/crm-theme.css` ([crm-style.md §14](crm-style.md)). With `inline` the dark theme would have no effect.
 

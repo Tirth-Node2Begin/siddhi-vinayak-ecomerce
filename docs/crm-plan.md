@@ -12,7 +12,7 @@ Status, 28 Dec 2026: Customers and Retailers (step 7) are built from the screens
 
 Status, 29 Dec 2026: Categories and Brands are built from the screens to MySQL, which completes the screens of step 4: the two-level tree with moves and guarded deletion, brands with logo and active switch, old addresses that redirect, and product search that follows every rename. Categories have no active switch, because the API plan has none.
 
-Status, 31 Dec 2026: brands are hidden in the CRM (client request) and optional in the API. How to bring them back: [frontend.md](frontend.md), section 7.
+Status, 1 Jan 2027: the Brands pages and Settings → Notifications are removed at the client's request, with the brand endpoints of the staff API ([backend.md](backend.md) §8.8). A product keeps its brand, but staff can't change it. The saved notification settings still apply, but staff can't change who gets the alerts. The code is in git before that day.
 
 Status, 29 Dec 2026: Admin (step 3) is built from the screens to MySQL: staff, roles, settings and the activity log. Step 2 is complete with it: changing a password, the forced change after a temporary one, and the message to the owner when an account is locked. That message waits in the outbox; sending is step 8. Payments, delivery, order and message settings are saved and checked, and start to work with the steps that use them.
 
@@ -42,7 +42,7 @@ Step 7 includes the [Customers and Retailers implementation prompt](crm-customer
 | 1 | **Foundation** (shared with the store) | Static Next.js app in `frontend/`, PHP API in `backend/`, the full MySQL schema as numbered `.sql` files, starting data and demo data, request handling (login check, permission, validation, errors), file uploads, activity-log writer, colour tokens, the CRM components and the CRM layout with sample data, `start.bat`, a staging site on Bluehost | The app starts on desktop and phone; `/api/v1/health` answers on this PC and on Bluehost; the starting data can run twice safely; every check in section 5 has an answer |
 | 2 | **Login and shell** | Staff login, lockout, forced password change, sidebar filtered by permission, "not allowed" page | Each default role logs in and sees only its own menu; a CRM address opened without a login shows no data and goes to the login page |
 | 3 | **Admin** | Staff, roles, settings, activity log | The last Owner can't be removed; deactivating someone signs them out at once |
-| 4 | **Catalogue** | Categories, brands, products, photos, specs, variants, prices, "Show on website" | A product can't be published until it has a photo, a variant and prices; a retailer price above the customer price is refused |
+| 4 | **Catalogue** | Categories, products, photos, specs, variants, prices, "Show on website" | A product can't be published until it has a photo, a variant and prices; a retailer price above the customer price is refused |
 | 5 | **Stock** | Inventory, stock history, adjustments, vendors, purchases (draft, then receive) | Receiving twice adds stock once; the movement history always adds up to the stock number |
 | 6 | **Orders** | List, detail, status steps, dispatch details, GST invoice and packing slip PDFs, cancel, payments, refunds, returns | Two staff can't move the same order twice; invoice numbers have no gaps when orders are dispatched at the same moment |
 | 7 | **People** | Customers, retailer review with documents side by side, approve, reject, suspend | Suspending signs the retailer out; documents open only for allowed roles |
@@ -98,7 +98,7 @@ Each of these could change the design. Bluehost's help pages don't answer the on
 | 2 | `CREATE TRIGGER` is allowed. Some hosts refuse it, and the append-only tables depend on it. | Bluehost | Only the PHP code protects those tables | Expect a refusal: a standard MySQL 8 doesn't allow it either. What to do then: database.md §7 |
 | 3 | PUT, PATCH and DELETE requests get through | Bluehost | Send them as POST with an `X-HTTP-Method-Override` header | Works on this PC |
 | 4 | A clean product URL: `.htaccess` → PHP → exported page, with the right title, a real 404 and a 308 redirect. Proved with one dummy product. | This PC, then Bluehost | Use `/product/?slug=…` addresses, which rank less well in search | Works on this PC with a demo product, also when the slug has other capitals or no slash at the end (tested with a stand-in for the exported page, which comes with the store) |
-| 5 | `config.php` and private files can't be opened by URL, and PHP doesn't run inside `media/` | Bluehost | Must be fixed before any real document is uploaded | |
+| 5 | `.env`, `backend/` and private files can't be opened by URL, and PHP doesn't run inside `media/` | Bluehost | Must be fixed before any real document is uploaded | |
 | 6 | PHP can reach Razorpay and the SMS provider, and can send email over SMTP | Bluehost | Ask Bluehost support, or use an email service with an HTTPS API | |
 | 7 | Cron runs a PHP script every 15 minutes, and `mysqldump` works from cron | Bluehost | Back up with a PHP script instead | |
 | 8 | `next dev` forwards `/api` for GET and POST with `trailingSlash` on | This PC | Set `skipTrailingSlashRedirect` | It answered every call with a redirect. With `skipTrailingSlashRedirect` in development, all methods get through. |

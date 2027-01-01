@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon, X } from "lucide-react";
 
 import { type Status, statusLabel } from "@/lib/order-status";
 
@@ -21,23 +21,28 @@ export function Panel({ title, icon: Icon, note, actions, children }: { title: s
   );
 }
 
-const TONES = { good: "bg-green-tint text-green", live: "bg-blue-tint text-blue", plain: "bg-raised text-ink-2" };
+/** All red, so each tone has a ground and a sign of its own. */
+const TONES = {
+  good: { look: "bg-red-800 text-white", sign: <Check size={14} strokeWidth={3} aria-hidden /> },
+  live: { look: "bg-raised text-red-700", sign: <span aria-hidden className="size-2 rounded-full bg-current" /> },
+  off: { look: "border border-line-strong bg-white text-ink-2", sign: <X size={14} strokeWidth={2.5} aria-hidden /> },
+};
 
 export function Badge({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
   return (
-    <span className={`inline-flex h-7 flex-none items-center gap-2 rounded-full px-3 text-[13px] font-semibold tracking-normal whitespace-nowrap ${TONES[tone]}`}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+    <span className={`inline-flex h-7 flex-none items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold tracking-normal whitespace-nowrap ${TONES[tone].look}`}>
+      {TONES[tone].sign}
       {children}
     </span>
   );
 }
 
-export const StatusBadge = ({ status }: { status: Status }) => <Badge tone={status === "delivered" ? "good" : status === "cancelled" ? "plain" : "live"}>{statusLabel(status)}</Badge>;
+export const StatusBadge = ({ status }: { status: Status }) => <Badge tone={status === "delivered" ? "good" : status === "cancelled" ? "off" : "live"}>{statusLabel(status)}</Badge>;
 
 /** Name on the left, value on the right. Rows without a value are left out. */
 export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid gap-3 rounded-card bg-card p-4">
+    <dl className="grid gap-3 rounded-card border border-line bg-card p-4">
       {rows.map(
         ([k, v]) =>
           v && (

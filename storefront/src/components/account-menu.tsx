@@ -28,9 +28,9 @@ export function AccountMenu({ user, close }: { user: MenuUser; close: () => void
         initial={{ opacity: 0, y: -8, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
-        className="no-scrollbar max-h-[calc(100svh-7rem)] w-[320px] origin-top-right overflow-y-auto rounded-band border border-line bg-panel p-2 shadow-[0_24px_60px_rgb(0_0_0/0.5)]"
+        className="no-scrollbar max-h-[calc(100svh-7rem)] w-[320px] origin-top-right overflow-y-auto rounded-band border border-line bg-card p-2 shadow-pop"
       >
-        <div className="rounded-card bg-card p-4">
+        <div className="rounded-card bg-panel p-4">
           <div className="flex items-center gap-3">
             <Avatar name={user.name} photo={user.photo} className="size-12 text-base" />
             <div className="min-w-0">
@@ -45,7 +45,7 @@ export function AccountMenu({ user, close }: { user: MenuUser; close: () => void
         </div>
 
         {user.order && (
-          <Link href={`/account/orders/${user.order.number}`} onClick={close} className="mt-2 block rounded-card border border-line p-4 transition-colors hover:bg-card">
+          <Link href={`/account/orders/${user.order.number}`} onClick={close} className="mt-2 block rounded-card border border-line p-4 transition-colors hover:bg-raised">
             <span className="flex items-center justify-between gap-3">
               <span className="font-semibold">{user.order.number}</span>
               <StatusBadge status={user.order.status} />
@@ -61,10 +61,10 @@ export function AccountMenu({ user, close }: { user: MenuUser; close: () => void
         <ul className="mt-2">
           {TABS.map(({ href, label, icon: Icon }) => (
             <li key={href}>
-              <Link href={href} onClick={close} aria-current={path === href ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-[14px] px-4 text-[15px] font-medium transition-colors hover:bg-raised hover:text-ink ${path === href ? "text-ink" : "text-ink-2"}`}>
+              <Link href={href} onClick={close} aria-current={path === href ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-[14px] px-4 text-[15px] font-medium transition-colors hover:bg-raised ${path === href ? "bg-raised text-red-700" : "text-ink-2"}`}>
                 <Icon size={18} strokeWidth={1.75} />
                 {label}
-                {counts[href] ? <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-raised px-1.5 text-xs font-bold text-ink">{counts[href]}</span> : null}
+                {counts[href] ? <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{counts[href]}</span> : null}
               </Link>
             </li>
           ))}

@@ -22,6 +22,12 @@ const BUYERS = [
   ["Electrical shops", "Goods for their counters"],
 ];
 
+const FACTS = [
+  ["24/7", "Industrial power solutions, day and night"],
+  ["11 kV", "Switchyards erected and maintained"],
+  ["800 kVA", "Transformers serviced, from 315 kVA up"],
+];
+
 export default function AboutPage() {
   return (
     <>
@@ -36,9 +42,9 @@ export default function AboutPage() {
       <section aria-label="What we do" className="wrap mt-14 grid gap-3 md:grid-cols-2 min-[960px]:mt-24 min-[960px]:gap-4">
         {SIDES.map((s, i) => (
           <Reveal key={s.href} delay={i * 0.1} className={i ? "min-[960px]:pt-24" : ""}>
-            <Link href={s.href} className="group relative flex aspect-[4/5] max-h-[680px] w-full flex-col justify-end overflow-clip rounded-band">
+            <Link href={s.href} className="group on-red relative flex aspect-[4/5] max-h-[680px] w-full flex-col justify-end overflow-clip rounded-band bg-red-900">
               <Image src={s.image} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: s.position }} className="object-cover transition-[scale] duration-1000 ease-out-soft group-hover:scale-105" />
-              <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(22_22_22/0.95),rgb(22_22_22/0.35)_45%,transparent_75%)]" />
+              <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(59_9_9/0.95),rgb(59_9_9/0.4)_45%,transparent_75%)]" />
               <span className="relative flex items-end justify-between gap-4 p-6 min-[960px]:p-10">
                 <span>
                   <b className="block text-4xl tracking-[-0.04em] min-[960px]:text-6xl">{s.title}</b>
@@ -52,6 +58,15 @@ export default function AboutPage() {
           </Reveal>
         ))}
       </section>
+
+      <dl className="wrap mt-3 grid gap-3 md:grid-cols-3 min-[960px]:mt-4 min-[960px]:gap-4">
+        {FACTS.map(([big, small], i) => (
+          <Reveal key={big} delay={i * 0.08} className="flex flex-col-reverse justify-end rounded-band bg-raised p-6 min-[960px]:p-10">
+            <dt className="mt-3 text-[15px] text-ink-2">{small}</dt>
+            <dd className="text-5xl font-bold text-red-600 tracking-[-0.04em] min-[960px]:text-6xl">{big}</dd>
+          </Reveal>
+        ))}
+      </dl>
 
       <section aria-labelledby="buyers-title" className="wrap py-20 min-[960px]:py-32">
         <h2 id="buyers-title" className="text-lg text-ink-2">Who comes to us, and for what</h2>
@@ -72,7 +87,7 @@ export default function AboutPage() {
             <p className="mt-5 max-w-[44ch] text-[17px] leading-relaxed text-ink-2">
               The Siddhi Vinayak industrial air cooler throws air a long way and sits on caster wheels, so it can be rolled to where people are working.
             </p>
-            <Link href="/product/air-cooler" className="btn btn-red mt-8">
+            <Link href="/products?category=cooling" className="btn btn-red mt-8">
               See the air cooler
             </Link>
           </Reveal>

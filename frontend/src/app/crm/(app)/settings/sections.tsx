@@ -27,7 +27,6 @@ export const SECTIONS: Record<SettingsKey, string> = {
   payments: "Payments",
   orders: "Orders",
   retailers: "Retailers",
-  notifications: "Notifications",
 };
 
 /** What each form starts with. A value from an older version can lack a field; that one starts empty. */
@@ -83,11 +82,6 @@ const FORMS: { [K in SettingsKey]: (settings: AllSettings) => SettingsForms[K] }
     roundTotalToRupee: value.roundTotalToRupee ?? true,
   }),
   retailers: ({ retailers: { value } }) => ({ rejectReasons: rows(value.rejectReasons) }),
-  notifications: ({ notifications: { value } }) => ({
-    smsEnabled: value.smsEnabled ?? false,
-    whatsappEnabled: value.whatsappEnabled ?? false,
-    staffAlertEmails: (value.staffAlertEmails ?? []).join("\n"),
-  }),
 };
 
 const rows = (reasons: string[] | undefined) => (reasons ?? []).map((text) => ({ text }));
@@ -359,26 +353,6 @@ export function Section({ name, settings }: { name: SettingsKey; settings: AllSe
               label="Reasons for rejecting"
               hint="Staff choose from these, in this order, when they reject a retailer. The retailer reads them."
             />
-          )}
-        </SettingForm>
-      );
-    case "notifications":
-      return (
-        <SettingForm {...{ name, title, settings }} schema={settingsSchemas[name]} formOf={FORMS[name]}>
-          {() => (
-            <>
-              <SwitchField name="smsEnabled" label="SMS to buyers" />
-              <SwitchField
-                name="whatsappEnabled"
-                label="WhatsApp to buyers"
-                hint="WhatsApp messages come later. Until then this changes nothing."
-              />
-              <TextAreaField
-                name="staffAlertEmails"
-                label="Emails for staff alerts"
-                hint="One on each line. While it is empty, only the owners hear about a locked staff account."
-              />
-            </>
           )}
         </SettingForm>
       );

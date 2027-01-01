@@ -7,15 +7,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-import { PRODUCTS, SERVICES } from "@/data/store";
+import { type Product, SERVICES } from "@/data/store";
+import { useCatalogue } from "@/lib/catalogue-context";
 
-const product = (id: string) => {
-  const { name, line, image, position } = PRODUCTS.find((p) => p.id === id)!;
-  return { name, line, image, position, href: `/product/${id}` };
-};
 const cabling = SERVICES.find((s) => s.id === "cabling")!;
 
-const SLIDES = [
+type Chip = { name: string; line: string; image: string; position?: string; href: string };
+/** The photos and titles are ours. The small card shows the newest product of the category in the CRM; without one the slide is left out. */
+type Slide = { tab: string; title: string; link: { href: string; label: string }; image: string; position: string; chip: Chip };
+const SLIDES: (Omit<Slide, "chip"> & ({ chip: Chip } | { category: string }))[] = [
   {
     tab: "Switchyards",
     title: "11 kV yards, built by our team",
@@ -27,10 +27,10 @@ const SLIDES = [
   {
     tab: "Panels",
     title: "Panels made to order",
-    link: { href: "/products?category=panels", label: "See panels" },
+    link: { href: "/products?category=panels-and-distribution", label: "See panels" },
     image: "/images/breakers-test.jpg",
     position: "50% 45%",
-    chip: product("starter-panel"),
+    category: "panels-and-distribution",
   },
   {
     tab: "Lighting",
@@ -38,30 +38,39 @@ const SLIDES = [
     link: { href: "/products?category=lighting", label: "See lighting" },
     image: "/images/street-dusk.jpg",
     position: "50% 62%",
-    chip: product("crf60a"),
+    category: "lighting",
   },
   {
     tab: "Cables",
     title: "Cable for every load",
-    link: { href: "/products?category=wires", label: "See wires and cables" },
+    link: { href: "/products?category=wires-and-cables", label: "See wires and cables" },
     image: "/images/reels.jpg",
     position: "50% 60%",
-    chip: product("industrial-cable"),
+    category: "wires-and-cables",
   },
   {
     tab: "Fans",
     title: "Air for hot sheds",
-    link: { href: "/products?category=fans", label: "See fans" },
+    link: { href: "/products?category=fans-and-ventilation", label: "See fans" },
     image: "/images/fan-workplace.jpg",
     position: "50% 40%",
-    chip: product("air-circulator"),
+    category: "fans-and-ventilation",
   },
 ];
-const N = SLIDES.length;
+function slidesFor(products: Product[]): Slide[] {
+  return SLIDES.flatMap((s) => {
+    if ("chip" in s) return [s];
+    const p = products.find((x) => x.category === s.category);
+    return p ? [{ ...s, chip: { name: p.name, line: p.line, image: p.image, href: `/product/${p.id}` } }] : [];
+  });
+}
 const GAP = 12;
 const SPRING = { type: "spring", stiffness: 210, damping: 30, mass: 0.9 } as const;
 
 export function Hero() {
+  const { products } = useCatalogue();
+  const slides = slidesFor(products);
+  const N = slides.length;
   /** Which slide is in the middle. It moves in fractions while dragging and never wraps, so the deck has no end. */
   const pos = useMotionValue(0);
   const [active, setActive] = useState(0);
@@ -113,8 +122,8 @@ export function Hero() {
         onBlur={() => setHeld(false)}
         className={`hero-rise absolute inset-y-3 inset-x-0 touch-pan-y select-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
       >
-        {SLIDES.map((s, n) => (
-          <Card key={s.title} ref={n === 0 ? card : undefined} slide={s} n={n} pos={pos} here={n === active} onPick={() => show(n)} />
+        {slides.map((s, n) => (
+          <Card key={s.title} ref={n === 0 ? card : undefined} slide={s} n={n} N={N} pos={pos} here={n === active} onPick={() => show(n)} />
         ))}
       </m.div>
 
@@ -135,7 +144,7 @@ export function Hero() {
 
       {/* The timeline: slides already seen stay filled, the current one fills up while its time runs. */}
       <div className="absolute inset-x-8 bottom-5 flex items-end gap-2 min-[960px]:inset-x-11 min-[960px]:bottom-7 min-[960px]:gap-3">
-        {SLIDES.map((s, n) => (
+        {slides.map((s, n) => (
           <button key={s.title} type="button" onClick={() => show(n)} aria-label={s.title} aria-current={n === active} className="group flex h-12 min-w-0 flex-1 flex-col justify-end gap-2.5 pb-3 text-left">
             <span className={`truncate text-[15px] font-semibold transition-colors duration-300 max-sm:hidden ${n === active ? "" : "text-white/65 group-hover:text-white"}`}>{s.tab}</span>
             <span className="block h-1 w-full overflow-clip rounded-full bg-white/25 transition-colors group-hover:bg-white/45">
@@ -152,7 +161,7 @@ export function Hero() {
   );
 }
 
-function Card({ ref, slide: s, n, pos, here, onPick }: { ref?: React.Ref<HTMLElement>; slide: (typeof SLIDES)[number]; n: number; pos: MotionValue<number>; here: boolean; onPick: () => void }) {
+function Card({ ref, slide: s, n, N, pos, here, onPick }: { ref?: React.Ref<HTMLElement>; slide: Slide; n: number; N: number; pos: MotionValue<number>; here: boolean; onPick: () => void }) {
   /** How far this card is from the middle: -1 is the one on the left, 1 the one on the right. */
   const off = useTransform(pos, (v) => wrap(-N / 2, N / 2, n - v));
   const near = useTransform(off, (o) => Math.min(1, Math.abs(o)));

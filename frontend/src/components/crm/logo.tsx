@@ -1,19 +1,16 @@
-import { cn } from "@/lib/cn";
-
-// Both parts stand in until the client sends the logo file.
+import Image from "next/image";
 
 export function LogoTile({ large = false }: { large?: boolean }) {
+  const size = large ? 52 : 36;
   return (
-    // action and focus-inverse are the red and the white that stay the same in the dark theme and on charcoal
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center bg-action font-semibold text-focus-inverse",
-        large ? "size-13 rounded-field text-lg" : "size-9 rounded-md text-sm",
-      )}
-    >
-      SV
-    </span>
+    <Image
+      src="/images/siddhi-vinayak.webp"
+      alt=""
+      width={size}
+      height={size}
+      unoptimized
+      className="shrink-0 rounded-full"
+    />
   );
 }
 

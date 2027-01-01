@@ -10,14 +10,14 @@ export const PERMISSIONS = [
     key: "catalog.view",
     module: "Products",
     label: "View products and stock",
-    description: "Opens products, categories, brands, stock levels and stock history. Changes nothing.",
+    description: "Opens products, categories, stock levels and stock history. Changes nothing.",
   },
   {
     key: "catalog.edit",
     module: "Products",
-    label: "Add and edit products, categories and brands; show or hide on the website",
+    label: "Add and edit products and categories; show or hide on the website",
     description:
-      "Changes product details, photos, categories and brands, and what the website shows. Prices need their own permission.",
+      "Changes product details, photos and categories, and what the website shows. Prices need their own permission.",
   },
   {
     key: "prices.edit",
@@ -75,6 +75,19 @@ export const PERMISSIONS = [
       "Records COD and bank payments that arrived, and refunds that were paid. Can't change an order's status.",
   },
   {
+    key: "enquiries.view",
+    module: "Enquiries",
+    label: "View enquiries from the website",
+    description:
+      "Opens messages and quote requests from the website, with the phone number of the sender. Changes nothing.",
+  },
+  {
+    key: "enquiries.manage",
+    module: "Enquiries",
+    label: "Work on enquiries",
+    description: "Changes the status of an enquiry, gives it to someone and adds notes.",
+  },
+  {
     key: "customers.view",
     module: "Customers and retailers",
     label: "View customers, retailers and their documents",
@@ -121,6 +134,8 @@ export const DEFAULT_ROLES: Record<string, PermissionKey[]> = {
     "orders.view",
     "orders.update_status",
     "orders.cancel",
+    "enquiries.view",
+    "enquiries.manage",
     "customers.view",
   ],
   "Store / Inventory": [

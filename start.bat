@@ -43,6 +43,7 @@ node scripts\local.mjs composer install --no-interaction --quiet || goto :fail
 rem ---- 4. Apache and the database, then the tables and data that are still missing ----
 node scripts\local.mjs start || goto :fail
 node scripts\local.mjs php backend\database\migrate.php || goto :fail
+node scripts\local.mjs grants || goto :fail
 node scripts\local.mjs php backend\database\seed.php || goto :fail
 node scripts\local.mjs php backend\database\seed-demo.php || goto :fail
 

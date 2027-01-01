@@ -48,4 +48,21 @@ final class PublicPageTest extends ApiTestCase
         $this->db->run('UPDATE products SET archivedAt = createdAt WHERE id = ?', [$id]);
         self::assertSame(404, $pages->answer("/product/$slug/")['status']);
     }
+
+    /** Brands are no longer in the CRM, but their rows and addresses stay. */
+    public function testABrandAddress(): void
+    {
+        mkdir("$this->folder/brand");
+        file_put_contents("$this->folder/brand/index.html", '<title>x</title>');
+        file_put_contents("$this->folder/404.html", 'not here');
+        $pages = new PublicPageService($this->db, 'https://shop.example', $this->folder);
+
+        $id = Uuid::v7();
+        $this->db->insert('brands', ['id' => $id, 'name' => "Brand $id", 'slug' => "brand-$id"]);
+        $this->db->insert('slug_redirects', ['id' => Uuid::v7(), 'entity' => 'BRAND', 'oldSlug' => "old-$id", 'entityId' => $id]);
+        self::assertSame(200, $pages->answer("/brand/brand-$id/")['status']);
+        self::assertSame(['status' => 308, 'location' => "/brand/brand-$id/"], $pages->answer("/brand/old-$id/"));
+        $this->db->run('UPDATE brands SET isActive = 0 WHERE id = ?', [$id]);
+        self::assertSame(404, $pages->answer("/brand/brand-$id/")['status']);
+    }
 }

@@ -1,0 +1,6 @@
+# The web root of the website API. The website itself is a separate program (storefront/).
+Options -Indexes
+<IfModule mod_headers.c>
+  Header onsuccess unset X-Content-Type-Options
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>

@@ -1,22 +1,17 @@
-import { About } from "@/components/about";
-import { Brands } from "@/components/brands";
 import { Categories } from "@/components/categories";
 import { Contact } from "@/components/contact";
-import { Hero } from "@/components/hero";
-import { PowerLine } from "@/components/power-line";
+import { Intro } from "@/components/intro";
 import { ProductRail } from "@/components/product-rail";
-import { ScrollStatement } from "@/components/scroll-statement";
+import { Services } from "@/components/services";
 
+/** Products first: whoever opens the shop sees what it sells before anything about the company. */
 export default function Home() {
   return (
     <>
-      <Hero />
-      <ScrollStatement />
-      <Categories />
+      <Intro />
       <ProductRail />
-      <PowerLine />
-      <About />
-      <Brands />
+      <Categories />
+      <Services />
       <Contact />
     </>
   );

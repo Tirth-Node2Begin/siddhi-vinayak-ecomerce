@@ -34,7 +34,6 @@ const COIL: api.InventoryItem = {
   productId: "p1",
   productName: "Test Cable",
   modelNumber: null,
-  brandName: "Philips",
   categoryName: "Lighting",
   unit: "COIL",
   gstRateBp: 1800,
@@ -107,7 +106,7 @@ test("a row shows the stock with its unit and leads to the history", async () =>
 });
 
 test("the address goes to the API as it is, and what it can't mean is left out", async () => {
-  show(`/crm/inventory/?stock=low&q=TST&category=${LIGHTING}&brand=nonsense&sort=price&page=0`);
+  show(`/crm/inventory/?stock=low&q=TST&category=${LIGHTING}&sort=price&page=0`);
   await row();
   expect(lastQuery()).toEqual({ q: "TST", category: LIGHTING, stock: "low", sort: "name:asc", page: 1 });
   expect(lastInventoryList()).toContain("/crm/inventory/?stock=low&q=TST");

@@ -23,11 +23,15 @@ export const sampleCatalogue: Catalogue = {
 
 type Category = { slug: string; name: string; blurb: string; parentSlug: string | null; storageKey: string | null };
 
-type StoreProduct = Pick<ProductRow, "id" | "name" | "slug" | "unit" | "gstRateBp" | "publishedAt" | "brandSlug" | "categorySlug"> & {
+type StoreProduct = Pick<
+  ProductRow,
+  "id" | "name" | "slug" | "unit" | "gstRateBp" | "publishedAt" | "brandSlug" | "categorySlug"
+> & {
   modelNumber: string | null;
   shortDescription: string | null;
   description: string | null;
   isFeatured: boolean;
+  sellingMode: "BUY_ONLINE" | "REQUEST_QUOTE";
   variants: Omit<VariantRow, "active" | "retailerPricePaise" | "costPricePaise">[];
   gallery: [Photo, ...Photo[]];
   specs: ProductSpec[];
@@ -77,7 +81,13 @@ export function storeCatalogue(data: StoreResponse): Catalogue {
   const categories: CategoryNode[] = [];
   const nodes = new Map<string, CategoryNode>();
   for (const { slug, name, blurb, storageKey } of data.categories) {
-    nodes.set(slug, { slug, name, blurb, children: [], image: storageKey ? { src: "/media/" + storageKey, alt: name } : undefined });
+    nodes.set(slug, {
+      slug,
+      name,
+      blurb,
+      children: [],
+      image: storageKey ? { src: "/media/" + storageKey, alt: name } : undefined,
+    });
   }
   for (const { slug, parentSlug } of data.categories) {
     const node = nodes.get(slug)!;
@@ -88,7 +98,8 @@ export function storeCatalogue(data: StoreResponse): Catalogue {
   return {
     categories,
     brands: data.brands.map((b) => ({ ...b, featured: true })),
-    products: data.products.map(productRow),
+    // these old store pages can't show a product without a price; storefront/ does
+    products: data.products.filter((p) => p.sellingMode === "BUY_ONLINE").map(productRow),
     customerDisplay: data.customerDisplay,
     sample: false,
   };
@@ -98,7 +109,7 @@ export function storeCatalogue(data: StoreResponse): Catalogue {
 export const getCatalogue = cache(async (): Promise<Catalogue> => {
   if (process.env.NODE_ENV !== "development") return sampleCatalogue;
 
-  const origin = process.env.API_ORIGIN ?? "http://127.0.0.1:8083";
+  const origin = process.env.WEBSITE_API_ORIGIN ?? "http://127.0.0.1:8084";
   const response = await fetch(origin + "/api/v1/store/catalogue", { cache: "no-store" });
   if (!response.ok) throw new Error("Could not load the published catalogue (HTTP " + response.status + ").");
   return storeCatalogue(await response.json());

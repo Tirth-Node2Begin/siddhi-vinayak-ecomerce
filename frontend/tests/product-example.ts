@@ -1,14 +1,7 @@
-import type { Brand, Category, ProductDetail, Subcategory } from "@/lib/crm-api";
+import type { Category, ProductDetail, Subcategory } from "@/lib/crm-api";
 import type { ProductForm } from "@/shared/schemas/product";
 
 const ENTRY = { isActive: true, productCount: 0, archivedCount: 0, updatedAt: "2026-12-29T06:00:00.000Z" };
-export const brand = (id: string, name: string): Brand => ({
-  ...ENTRY,
-  id,
-  name,
-  slug: name.toLowerCase().replaceAll(" ", "-"),
-  logo: null,
-});
 export const category = (id: string, name: string, parentId: string | null = null): Subcategory => ({
   ...ENTRY,
   id,
@@ -20,7 +13,6 @@ export const category = (id: string, name: string, parentId: string | null = nul
   image: null,
 });
 
-export const BRAND = brand("10000000-0000-4000-8000-000000000001", "Philips");
 const LIGHTING = "20000000-0000-4000-8000-000000000001";
 export const CATEGORIES: Category[] = [
   {
@@ -37,12 +29,13 @@ const V2 = "40000000-0000-4000-8000-000000000002";
 export const streetLight = (): ProductForm => ({
   name: "Test LED Street Light",
   slug: "test-led-street-light",
-  brandId: BRAND.id,
   categoryId: CATEGORIES[0].children[0].id,
   modelNumber: "TSL-2",
   shortDescription: "",
   description: "",
   unit: "PIECE",
+  sellingMode: "BUY_ONLINE",
+  leadTime: "",
   datasheet: null,
   photos: [{ uploadId: "u1", url: "/media/products/u1.webp", alt: "", variant: "new-2" }],
   specs: [{ name: "IP rating", value: "IP65" }],
@@ -90,8 +83,6 @@ export function savedProduct(change: Partial<ProductDetail> = {}): ProductDetail
     version: 4,
     name: "Test LED Street Light",
     slug: "test-led-street-light",
-    brandId: BRAND.id,
-    brandName: BRAND.name,
     categoryId: CATEGORIES[0].children[0].id,
     categoryName: "Street lights",
     modelNumber: "TSL-2",
@@ -100,6 +91,8 @@ export function savedProduct(change: Partial<ProductDetail> = {}): ProductDetail
     hsnCode: "940542",
     gstRateBp: 1800,
     unit: "PIECE",
+    sellingMode: "BUY_ONLINE",
+    leadTime: null,
     state: "draft",
     publishedAt: null,
     createdAt: "2026-12-24T10:00:00.000Z",

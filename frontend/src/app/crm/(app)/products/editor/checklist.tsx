@@ -58,8 +58,11 @@ export function Checklist({ checks }: { checks: Check[] }) {
 export function FormChecklist({ missing }: { missing: string[] }) {
   const { can } = usePermissions();
   const { control, getValues, setFocus } = useFormContext<ProductForm>();
-  const [photos, variants] = useWatch({ control, name: ["photos", "variants"] });
-  const local = publishChecks({ photos, variants });
+  const [photos, variants, sellingMode, shortDescription, description] = useWatch({
+    control,
+    name: ["photos", "variants", "sellingMode", "shortDescription", "description"],
+  });
+  const local = publishChecks({ photos, variants, sellingMode, shortDescription, description });
   const checks = [
     ...local.map((check) => ({ ...check, done: check.done && !missing.includes(check.key) })),
     ...missing
@@ -70,6 +73,7 @@ export function FormChecklist({ missing }: { missing: string[] }) {
   function goTo(key: string) {
     const index = getValues("variants").findIndex((row) => key === `prices:${row.sku.trim().toUpperCase()}`);
     if (index >= 0) setFocus(`variants.${index}.customerPricePaise`);
+    else if (key === "scope") setFocus("shortDescription");
     else document.getElementById(key === "photo" ? "add-photo" : "add-variant")?.focus();
   }
 

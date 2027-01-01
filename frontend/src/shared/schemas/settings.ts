@@ -3,7 +3,8 @@ import { parseRupees } from "@/components/ui/money-input";
 import { MAX_PRICE_PAISE } from "../pricing";
 import { email, gstin, mobile, pan, pincode, requiredText, stateCode } from "./common";
 
-// One schema per row of the `settings` table (database.md §6): from what the form holds to what the API saves.
+// One schema per section of Settings, each a row of the `settings` table (database.md §6): from what the form holds
+// to what the API saves.
 // The rules are those of SettingRules.php.
 
 /** A field that may stay empty. Empty is stored as null. */
@@ -151,11 +152,6 @@ export const settingsSchemas = {
     roundTotalToRupee: z.boolean(),
   }),
   retailers: z.object({ rejectReasons: reasons }),
-  notifications: z.object({
-    smsEnabled: z.boolean(),
-    whatsappEnabled: z.boolean(),
-    staffAlertEmails: listOf(email, 20),
-  }),
 };
 
 export type SettingsKey = keyof typeof settingsSchemas;

@@ -6,13 +6,16 @@ import * as m from "motion/react-m";
 import Link from "next/link";
 import { useState } from "react";
 
+import { hasChoices } from "@/data/store";
 import { addToCart, restoreSaved, toggleSaved, useStore } from "@/lib/cart";
+import { useCatalogue } from "@/lib/catalogue-context";
 
 import { Empty, Panel } from "./account-parts";
-import { choicesOf, productOf, Thumb } from "./cart-parts";
+import { Thumb } from "./cart-parts";
 
 export function SavedProducts() {
   const { saved, ready } = useStore();
+  const { product } = useCatalogue();
   const [gone, setGone] = useState<{ id: string; at: number } | null>(null);
 
   return (
@@ -31,7 +34,7 @@ export function SavedProducts() {
       <div role="status">
         {gone && (
           <div className="mb-3 flex items-center justify-between gap-4 rounded-card bg-raised py-2.5 pr-2.5 pl-4 text-[15px]">
-            {productOf(gone.id)!.name} removed
+            {product(gone.id)?.name} removed
             <button
               type="button"
               onClick={() => {
@@ -52,11 +55,11 @@ export function SavedProducts() {
         <ul className="divide-y divide-line overflow-clip rounded-card border border-line bg-card">
           <AnimatePresence initial={false} mode="popLayout">
             {saved.map((id, at) => {
-              const p = productOf(id)!;
-              const choices = choicesOf(id);
+              const p = product(id)!;
+              const only = p.variants[0]!;
               return (
                 <m.li key={id} layout="position" exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4">
-                  <Link href={`/product/${id}`} className="group flex min-w-0 flex-1 basis-[240px] items-center gap-4">
+                  <Link href={`/product/${id}`} prefetch={false} className="group flex min-w-0 flex-1 basis-[240px] items-center gap-4">
                     <Thumb id={id} className="size-20 rounded-[14px]" />
                     <span className="min-w-0">
                       <span className="block text-lg leading-snug font-bold tracking-tight underline-offset-4 group-hover:underline">{p.name}</span>
@@ -64,12 +67,12 @@ export function SavedProducts() {
                     </span>
                   </Link>
                   <div className="flex items-center gap-2 max-sm:w-full">
-                    {choices ? (
-                      <Link href={`/product/${id}`} title={choices} className="pill max-sm:flex-1">
-                        Choose options
+                    {hasChoices(p) || only.stock <= 0 ? (
+                      <Link href={`/product/${id}`} prefetch={false} className="pill max-sm:flex-1">
+                        {p.quote ? "Ask for a price" : hasChoices(p) ? "Choose options" : "Out of stock"}
                       </Link>
                     ) : (
-                      <button type="button" onClick={() => addToCart([{ id }])} className="pill max-sm:flex-1">
+                      <button type="button" onClick={() => addToCart([{ id, variantId: only.id }])} className="pill max-sm:flex-1">
                         <ShoppingCart size={16} strokeWidth={2} />
                         Add to cart
                       </button>
@@ -82,7 +85,7 @@ export function SavedProducts() {
                         toggleSaved(id);
                         setGone({ id, at });
                       }}
-                      className="pill w-11 px-0 text-ink-2 hover:text-red-400"
+                      className="pill w-11 px-0 text-ink-2 hover:text-red-700"
                     >
                       <Trash2 size={16} strokeWidth={2} />
                     </button>

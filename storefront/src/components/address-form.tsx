@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronDown, MapPin, Phone, Tag, UserRound } from "lucide-react";
+import { Building2, MapPin, Phone, Tag, UserRound } from "lucide-react";
 import { useActionState } from "react";
 
 import { STATES } from "@/data/states";
@@ -47,19 +47,18 @@ function AddressForm({ address: a, person, onSaved }: { address?: Address; perso
       </div>
       <Field name="pincode" label="Pincode" icon={MapPin} inputMode="numeric" autoComplete="postal-code" maxLength={7} defaultValue={a?.pincode} state={state} />
       <Field name="city" label="City or town" icon={Building2} autoComplete="address-level2" defaultValue={a?.city} state={state} />
-      <label className="relative block rounded-2xl border border-line-strong bg-panel transition-colors focus-within:border-ink">
+      <label className="relative block rounded-2xl border border-line-strong bg-card transition-[border-color,box-shadow] focus-within:border-ink focus-within:shadow-[inset_0_0_0_1px_var(--color-ink)]">
         <span className="pointer-events-none absolute top-2.5 left-4 text-xs text-ink-3">State</span>
-        <select name="state" autoComplete="address-level1" defaultValue={a?.state ?? "Gujarat"} className="h-[60px] w-full appearance-none rounded-2xl bg-transparent pt-5 pr-10 pl-4 outline-none *:bg-card">
+        <select name="state" autoComplete="address-level1" defaultValue={a?.state ?? "Gujarat"} className="menu h-[60px] w-full rounded-2xl pt-5 pl-4 outline-none!">
           {STATES.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
-        <ChevronDown size={18} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-ink-2" />
       </label>
       <Field name="label" label="Label, e.g. Factory" icon={Tag} maxLength={30} required={false} defaultValue={a?.label} state={state} />
       {!a?.is_default && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] sm:col-span-2">
-          <input type="checkbox" name="default" className="size-5 accent-red-600" />
+          <input type="checkbox" name="default" className="tick" />
           Use this one by default
         </label>
       )}

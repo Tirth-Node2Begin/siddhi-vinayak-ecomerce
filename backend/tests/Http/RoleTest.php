@@ -167,9 +167,9 @@ final class RoleTest extends CatalogueTestCase
     {
         $id = $this->role('Live', ['catalog.view']);
         $clerk = $this->staff(staff: ['roleId' => $id]);
-        $this->ok('GET', '/crm/brands', staff: $clerk);
+        $this->ok('GET', '/crm/categories', staff: $clerk);
         $this->ok('PATCH', "/crm/roles/$id", ['version' => 1, 'permissionKeys' => ['customers.view']]);
-        $this->refused('FORBIDDEN', 'GET', '/crm/brands', staff: $clerk);
+        $this->refused('FORBIDDEN', 'GET', '/crm/categories', staff: $clerk);
         $this->ok('GET', '/crm/customers', staff: $clerk);
     }
 

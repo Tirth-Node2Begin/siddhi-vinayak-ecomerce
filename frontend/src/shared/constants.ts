@@ -99,6 +99,20 @@ export const PURCHASE_STATUSES = {
   CANCELLED: { label: "Cancelled", tone: "neutral" },
 } as const;
 
+/** A message or a quote request from the website. The same as EnquiryService::STATUSES */
+export const ENQUIRY_STATUSES = {
+  NEW: { label: "New", tone: "warning" },
+  IN_PROGRESS: { label: "In progress", tone: "info" },
+  QUOTED: { label: "Quoted", tone: "info" },
+  WON: { label: "Won", tone: "success" },
+  CLOSED: { label: "Closed", tone: "neutral" },
+} as const;
+
+export const ENQUIRY_KINDS = { MESSAGE: "Message", QUOTE: "Quote request" } as const;
+
+/** How the website sells a product */
+export const SELLING_MODES = { BUY_ONLINE: "Buy online", REQUEST_QUOTE: "Request a quote" } as const;
+
 export const MOVEMENT_TYPES = {
   PURCHASE_RECEIVED: "Purchase received",
   ORDER_PLACED: "Order placed",
@@ -136,6 +150,9 @@ export type BusinessType = keyof typeof BUSINESS_TYPES;
 export type RetailerDocumentKind = keyof typeof RETAILER_DOCUMENTS;
 export type StockStatus = keyof typeof STOCK_STATUSES;
 export type PurchaseStatus = keyof typeof PURCHASE_STATUSES;
+export type EnquiryStatus = keyof typeof ENQUIRY_STATUSES;
+export type EnquiryKind = keyof typeof ENQUIRY_KINDS;
+export type SellingMode = keyof typeof SELLING_MODES;
 export type MovementType = keyof typeof MOVEMENT_TYPES;
 export type AdjustmentReason = keyof typeof ADJUSTMENT_REASONS;
 export type OrderStatus = keyof typeof ORDER_STATUSES;

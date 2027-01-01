@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeIndianRupee, Building2, Camera, Check, KeyRound, Pencil, Phone, Plus, Trash2, UserRound } from "lucide-react";
+import { BadgeIndianRupee, Building2, Camera, KeyRound, Pencil, Phone, Plus, Trash2, UserRound } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "next/link";
@@ -12,7 +12,7 @@ import type { Account } from "@/lib/auth";
 
 import { Panel } from "./account-parts";
 import { Avatar } from "./avatar";
-import { Field, Password, submitWith } from "./field";
+import { Done, Field, Mistake, Password, submitWith } from "./field";
 
 /** Crops to a centred square and shrinks it, so what gets uploaded is a few kilobytes. */
 async function shrink(file: File) {
@@ -25,10 +25,10 @@ async function shrink(file: File) {
 
 function Result({ state }: { state: FormState }) {
   return (
-    <p role="status" className={`flex items-center gap-2 text-[15px] ${state?.ok ? "" : "text-red-400"}`}>
-      {state?.ok && <Check size={18} strokeWidth={2.5} />}
-      {state?.ok ?? state?.errors.form}
-    </p>
+    <div>
+      <Mistake role="alert" text={state?.errors.form} />
+      <Done text={state?.ok} />
+    </div>
   );
 }
 
@@ -55,17 +55,18 @@ export function ProfileCard({ user, hasAddress }: { user: Account; hasAddress: b
   };
 
   return (
-    <div ref={box} tabIndex={-1} className="outline-none">
+    <div ref={box} tabIndex={-1} className="outline-none!">
+      <Done text={saved ? "Profile saved" : undefined} className="mb-4" />
       <AnimatePresence initial={false} mode="wait">
         <m.div key={editing ? "edit" : "read"} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
-          {editing ? <EditProfile user={user} close={close} /> : <Identity user={user} hasAddress={hasAddress} saved={saved} edit={edit} />}
+          {editing ? <EditProfile user={user} close={close} /> : <Identity user={user} hasAddress={hasAddress} edit={edit} />}
         </m.div>
       </AnimatePresence>
     </div>
   );
 }
 
-function Identity({ user, hasAddress, saved, edit }: { user: Account; hasAddress: boolean; saved: boolean; edit: () => void }) {
+function Identity({ user, hasAddress, edit }: { user: Account; hasAddress: boolean; edit: () => void }) {
   const steps = [
     { label: "Mobile", done: Boolean(user.mobile) },
     { label: "Address", done: hasAddress, href: "/account/addresses" },
@@ -99,12 +100,6 @@ function Identity({ user, hasAddress, saved, edit }: { user: Account; hasAddress
           ))}
         </dl>
       </div>
-      {saved && (
-        <p role="status" className="flex items-center gap-2.5 border-t border-line px-5 py-4 font-medium text-green min-[960px]:px-7">
-          <Check size={18} strokeWidth={2.5} />
-          Profile saved
-        </p>
-      )}
       {left.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-line p-5 min-[960px]:px-7">
           <div className="min-w-[180px] flex-1">
@@ -116,7 +111,7 @@ function Identity({ user, hasAddress, saved, edit }: { user: Account; hasAddress
             </p>
             <div aria-hidden className="mt-2.5 grid max-w-[260px] grid-cols-4 gap-1">
               {steps.map((s, i) => (
-                <span key={s.label} className={`h-1 rounded-full ${i < steps.length - left.length ? "bg-ink" : "bg-line"}`} />
+                <span key={s.label} className={`h-1 rounded-full ${i < steps.length - left.length ? "bg-red-600" : "bg-line"}`} />
               ))}
             </div>
           </div>
@@ -185,9 +180,7 @@ function EditProfile({ user, close }: { user: Account; close: (done: boolean) =>
                 </button>
               )}
             </div>
-            <p role="alert" className="mt-2 text-sm text-red-400 empty:hidden">
-              {photoError}
-            </p>
+            <Mistake role="alert" text={photoError} className="mt-2" />
           </div>
         </div>
         <Field name="name" label="Full name" icon={UserRound} autoComplete="name" defaultValue={user.name} state={state} />
@@ -238,7 +231,7 @@ export function PasswordForm({ fixed }: { fixed: boolean }) {
         <div className="sm:col-span-2">
           <div aria-hidden className="grid grid-cols-4 gap-1.5">
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} className={`h-1 rounded-full transition-colors duration-300 ${score >= n ? (score > 2 ? "bg-green" : "bg-ink") : "bg-line"}`} />
+              <span key={n} className={`h-1 rounded-full transition-colors duration-300 ${score >= n ? "bg-red-600" : "bg-line"}`} />
             ))}
           </div>
           <p aria-live="polite" className="mt-2 text-sm text-ink-2">

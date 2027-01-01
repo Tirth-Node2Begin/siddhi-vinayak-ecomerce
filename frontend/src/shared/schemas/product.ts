@@ -62,13 +62,14 @@ const variant = z
 export const productSchema = z.object({
   name: requiredText(200),
   slug,
-  /** Not on screen: brands are hidden, and a product keeps the one it has */
-  brandId: z.string().nullable(),
   categoryId: chosen("Choose a category."),
   modelNumber: optionalText(80),
   shortDescription: optionalText(300),
   description: optionalText(10_000),
   unit: z.enum(["PIECE", "METRE", "COIL", "SET"]),
+  /** A choice of its own: a missing price never makes a product one for a quote */
+  sellingMode: z.enum(["BUY_ONLINE", "REQUEST_QUOTE"]),
+  leadTime: optionalText(80),
   datasheet: z.object({ uploadId: z.string(), url: z.string(), name: z.string() }).nullable(),
   photos: z
     .array(

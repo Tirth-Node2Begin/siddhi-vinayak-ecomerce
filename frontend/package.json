@@ -7,7 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "next dev -H 0.0.0.0",
+    "dev": "next dev -H 0.0.0.0 -p 3200",
     "build": "next build",
     "postbuild": "node postbuild.mjs",
     "lint": "eslint",

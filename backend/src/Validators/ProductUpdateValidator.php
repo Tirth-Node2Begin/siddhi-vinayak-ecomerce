@@ -11,7 +11,7 @@ final class ProductUpdateValidator implements Validator
     {
         ProductFields::refuseOnProduct($in);
         $fields = ['version' => $in->int('version', 1, PHP_INT_MAX)];
-        foreach (['name', 'slug', 'brandId', 'categoryId', 'modelNumber', 'shortDescription', 'description', 'hsnCode', 'gstRateBp', 'unit', 'datasheetUploadId'] as $key) {
+        foreach (['name', 'slug', 'brandId', 'categoryId', 'modelNumber', 'shortDescription', 'description', 'hsnCode', 'gstRateBp', 'unit', 'sellingMode', 'leadTime', 'datasheetUploadId'] as $key) {
             if ($in->has($key)) {
                 $fields[$key] = ProductFields::read($in, $key);
             }

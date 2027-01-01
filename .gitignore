@@ -12,26 +12,46 @@ coverage/
 
 # settings with passwords, uploaded files and logs (backend.md §3)
 /backend/config.php
+/backend/config.website.php
 /backend/storage/*
 !/backend/storage/.gitkeep
 /backend/public/media/*
 !/backend/public/media/.htaccess
 .env*
 
-# live/ is committed, except what belongs to the server (scripts/build-live.mjs)
+# crm-live/ is committed, except what belongs to the server (scripts/build-live.mjs)
+/crm-live.new/
+/crm-live/media/*
+!/crm-live/media/.htaccess
+/crm-live/backend/storage/*
+!/crm-live/backend/storage/.gitkeep
+# 60 MB, with the programs it runs on: build it, don't commit it
+/website-live.new/
+/website-live/
+
+# live/ is the old form of these two folders
 /live.new/
 /live/public_html-app/config.php
 /live/public_html-app/storage/*
 !/live/public_html-app/storage/.gitkeep
 /live/public_html/media/*
 !/live/public_html/media/.htaccess
+/live/website-api-app/config.website.php
+/live/website-api-app/storage/*
+!/live/website-api-app/storage/.gitkeep
+# 60 MB and more, with the programs it runs on: build it, don't commit it
+/live/website/
 
 # this PC's Apache, database and tools for development (start.bat makes it)
 /.local/
 
 # daily report, only on this PC
 /workreport.txt
+/prompt.txt
 /AGENTS.local.md
+
+# access token of the live database
+/.mcp.json
 
 .DS_Store
 *.log

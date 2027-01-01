@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, Lock, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, Eye, EyeOff, Lock, type LucideIcon } from "lucide-react";
 import { startTransition, useState } from "react";
 
 import type { FormState } from "@/lib/actions";
@@ -15,6 +15,29 @@ export const submitWith = (action: (form: FormData) => void) => (e: React.FormEv
   const form = new FormData(e.currentTarget);
   startTransition(() => action(form));
 };
+
+/**
+ * Something is wrong. On a red and white page red text alone says nothing, so there is always the sign beside it. `box` is for a whole form.
+ * With a role, this and `Done` stay on the page without text too: screen readers only announce what changes in a place they already know.
+ */
+export function Mistake({ text, box, className = "", ...props }: { text?: string; box?: boolean } & React.ComponentProps<"p">) {
+  return (
+    <p className={`flex items-start gap-2 font-medium text-red-700 empty:sr-only ${box ? "rounded-control border-2 border-red-600 bg-white px-4 py-3 text-[15px]" : "text-sm"} ${className}`} {...props}>
+      {text && <CircleAlert size={box ? 20 : 17} strokeWidth={2} aria-hidden className="mt-px flex-none" />}
+      {text}
+    </p>
+  );
+}
+
+/** It worked. Quiet and without an edge, so nobody takes it for a mistake. */
+export function Done({ text, className = "" }: { text?: string; className?: string }) {
+  return (
+    <p role="status" className={`flex items-center gap-2.5 rounded-control bg-raised px-4 py-3 text-[15px] font-medium empty:sr-only ${className}`}>
+      {text && <Check size={18} strokeWidth={2.5} aria-hidden className="flex-none" />}
+      {text}
+    </p>
+  );
+}
 
 /**
  * The label sits inside the box and moves up once there is something in it.
@@ -34,7 +57,7 @@ export function Field({ name, label, icon: Icon, state, hint, defaultValue, chil
   };
   return (
     <div>
-      <div className={`relative rounded-2xl border bg-panel transition-colors focus-within:border-ink ${error ? "border-red-400" : "border-line-strong"}`}>
+      <div className={`relative rounded-2xl border bg-card transition-[border-color,box-shadow] focus-within:border-ink focus-within:shadow-[inset_0_0_0_1px_var(--color-ink)] ${error ? "border-red-600 shadow-[inset_0_0_0_1px_var(--color-red-600)]" : "border-line-strong"}`}>
         <Icon size={20} strokeWidth={1.75} aria-hidden className={`pointer-events-none absolute left-4 text-ink-3 ${rows ? "top-5" : "top-1/2 -translate-y-1/2"}`} />
         <Box
           {...(rows && { rows })}
@@ -59,7 +82,7 @@ export function Field({ name, label, icon: Icon, state, hint, defaultValue, chil
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${name}-note` : undefined}
           // The clear top border keeps long text from scrolling under the label.
-          className={`peer block w-full rounded-2xl bg-transparent pl-12 text-base outline-none ${rows ? "resize-none border-t-[28px] border-transparent pb-4 [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin]" : "h-[60px] pt-5"} ${children ? "pr-14" : "pr-4"}`}
+          className={`peer block w-full rounded-2xl bg-transparent pl-12 text-base outline-none! ${rows ? "resize-none border-t-[28px] border-transparent pb-4 [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin]" : "h-[60px] pt-5"} ${children ? "pr-14" : "pr-4"}`}
           {...input}
         />
         <label
@@ -70,10 +93,14 @@ export function Field({ name, label, icon: Icon, state, hint, defaultValue, chil
         </label>
         {children}
       </div>
-      {(error || hint) && (
-        <p id={`${name}-note`} className={`mt-1.5 px-1 text-sm ${error ? "text-red-400" : "text-ink-3"}`}>
-          {error || hint}
-        </p>
+      {error ? (
+        <Mistake id={`${name}-note`} text={error} className="mt-1.5 px-1" />
+      ) : (
+        hint && (
+          <p id={`${name}-note`} className="mt-1.5 px-1 text-sm text-ink-3">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

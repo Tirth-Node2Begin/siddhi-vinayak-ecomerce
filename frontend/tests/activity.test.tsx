@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ActivityList } from "@/app/crm/(app)/activity/activity-list";
-import { fieldText, recordHref, valueText } from "@/components/crm/activity-text";
+import { actionText, fieldText, recordHref, recordText, valueText } from "@/components/crm/activity-text";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
 import type { PermissionKey } from "@/shared/permissions";
@@ -113,7 +113,16 @@ test("values are written for people", () => {
   expect(["lowStockLevel", "address.city", "subtotalPaise", "hsnCode"].map(fieldText)).toEqual([
     ...["Low stock level", "City", "Subtotal", "HSN code"],
   ]);
-  expect(recordHref({ type: "brand", id: "b", openId: "b", label: "A & B" })).toBeUndefined(); // hidden
+  // brands and the notification settings are not in the CRM any more: old entries have words, but no link
+  const brand = { type: "brand", id: "b", openId: "b", label: "A & B" };
+  const notifications = { type: "settings", id: "n", openId: "notifications", label: "notifications" };
+  expect(actionText("brand.updated")).toBe("Edited a brand");
+  expect([brand, notifications].map(recordText)).toEqual([
+    { kind: "Brand", label: "A & B" },
+    { kind: "Settings", label: "Notifications" },
+  ]);
+  expect([brand, notifications].map(recordHref)).toEqual([undefined, undefined]);
+  expect(fieldText("staffAlertEmails")).toBe("Alert emails for staff");
   expect(recordHref({ type: "category", id: "c", openId: "c", label: "A & B" })).toBe("/crm/categories/?q=A%20%26%20B");
   expect(recordHref({ type: "vendor", id: "b", openId: null, label: null })).toBeUndefined();
 });

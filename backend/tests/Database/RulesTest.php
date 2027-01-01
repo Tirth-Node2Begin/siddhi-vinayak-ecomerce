@@ -13,7 +13,7 @@ use Tests\TestDatabase;
 /** What the database itself refuses (database.md §7). Every test works on rows of its own, which are taken back. */
 final class RulesTest extends TestCase
 {
-    /** One change for each rule in 002_rules.sql that breaks only that rule */
+    /** One change for each rule in the migrations that breaks only that rule */
     private const BAD_CHANGES = [
         'ck_users_mobile' => "UPDATE users SET mobile = '+915998320254'",
         'ck_rp_gstin' => "UPDATE retailer_profiles SET gstin = '24ABCDE1234F1Y6'",
@@ -44,6 +44,9 @@ final class RulesTest extends TestCase
         'ck_sm_after' => "INSERT INTO stock_movements (id, variantId, type, quantityChange, stockAfter) SELECT UUID(), id, 'ORDER_PLACED', -1, -1 FROM product_variants",
         'ck_sm_adjust_reason' => "INSERT INTO stock_movements (id, variantId, type, quantityChange, stockAfter) SELECT UUID(), id, 'ADJUSTMENT', 1, 6 FROM product_variants",
         'ck_pi_qty' => 'UPDATE purchase_items SET quantity = 0',
+        'ck_enquiries_mobile' => "UPDATE enquiries SET mobile = '9998320254'",
+        'ck_enquiries_quote' => 'UPDATE enquiries SET productName = NULL',
+        'ck_enquiries_quantity' => 'UPDATE enquiries SET quantity = 0',
         'ck_pi_cost' => 'UPDATE purchase_items SET costPricePaise = -1',
     ];
 
@@ -195,6 +198,9 @@ final class RulesTest extends TestCase
         $variant = $this->add('product_variants', [
             'productId' => $product, 'sku' => $unique, 'label' => 'Standard', 'options' => '{}', 'mrpPaise' => 12000, 'customerPricePaise' => 10000,
             'retailerPricePaise' => 9000, 'costPricePaise' => 7000, 'stockOnHand' => 5,
+        ]);
+        $this->add('enquiries', [
+            'enquiryNumber' => $unique, 'kind' => 'QUOTE', 'name' => 'Test', 'mobile' => '+919000000000', 'message' => 'Test', 'productName' => 'Test', 'quantity' => 1,
         ]);
         $cart = $this->add('carts', ['userId' => $user]);
         $this->add('cart_items', ['cartId' => $cart, 'variantId' => $variant, 'quantity' => 1]);

@@ -19,6 +19,8 @@ Project brief. Read this before building anything. Last updated: 26 Dec 2026.
 
 ### 1.1 What the Instagram profile shows (checked 23 Dec 2026)
 
+See the [31 December profile and post review](instagram-catalogue.md) for additional categories, source links and CRM data requirements. Use the [website integration prompt](storefront-integration-prompt.md) for the two PHP backends and shared MySQL database.
+
 The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business, not a consumer electronics shop. Its hashtags include #B2B, #ElectricalContractors, #PanelBuilders and #IndustrialProcurement.
 
 **Products (these will be sold on the website):**
@@ -50,8 +52,8 @@ The 12 public posts (15–22 Dec 2026) show a B2B industrial electrical business
 **Who buys:** factories and industrial units in the Palsana/Surat belt, electrical contractors, panel builders and electrical shops.
 
 **Brand look:**
-- Colours: red (main), black/charcoal and white. Measured from the logo on Instagram: red #BE1622, grey #707070, dark #161616. The full theme for the store and the CRM is in [color-theme.md](color-theme.md). Confirm the values against the original logo file (Q11).
-- Logo: a script "Siddhi Vinayak" wordmark with a lightning/fist emblem and "Power Solutions" underneath. The original logo file (SVG or high-resolution PNG) is needed from the client.
+- Colours: red (main), black/charcoal and white. Measured from the logo on Instagram: red #BE1622, grey #707070, dark #161616. **The website is red and white only** (decided by the owner, 1 Jan 2027). The CRM keeps charcoal and greys beside the red. The full theme for both is in [color-theme.md](color-theme.md). Confirm the values against the original logo file (Q11).
+- Logo: The website and CRM use the [circular Siddhi Vinayak logo](../siddhi-vinayak-hd.png) recreated from the supplied image without branch or contact details. Each app serves a 192 px copy from `public/images/siddhi-vinayak.webp` and uses the same artwork for its favicon.
 - Tone: practical and technical, with spec tables, IP ratings and wattages. The site should feel like a dependable industrial supplier, not a gadget store.
 
 ---
@@ -149,7 +151,7 @@ After submitting, the retailer sees: *"Thank you. We are checking your documents
 
 | Page | What it does |
 |---|---|
-| Home | Short introduction, main categories, featured products, brands and services |
+| Home | Short introduction, main categories, featured products and services |
 | Category listing | Products in a category. Filters: brand, price, key specs (wattage, sweep size, cable size). Sorting. |
 | Search | By product name, brand, model number or SKU |
 | Product page | Photos, brand, model, variant picker, the right price for this user, stock status ("In stock" / "Only 3 left" / "Out of stock"), spec table, datasheet download (optional), quantity, **Add to cart** |
@@ -179,8 +181,8 @@ Ctrl+K opens the CRM search. The dashboard has search in its top bar. Other staf
 Tiles for new orders today, orders waiting to be dispatched, retailer applications waiting and low-stock items. Each tile opens the matching list. Below them: sales and orders over time (the last 7 days, 30 days or 12 months, today included), open orders by step, the oldest items that need attention, and the latest orders. Staff see only the parts their role allows.
 
 ### 5.2 Products
-- **Categories** (two levels, e.g. Lighting → Street lights) and **brands**.
-- **Product:** name, brand, category, model number, short description, full description, photos (several; the first is the main photo), spec table, optional datasheet PDF, HSN code, GST rate, unit (piece / metre / coil / set) and a **Show on website** switch.
+- **Categories** (two levels, e.g. Lighting → Street lights).
+- **Product:** name, category, model number, short description, full description, photos (several; the first is the main photo), spec table, optional datasheet PDF, HSN code, GST rate, unit (piece / metre / coil / set) and a **Show on website** switch.
   - The spec table is free rows of name and value, because specs differ by product: wattage, IP rating, beam angle, sweep, rpm, cable size, number of cores and so on.
 - **Variants:** SKU, label (e.g. "70 W · 5700 K"), MRP, customer price, retailer price, cost price and low-stock level.
   - Cost price comes from purchases and is visible only to roles allowed to see it.
@@ -200,7 +202,7 @@ Tiles for new orders today, orders waiting to be dispatched, retailer applicatio
 
 - Current stock is stored on the variant, but it changes only together with a movement row, in the same database transaction. Nobody can type over the stock number directly.
 - Stock can never go below zero. If two people order the last item at the same moment, only one order succeeds.
-- The low-stock list can be filtered by category and brand.
+- The low-stock list can be filtered by category.
 
 ### 5.4 Purchases (buying stock from vendors)
 - **Vendors:** name, contact person, phone, email, GSTIN and address.
@@ -272,7 +274,8 @@ Add staff, give them a role, deactivate them, and create or edit roles. See sect
 - Invoice number prefix.
 - Delivery charges.
 - Payment options.
-- Notification message text.
+
+The CRM has no pages for brands and for notifications: both were removed at the client's request on 01-01-2027. A product keeps the brand it has, and the saved notification settings still apply, but staff can change neither.
 
 ### 5.9 Activity log
 A read-only record of who changed what and when: price changes, stock adjustments, purchases received, orders cancelled, payments and refunds recorded, retailer approvals and rejections, staff and role changes. Ordinary order status changes are kept on the order itself, with who and when.
@@ -351,7 +354,7 @@ Rules:
 - **Store, mobile first:** most buyers will arrive from Instagram or WhatsApp on a phone.
   - Price and stock are visible without scrolling on the product page.
   - The phone number is plain text in the top strip and the footer. There are no WhatsApp or call buttons (decided 26 Dec 2026).
-- **Look:** industrial and dependable, using the brand's red, charcoal and white with real product photos on a light background and clear spec tables. No gimmicky effects.
+- **Look:** industrial and dependable, with real product photos on a light background and clear spec tables. The website uses only white and shades of the brand's red (decided by the owner, 1 Jan 2027). No gimmicky effects.
 - **Research before building:** study Indian B2B electrical stores and industrial supply sites before designing any screen.
 
 ---
@@ -426,7 +429,7 @@ Rules:
 | Q8 | Returns: which products, and within how many days? | |
 | Q9 | Language: English only, or Gujarati / Hindi as well? | English at launch |
 | Q10 | Check retailer GSTINs automatically against the GST portal through a paid API, or check by hand only? | By hand at launch |
-| Q11 | Needed from the client: logo files, full brand list, product photos, the first product and price list (Excel), and company GSTIN and bank details for invoices | |
+| Q11 | Needed from the client: original logo for colour confirmation, full brand list, product photos, the first product and price list (Excel), and company GSTIN and bank details for invoices | |
 | Q12 | Which Bluehost plan is it, and who holds the login? We need cPanel, phpMyAdmin, cron, SSL, PHP 8.2 or newer and enough storage. Which MySQL version does it run, and in which country is the server? | MySQL 8.0+ or MariaDB 10.6+ |
 | Q13 | Who can change the domain's DNS at Hostinger, and where is the info@siddhivinayak.cloud mailbox hosted? | Point DNS to Bluehost and keep the email records |
 | Q14 | Which mailbox sends the website's emails, and what is its hourly sending limit? | A cPanel mailbox, no-reply@siddhivinayak.cloud |

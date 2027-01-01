@@ -325,6 +325,7 @@ final class DemoDataTest extends TestCase
         $next = [
             'ORDER' => 1 + (int) substr((string) self::$db->value('SELECT MAX(orderNumber) FROM orders'), 3),
             'PURCHASE' => 1 + (int) substr((string) self::$db->value('SELECT MAX(purchaseNumber) FROM purchases'), 4),
+            'ENQUIRY' => 1,
             'INVOICE:' . Clock::financialYear(Clock::now()) => 1, // when nothing was sent yet in a new year
         ];
         foreach (self::$db->all('SELECT financialYear, MAX(sequence) AS last FROM invoices GROUP BY financialYear') as ['financialYear' => $year, 'last' => $last]) {

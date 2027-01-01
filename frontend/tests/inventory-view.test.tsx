@@ -32,7 +32,6 @@ const COIL: api.InventoryItem = {
   productId: "p1",
   productName: "Test Cable",
   modelNumber: null,
-  brandName: "Test Brand",
   categoryName: "Cables",
   unit: "COIL",
   gstRateBp: 1800,

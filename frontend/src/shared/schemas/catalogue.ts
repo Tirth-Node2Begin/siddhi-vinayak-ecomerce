@@ -17,7 +17,3 @@ export const categorySchema = z.object({
 });
 export type CategoryForm = z.input<typeof categorySchema>;
 export type CategoryValues = z.output<typeof categorySchema>;
-
-export const brandSchema = z.object({ name: catalogueName, slug: catalogueSlug, logo: picture });
-export type BrandForm = z.input<typeof brandSchema>;
-export type BrandValues = z.output<typeof brandSchema>;

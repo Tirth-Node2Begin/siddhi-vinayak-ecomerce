@@ -29,6 +29,12 @@ final class Clock
         return DateTimeImmutable::createFromInterface($time)->setTimezone(new DateTimeZone('Asia/Kolkata'));
     }
 
+    /** Midnight in India at the start of a day such as "2026-12-24". */
+    public static function istDay(string $date): DateTimeImmutable
+    {
+        return new DateTimeImmutable($date, new DateTimeZone('Asia/Kolkata'));
+    }
+
     /** The financial year a moment falls in: April to March, in India. "2026-27" */
     public static function financialYear(DateTimeInterface $time): string
     {

@@ -32,7 +32,7 @@ export function Dialog({
       data-lenis-prevent
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className={`fixed overflow-hidden rounded-band border border-line bg-panel text-ink ${className}`}
+      className={`fixed overflow-hidden rounded-band border border-line bg-card text-ink ${className}`}
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         <div className="flex items-center justify-between py-4 pr-4 pl-6">

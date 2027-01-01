@@ -10,41 +10,43 @@ import { ImageField } from "@/components/crm/image-field";
 import { NameSlugFields } from "@/components/crm/name-slug-fields";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
-import { brandSchema, type BrandForm, type BrandValues } from "@/shared/schemas/catalogue";
+import { categorySchema, type CategoryForm, type CategoryValues } from "@/shared/schemas/catalogue";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/crm-api", async (original) => ({ ...(await original<typeof api>()), uploadFile: vi.fn() }));
 
+const EMPTY: CategoryForm = { name: "", slug: "", parentId: "", description: "", image: null, sortOrder: "0" };
+
 const client = new QueryClient();
-const onSave = vi.fn<(values: BrandValues) => Promise<void>>();
+const onSave = vi.fn<(values: CategoryValues) => Promise<void>>();
 const onClose = vi.fn();
 const onReload = vi.fn(async () => {});
 
 function Form() {
-  const methods = useForm<BrandForm, unknown, BrandValues>({
-    resolver: zodResolver(brandSchema),
-    defaultValues: { name: "", slug: "", logo: null },
+  const methods = useForm<CategoryForm, unknown, CategoryValues>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: EMPTY,
   });
   return (
     <FormDialog
-      title="Add brand"
+      title="Add category"
       saveLabel="Save"
       methods={methods}
       onSave={onSave}
       onClose={onClose}
       onReload={onReload}
-      names={{ logoUploadId: "logo" }}
+      names={{ imageUploadId: "image" }}
     >
       {(upload) => (
         <>
-          <NameSlugFields isNew savedSlug="" noun="brand" maxSlug={100} />
+          <NameSlugFields isNew savedSlug="" noun="category" maxSlug={100} />
           <Controller
-            name="logo"
+            name="image"
             render={({ field, fieldState }) => (
               <ImageField
                 {...upload}
-                label="Logo"
-                purpose="BRAND_LOGO"
+                label="Photo"
+                purpose="CATEGORY_IMAGE"
                 value={field.value}
                 onChange={field.onChange}
                 error={fieldState.error?.message}
@@ -59,7 +61,7 @@ function Form() {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
-const png = (size = 10) => new File([new Uint8Array(size)], "logo.png", { type: "image/png" });
+const png = (size = 10) => new File([new Uint8Array(size)], "photo.png", { type: "image/png" });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -87,7 +89,12 @@ test("the address follows the name until someone writes their own, and saves onl
 
   await user.dblClick(button("Save"));
   await user.keyboard("{Escape}");
-  expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: "Test Lamps Two", slug: "lamps", logo: null });
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({
+    ...EMPTY,
+    name: "Test Lamps Two",
+    slug: "lamps",
+    sortOrder: 0,
+  });
   expect(onClose).not.toHaveBeenCalled();
   finish();
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -95,12 +102,12 @@ test("the address follows the name until someone writes their own, and saves onl
 
 test("a refused save keeps the input, marks the field and gives it the focus", async () => {
   const user = userEvent.setup();
-  const taken = "Another brand already has this name.";
+  const taken = "Another category already has this name.";
   onSave.mockRejectedValue(new ApiError(409, { code: "CONFLICT", message: taken, fields: { name: taken } }));
-  await user.type(name(), "Philips");
+  await user.type(name(), "Lighting");
   await user.click(button("Save"));
   await waitFor(() => expect(document.activeElement).toBe(name()));
-  expect(name().value).toBe("Philips");
+  expect(name().value).toBe("Lighting");
   expect(name().getAttribute("aria-invalid")).toBe("true");
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -108,7 +115,7 @@ test("a refused save keeps the input, marks the field and gives it the focus", a
 test("someone else's change offers the latest version", async () => {
   const user = userEvent.setup();
   onSave.mockRejectedValue(new ApiError(409, { code: "VERSION_CONFLICT", message: "Changed by someone else." }));
-  await user.type(name(), "Philips");
+  await user.type(name(), "Lighting");
   await user.click(button("Save"));
   expect(await screen.findByText("What you changed here will be lost.")).toBeTruthy();
   await user.click(button("Load the latest version"));
@@ -132,7 +139,7 @@ test("closing asks only when something would be lost", async () => {
 test("a picture: wrong files are refused here, cancel, retry, replace and remove", async () => {
   const user = userEvent.setup({ applyAccept: false });
   const input = () => document.querySelector<HTMLInputElement>("input[type=file]")!;
-  await user.upload(input(), new File(["x"], "logo.svg", { type: "image/svg+xml" }));
+  await user.upload(input(), new File(["x"], "photo.svg", { type: "image/svg+xml" }));
   expect(screen.getByText("This is not a JPG, PNG or WebP picture.")).toBeTruthy();
   await user.upload(input(), png(5 * 1024 * 1024 + 1));
   expect(screen.getByText("This file is larger than 5 MB. Choose a smaller one.")).toBeTruthy();
@@ -140,7 +147,7 @@ test("a picture: wrong files are refused here, cancel, retry, replace and remove
 
   // still on its way: saving waits, and it can be cancelled
   vi.mocked(api.uploadFile).mockReturnValueOnce(new Promise(() => {}));
-  await user.type(name(), "Philips");
+  await user.type(name(), "Lighting");
   await user.upload(input(), png());
   await waitFor(() => expect(api.uploadFile).toHaveBeenCalledOnce());
   await user.click(button("Save"));
@@ -149,7 +156,7 @@ test("a picture: wrong files are refused here, cancel, retry, replace and remove
   ).toBeTruthy();
   expect(onSave).not.toHaveBeenCalled();
   const signal = vi.mocked(api.uploadFile).mock.lastCall![3]!;
-  await user.click(button("Remove logo.png"));
+  await user.click(button("Remove photo.png"));
   expect(signal.aborted).toBe(true);
 });
 
@@ -158,20 +165,20 @@ test("a failed upload can be sent again, and the picture can be removed", async 
   const input = () => document.querySelector<HTMLInputElement>("input[type=file]")!;
   vi.mocked(api.uploadFile)
     .mockRejectedValueOnce(new ApiError(0, { code: "NETWORK", message: "No connection." }))
-    .mockResolvedValueOnce({ uploadId: "u1", url: "/media/brands/u1.png" });
+    .mockResolvedValueOnce({ uploadId: "u1", url: "/media/categories/u1.png" });
   await user.upload(input(), png());
   // a failed one is not left out in silence
-  const again = await screen.findByRole("button", { name: "Upload logo.png again" });
-  await user.type(name(), "Philips");
+  const again = await screen.findByRole("button", { name: "Upload photo.png again" });
+  await user.type(name(), "Lighting");
   await user.click(button("Save"));
   expect(await screen.findByText(/The picture isn't uploaded yet/)).toBeTruthy();
   expect(onSave).not.toHaveBeenCalled();
   await user.click(again);
-  expect((await screen.findByRole<HTMLImageElement>("img", { name: "The logo now" })).src).toContain("u1.png");
-  expect(button("Replace logo")).toBeTruthy();
-  await user.click(button("Remove logo"));
-  expect(screen.queryByRole("img", { name: "The logo now" })).toBeNull();
-  expect(document.activeElement).toBe(button("Add logo"));
+  expect((await screen.findByRole<HTMLImageElement>("img", { name: "The photo now" })).src).toContain("u1.png");
+  expect(button("Replace photo")).toBeTruthy();
+  await user.click(button("Remove photo"));
+  expect(screen.queryByRole("img", { name: "The photo now" })).toBeNull();
+  expect(document.activeElement).toBe(button("Add photo"));
 });
 
 test("it can ask once more before saving, and stands safely inside another form", async () => {
@@ -185,7 +192,7 @@ test("it can ask once more before saving, and stands safely inside another form"
         saveLabel="Save"
         methods={methods}
         confirm={({ name }) => ({ title: `Really ${name}?`, description: "It stays.", confirmLabel: "Yes" })}
-        onSave={(values) => onSave(values as BrandValues)}
+        onSave={(values) => onSave(values as CategoryValues)}
         onClose={onClose}
         onReload={onReload}
       >

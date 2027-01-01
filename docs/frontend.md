@@ -2,9 +2,11 @@
 
 How the website and the CRM screens are built. Read [info.md](info.md) first; it defines the business rules, roles and flows. [database.md](database.md) and [backend.md](backend.md) cover the data and the API. The look of the CRM is in [crm-style.md](crm-style.md).
 
-Last updated: 26 Dec 2026.
+Last updated: 1 Jan 2027.
 
 ---
+
+The [website integration prompt](storefront-integration-prompt.md) uses `storefront/` for the customer website and `frontend/` for the CRM. Use the [catalogue field guide](instagram-catalogue.md) for product filters, detail pages and quote requests. The sample store in `frontend/` is a development reference.
 
 ## 1. Principles
 
@@ -92,7 +94,7 @@ frontend/src/
       (app)/                      # requires a staff session — sidebar shell
         layout.tsx
         page.tsx                  # dashboard
-        orders/…  products/…  categories/…  brands/…  inventory/…
+        orders/…  products/…  categories/…  inventory/…
         purchases/…  vendors/…  customers/…  retailers/…
         staff/…  roles/…  settings/…  activity/…  account/…
                                   # detail pages: orders/view/page.tsx (?id=…), and so on
@@ -138,9 +140,10 @@ Rules:
 
 | Address | What |
 |---|---|
-| `http://localhost:3100` | `next dev` in `storefront/`: the storefront, with its own SQLite file |
-| `http://localhost:3200/crm/` | `next dev` in `frontend/`: the CRM, with changes shown at once |
-| `http://localhost:8083` | Apache: the API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
+| `http://localhost:3100` | `npm run dev` in `storefront/`: the website. It gets its catalogue from the website API, and keeps accounts and orders in its own SQLite file for now |
+| `http://localhost:3200/crm/` | `npm run dev` in `frontend/`: the CRM, with changes shown at once |
+| `http://localhost:8084` | Apache: the website API. `storefront/` forwards `/api` and `/media` to it; `API_ORIGIN` changes the address |
+| `http://localhost:8083` | Apache: the staff API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
 | `http://localhost:8081` | The built site, put together as on the server: `npm run build`, then `node scripts/local.mjs site` |
 
 In development only, `next.config.ts` forwards `/api` and `/media` to Apache, so everything still looks like one site. It also sets `skipTrailingSlashRedirect`; without it every API call is answered with a redirect first. The production build sets `output: "export"` and has no forwarding.
@@ -253,6 +256,8 @@ The permission keys are defined in the PHP API and listed in [backend.md §6](ba
 
 ## 6. Store screens
 
+> Sections 6.1 to 6.8 describe the sample store in `frontend/`, with its dark bar, grey and black prices and a green discount. The website (`storefront/`) is red and white only: what differs there is in §6.9, its colours in [color-theme.md §3](color-theme.md).
+
 > **Decided 26 Dec 2026: no WhatsApp and no call buttons on the store**, and no `tel:` links. The phone number appears as plain text in the top strip and the footer.
 
 ### 6.1 Header (all store pages)
@@ -310,7 +315,7 @@ One component with every price state, so price wording is the same on every page
 | Approved retailer | Label **Trade price** (neutral badge: grey 700 on grey 100) · **₹1,000 + GST** · "per piece". Under it: "Retail ₹1,180". |
 | Any viewer, out of stock | Price shown in muted colour with a grey "Out of stock" badge (grey, because the buyer can't act on it) |
 
-The price itself is always grey 900, never red.
+The price itself is always grey 900, never red. That is the sample store. On the website a price is in `ink`, the deep red of all text there, the MRP is struck through in `ink-3`, and "21% off" is bold in `red-600`.
 
 - Whether GST is included or added is the `priceDisplay` setting (open question Q1 in info.md). PriceBlock reads the `displayMode` the API returns and never decides it itself.
 - The unit always appears next to the price ("per coil (90 m)", "per metre"), because cable buyers need it.
@@ -366,6 +371,57 @@ type ViewerPrice = {
 - **Invoice:** the "Download GST invoice" button appears from Dispatched onwards. The first download can take a few seconds because PHP makes the PDF then, so the button shows "Preparing your invoice…".
 - **Cancel order:** shown only while the buyer is allowed to cancel (Placed or Confirmed). It asks for confirmation and a reason picked from a short list.
 
+### 6.9 Home page and product card of the website (`storefront/`)
+
+Built on 1 January 2027. The sections above describe the store in `frontend/`.
+
+**Products come first.** Whoever opens the site sees products with price, stock and a button without scrolling.
+
+```mermaid
+flowchart TB
+  nav["Bar: logo, pages, cart, account"] --> intro["Intro band: one line about us<br/>Browse products · Request a site quote"]
+  intro --> chips["Category chips: All products and the top-level categories"]
+  chips --> grid["Featured products: 12 cards, See all N products"]
+  grid --> categories["What we supply: categories with photos"]
+  categories --> services["One team for the whole job: four services"]
+  services --> contact["Contact: phone, address, Request a site quote"]
+```
+
+| Part | File in `storefront/src/components/` | Rules |
+|---|---|---|
+| Intro and chips | `intro.tsx` | A solid red band with white text: 152 px high from 1280 px, 112 at 1024, about 80 on tablets, 118 on phones, and 96 on laptops with little height. "Request a site quote" is the white button, 36 px high on phones with 44 px to tap |
+| Products | `product-rail.tsx` | Featured first, then the newest, sold out last. The CRM can't mark a product as featured yet ([plan §2](website-crm-integration-plan.md)). 2, 3, 4 or 5 in a row from 0, 768, 1024 and 1280 px. It shows 8, 12, 12 or 10, so the last row is full |
+| Categories | `categories.tsx` | One row of low tiles from 960 px, two per row below. With an odd number the first one is wide |
+| Services | `services.tsx` | Four cards to `/services#…` |
+| Contact | `contact.tsx` | "Request a site quote" opens `/contact?for=site`: the contact form, asking where the site is and what work is needed |
+
+- The top of the first card is at most 400 px down at 1440 × 900, 320 at 768 × 1024 and 310 at 390 × 844.
+- The colours are white and shades of red only, and every state has a shape of its own ([color-theme.md §3](color-theme.md)). "Request a site quote" is the one main action. The buttons on cards are red outlines that fill on hover.
+- A card on a phone is at most 430 px high here, and 450 on `/products`, where it also carries the size links.
+- There is no section and no page for brands (removed by the owner on 1 January 2027; `/brands` answers 404). Products still show their brand, and `/products` still filters by it.
+- Without products the grid says "No products to show yet" and offers the quote form. Without the API the site shows "We'll be right back".
+
+**One card** (`product-card.tsx`) is used on the home page, on `/products` and under "More from this category". From top to bottom: photo with the save heart, name (2 lines at most), the first two specifications, price, stock, button. Price, stock and button line up across a row.
+
+| Product | Price | Stock | Button |
+|---|---|---|---|
+| One size, in stock | Price, MRP and % off | In stock, or Only 3 left | **Add to cart** |
+| Several sizes | "From" and the lowest price in stock. Without "From" when all cost the same | In stock when any size is | **Choose options**: the product page, on `/products` the popup |
+| Price on request | Price on request | "Ready in" and the lead time, if set | **Ask for a price**: as above |
+| Sold out | Price | Out of stock | **See details**: the product page |
+
+- The whole card links to the product page. The heart, the button and the size links on `/products` are separate stops for the keyboard. Each button names its product for screen readers.
+- A photo that can't be loaded gives way to `public/images/no-photo.svg`.
+- **Links to a product have `prefetch={false}`,** here and everywhere else. The title of a product page comes from the catalogue, so each prefetch would make the server read the whole catalogue again. Loading and scrolling a page costs one catalogue request.
+- `sizes` has to match the grid around the card, or the browser loads photos that are too large. Only the first two photos of the home page have `preload`.
+- Cable sold by the coil shows the total beside the quantity, such as "2 coils, 180 m in total". The length comes from the option of the chosen variant that has "length" in its name, or else from the only value in metres ("90 m"). When that isn't clear, no total is shown.
+- From the ninth card on, `/products` uses `content-visibility: auto` (`later-cards` in `globals.css`): the browser works out a card only when it comes near the screen. With it, the first paint on a slow phone is earlier. When a card gets much higher or lower, change the two sizes there too.
+- The old banner (`hero.tsx`) is on no page. An `@source not` line at the top of `globals.css` keeps its classes out of the CSS every page waits for. Take that line out to use the banner again.
+- **Live regions stay on the page while they are empty** (`Mistake` and `Done` in `field.tsx`, the stock notice in the cart). Many screen readers don't read out a region that appears together with its text. So never hide an empty one with `hidden`: `empty:sr-only` takes no room and keeps it there.
+- **Autofilled fields** get their white ground from an inset shadow, and the 2 px edge of a mistake or of the focus is a shadow too. Both are in one rule (`:autofill` in `globals.css`), so that the edge isn't lost.
+- **High contrast in Windows** (forced colours) takes grounds and shadows away. A tick box is then the browser's own (`tick`), and what shows by its ground alone that it is chosen has the class `chosen`.
+- In one class list, don't mix `md:` or `lg:` with `min-[960px]:` for the same property. The first are in rem, the second in px, and Tailwind then can't put them in order.
+
 ---
 
 ## 7. CRM screens
@@ -374,8 +430,8 @@ type ViewerPrice = {
 The look, sizes and dark theme are in [crm-style.md](crm-style.md) §3, §5 and §7.9.
 
 - **Left sidebar:** logo, Dashboard, then nav groups:
-  - **Sell:** Orders, Customers, Retailers.
-  - **Catalogue:** Products, Categories. Brands are hidden (client request, 31-12-2026).
+  - **Sell:** Orders, Enquiries, Customers, Retailers.
+  - **Catalogue:** Products, Categories.
   - **Stock:** Inventory, Purchases, Vendors.
   - **Admin:** Staff, Roles, Settings, Activity log.
 - Badge counts on Orders (waiting to confirm) and Retailers (pending).
@@ -394,7 +450,7 @@ flowchart TB
   footer["Footer<br/>1–25 of 312 · Previous · 1 2 3 … · Next"]
   header ~~~ filters ~~~ table ~~~ footer
 ```
-- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category, brand and state; archived products show only when that state is chosen. Inventory filters by category, brand and stock, Purchases by status, vendor and invoice dates, Vendors by active status, Customers by type, city, date joined and number of orders, Retailers by status, city and submission date, Categories by level, main category and status, Brands by status, Staff by status and role, Roles by whether somebody has them, the activity log by person, action, type of record and dates. Search and filters live in the URL (nuqs) and can be cleared independently.
+- Use one **Filters** button with a count of the chosen values. It opens a dropdown under the button at every width, never a drawer. What is active shows as removable chips under the toolbar. Orders groups status, buyer, payment and both dates. Products filters by category and state; archived products show only when that state is chosen. Inventory filters by category and stock, Purchases by status, vendor and invoice dates, Vendors by active status, Customers by type, city, date joined and number of orders, Retailers by status, city and submission date, Categories by level, main category and status, Staff by status and role, Roles by whether somebody has them, the activity log by person, action, type of record and dates. Search and filters live in the URL (nuqs) and can be cleared independently.
 - In Customers and Retailers, open City to browse the dropdown or type part of a name. Both date ranges include the whole first and last day in India. Drag the two Orders handles in Customers to select the minimum and maximum order counts, including zero. The scale covers the full directory. Clearing the Orders chip resets both handles.
 - **Status** is always a `StatusBadge` with text, never colour alone.
 - **Empty state:** one sentence and one action ("No purchases yet. **Add purchase**").
@@ -417,11 +473,12 @@ flowchart TB
 
 ### 7.4 Forms
 - **Layout:** one column for a short form, two for a long one ([crm-style.md §8.4](crm-style.md)). Labels above fields, helper text below the label, error text below the field in red with an icon.
-- **Short forms** (category, brand) open in a `FormDialog`. It asks before it throws anything away, saves once, puts the server's errors beside their fields, and offers the latest version when someone else was faster. One picture goes in an `ImageField` with preview, progress, cancel, retry, replace and remove.
+- **Short forms** (category) open in a `FormDialog`. It asks before it throws anything away, saves once, puts the server's errors beside their fields, and offers the latest version when someone else was faster. One picture goes in an `ImageField` with preview, progress, cancel, retry, replace and remove.
 - **Searching for one record** in a form (vendor, SKU) uses a `Lookup`: it asks the server while someone types, arrows and Enter choose, and its last entry can add a new record in a dialog without touching the rest of the form.
 - **Long forms** (product, purchase) are split into titled sections. A `StickySaveBar` appears when there are unsaved changes: "Unsaved changes · **Discard** · **Save**". Leaving the page with unsaved changes asks for confirmation.
 - **Saving:** the Save button shows progress and fields are locked while saving.
   - On success: a toast and fresh data.
+  - After **adding** a record (product, purchase, vendor, category, role, staff), as a draft or not, the list of that kind opens without filters, so the new one isn't hidden. If only a part of a new product or purchase was saved, its page stays open until the rest is saved. Saving an existing record stays on its page. A vendor added from the purchase form returns to that form.
   - On a `VERSION_CONFLICT` (someone else saved first): "This product was changed by Priya at 3:42 pm. **Reload** to see the latest." Never overwrite silently.
 
 ### 7.5 Key CRM screens
@@ -430,10 +487,11 @@ flowchart TB
 |---|---|
 | **Dashboard** | Four `StatTile`s (New orders today, To dispatch, Retailers waiting, Low stock), each with an indicator lamp and a link to the filtered list. Then "Needs attention" (the 5 oldest items to act on), open orders by step, sales and orders for a week, month or year, and the latest orders. Layout: [crm-style.md §8.1](crm-style.md). |
 | **Order detail** | The left column shows Buyer details, the delivery address under Home, then Items and totals. Staff with `customers.view` can open the buyer’s account with **Customer profile** in Buyer details. The right column shows Delivery, Payment and the **What happened** timeline. On narrow screens the left column comes first. The primary button moves the order one step. **Mark as dispatched** opens a dialog with the required delivery fields: method, carrier, tracking/LR number or vehicle number, expected date, and the e-way bill number for consignments over ₹50,000. If the company GSTIN is still blank in Settings, dispatch is refused with a message saying so. Dispatched and Out for delivery orders also have **Came back undelivered** (`orders.cancel`), with a reason: stock goes back and a paid order is marked for refund. COD orders at Delivered show **Record payment received** (`payments.record`). Prints: packing slip, GST invoice. |
-| **Product editor** | Main column: Basic info, Variants, Specifications (add/remove rows).<br>Side column: Visibility, Photos (drag to reorder; the first is the main photo), Tax (HSN, GST rate). On phones it follows the main column.<br><br>The Visibility switch shows a checklist of what is missing before the product can go live. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
+| **Enquiries** | Messages and quote requests from the website, newest first, with search and one Filters button. The page of one shows what was asked, the product with a link, and the contact details. Staff set the status, give it to someone and add notes; the history shows who did what. |
+| **Product editor** | Main column: Basic info, Variants, Specifications (add/remove rows).<br>Side column: Visibility, Photos (drag to reorder; the first is the main photo), Tax (HSN, GST rate). On phones it follows the main column.<br><br>Visibility also says how it is sold: **Buy online**, or **Request a quote** with an optional lead time. The switch shows a checklist of what is missing before the product can go live; a quote product needs no price. Price cells are read-only without `prices.edit`, and the cost price is hidden without `cost_price.view`. |
 | **Price input** (`MoneyInput`) | Type in rupees; it is stored in paise. A live preview reads "Customer pays ₹1,180.00 incl. 18% GST". An "Enter incl. GST" toggle converts for you. The retailer price shows an error if it is above the customer price. |
 | **Categories** | Main categories start collapsed. Use the arrow beside a parent to show or hide its subcategories. Search and filters expand matching families automatically. A page holds 25 whole families, and the main category of a match stays in view. The "⋯" of a row has Edit, Add subcategory and Delete. The form shows the new path before a move is saved. Delete explains what is in the way, with links, instead of failing. |
-| **Brands** (hidden since 31-12-2026) | Brands are not shown in the menu, Products or Inventory, and `/crm/brands/` answers 404. Products keep the brand they have, and new ones have none. To bring the page back, restore `brands/page.tsx` and its line in `menu.ts`; the list itself is still there. It shows: logo or initials, address, status and products. Edit, Deactivate and Reactivate are in the "⋯" of a row; the question names what happens to the products. |
+| **Brands** | Removed on 01-01-2027 at the client's request, with its part of the staff API: no page, menu entry, filter, field or permission text. A product keeps the brand it has, and the website goes on showing it. A new product has none. The code is in git before that day. |
 | **Inventory** | Table of variant, SKU, status, stock and low-stock level. A row opens the history of that variant: its stock, latest cost (`cost_price.view`) and movements, filtered by type and dates, with links to the purchase or order. **Adjust stock** is on that page and opens a dialog: ± quantity, reason (Damaged / Count correction / Sample / Other), note (required for Other). It shows the balance after the change and asks for confirmation. |
 | **Vendors** | The list shows the vendor and contact person, city, phone and status. Tables at least 52 rem wide also show GSTIN. At 72 rem and above, Email takes a quarter of the table width so long addresses can wrap. |
 | **Purchase form** | Vendor (search, with "Add new vendor" inline), invoice number and date, an items table (search a variant by SKU or name; quantity; cost; GST filled in from the product), totals, and the vendor invoice file. **Receive stock** and **Cancel draft** are in a Stock card beside the form, **Save draft** is in the bar for unsaved changes. Receive saves what was changed first, then lists the quantity of each SKU and the total and asks for confirmation. A received or cancelled purchase opens as plain text. |
@@ -441,7 +499,7 @@ flowchart TB
 | **Retailer review** | Reject and Approve sit beside search at the same height. Reject opens a dialog with common reasons and free text. From 768 px, Business info and automatic GSTIN, PAN and state checks occupy the left column. Contact and History stack on the right and together match its height. Phones stack the cards in reading order. Documents spans the full width below, with tabs, image zoom and an inline PDF viewer. |
 | **Staff** | Name, email, role, status and last login. A locked account (five wrong passwords) looks different from a deactivated one, and a temporary password that is still in use is marked. **Add staff** and **Reset password** show the new password once, in a dialog that says so; it is kept in that dialog only, never in the query cache. The page of a person has edit, Deactivate, Reactivate and Reset password, as far as the viewer's own role is strong enough, and the recent activity for `activity.view`. |
 | **Roles** | Permissions grouped by module, each with a one-line plain explanation. The Owner role, your own role and a stronger role are locked and say why. Permissions you don't have yourself are off. Before saving, a question lists what is added and removed and how many active staff it touches. The search runs in the browser, because the list is complete. |
-| **Settings** | Eight sections, one form each with its own Save and Discard, a list of sections from 1024 px and a select below that; the section is in the address (`?section=`). A blank GSTIN is allowed and explains that nothing can be dispatched without it. The sample invoice number is only an example. |
+| **Settings** | Seven sections (Company, Invoice, Pricing, Delivery, Payments, Orders, Retailers), one form each with its own Save and Discard, a list of sections from 1024 px and a select below that; the section is in the address (`?section=`). A blank GSTIN is allowed and explains that nothing can be dispatched without it. The sample invoice number is only an example. Notifications was removed on 01-01-2027: its saved values still apply, but staff can't change who gets the alerts. |
 | **Change password** | A centered card shows the Siddhi Vinayak logo, the signed-in staff member?s name, Log out and three password fields with show buttons. Staff changing their own password can return to their first permitted CRM page. With a temporary password it is the only page that opens (section 12). |
 | **Activity** | Read-only feed: when · who · what, with a filter by person, action, type of record, one record and dates. Search looks for a person, an action or the name of a record. An entry opens to show each changed value before and after; what this person may not see says so. The words for actions and fields are in `components/crm/activity-text.ts`: a new action needs a line there. |
 
@@ -486,6 +544,7 @@ The UI borrows from the thing the company builds: an electrical panel.
   - On the store, the logo red marks only the brand and the one main action in view (Add to cart, Place order).
   - In the CRM the main button is charcoal and red means danger only.
   - Prices are never red.
+  - The website (`storefront/`) is red and white only, decided by the owner on 1 Jan 2027: no greys and no charcoal. Its prices are in the deep red of the text.
   - The full colour rules are in [color-theme.md](color-theme.md).
 - **Spec-first:** numbers are set in tabular figures and specs sit in aligned tables, because buyers compare wattage, sweep and cable size.
 
@@ -493,11 +552,11 @@ This combines McMaster's spec-led browsing, IndustryBuying's unit and lead-time 
 
 ### 8.3 Tokens
 
-**Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. Copy its §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `globals.css` (CRM) and `store.css` (store) next to it. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
+**Colour:** [color-theme.md](color-theme.md) is the source of truth. Its values were measured from the logo (red #BE1622, emblem grey #707070, dark #161616), contrast-checked, and come with usage rules for the store and the CRM. The website in `storefront/` has only white and reds (§3 there), with tokens of its own in `storefront/src/app/globals.css`. For `frontend/`, copy the §5 tokens exactly: the `--sv-*` scales into `frontend/src/styles/color-theme.css` and the `--color-*` names into `globals.css` (CRM) and `store.css` (store) next to it. Don't invent new colours in components. If the original logo file changes the red (info.md Q11), update that document first, then the CSS.
 
 The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §14. `globals.css` declares them in `@theme static`, which gives the classes `bg-action`, `text-text-muted`, `border-border-input`, `bg-bg-muted` and so on.
 
-**The store** follows the home page design approved on 26 Dec 2026. Its tokens are in `frontend/src/styles/store.css`:
+**The sample store** in `frontend/` follows the home page design approved on 26 Dec 2026. Its tokens are in `frontend/src/styles/store.css`:
 - **Font:** Plus Jakarta Sans, 400 to 800, for headings and text; IBM Plex Mono for SKUs.
 - **Corners:** 6 px chips, 10 px buttons and fields, 16 px cards, 20 px large bands and sheets.
 - **Breakpoints:** 560, 960, 1180 and 1320 px.
@@ -561,7 +620,7 @@ The names and values are in color-theme.md §5 and, for the CRM, crm-style.md §
 
 `npm run dev` shows the finished ones in all their states on `/crm/gallery/`. Textarea, Switch, MoneyInput and FileDrop are not on it yet: see them in the product editor. That page is not part of the build. Which ones started as open-source parts: `frontend/THIRD-PARTY.md`.
 
-Button variants follow the colour rules:
+Button variants in `frontend/` follow its colour rules. The website has its own classes (`btn` and `btn-red` in `storefront/src/app/globals.css`), red and white only: [color-theme.md §3](color-theme.md).
 - **`action`** (store main button): red 600, one per view.
 - **`crm-action`** (CRM main button): charcoal grey 900. Shapes, sizes and states in the CRM: [crm-style.md §7.1](crm-style.md).
 - **`secondary`**: white with a grey 400 border.
@@ -577,6 +636,7 @@ The store has its own Button, Sheet and QuantityStepper in `components/store/ui/
 | Orders | Awaiting payment → amber · Placed, Confirmed, Packed, Dispatched, Out for delivery → blue · Delivered → green · Cancelled → grey |
 | Payments | Unpaid, Refund pending → amber · Paid → green · Refunded → grey |
 | Retailers | Pending → amber · Approved → green · Rejected → red · Suspended → grey |
+| Enquiries | New → amber · In progress, Quoted → blue · Won → green · Closed → grey |
 | Stock | In stock → green · Only N left → amber · Out of stock → grey on the store, red in the CRM |
 | Purchases | Draft → amber · Received → green · Cancelled → grey |
 
@@ -617,6 +677,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 | Spec table "Show all" / accordions | height expand | `base` |
 | Toasts | slide in from bottom | `base` |
 | Home page sections | fade-up **once** as they enter view (`whileInView`, `viewport={{ once: true }}`) | `slow` |
+| Home page of `storefront/` | the intro, the category chips and the products are there at once, without JavaScript. The sections below them fade up as above | – |
 | Home category tiles | each tile rises **once** as it enters view, staggered across the row; its photo settles from a slight zoom | 0.6–1.4 s |
 | CRM | Dialogs, sheets, toasts, popovers, charts growing once, the theme change, and one short burst after a rare success. Times: [crm-style.md §9](crm-style.md) | `fast`–`slow` |
 
@@ -759,7 +820,7 @@ export const qk = {
 - Text contrast ≥ 4.5:1 (≥ 3:1 for large text and UI borders). The values in [color-theme.md](color-theme.md) are contrast-checked. Follow its "never" rules: no small text on red 500, and no red 600 text on charcoal.
 - **Keyboard and focus:**
   - Everything works with the keyboard.
-  - A visible focus ring (2 px grey 900 outline with a 2 px offset, `--color-focus`) is never removed. It shows on white and on red buttons. On charcoal the ring is white (`--color-focus-inverse`).
+  - A visible focus ring (2 px grey 900 outline with a 2 px offset, `--color-focus`) is never removed. It shows on white and on red buttons. On charcoal the ring is white (`--color-focus-inverse`). On the website it is deep red, and white on red surfaces and photos.
   - Dialogs and sheets trap focus and return it to the trigger when they close (Radix does this).
 - **Touch targets** are at least 44 × 44 px on the store and on CRM screens used on phones.
 - **Labels and errors:** every input has a real `<label>`. Errors are linked with `aria-describedby` and announced.
@@ -836,7 +897,7 @@ Each step follows the team loop: build → lint/type-check → check in the brow
 4. **Cart and checkout:** guest cart, merge, cart drawer and page, checkout, Razorpay, success page.
 5. **My account:** orders, order tracking timeline, addresses, profile, business.
 6. **CRM shell:** login, layout, nav by permission, dashboard.
-7. **CRM catalogue:** categories, brands, product editor, variants and prices.
+7. **CRM catalogue:** categories, product editor, variants and prices.
 8. **CRM stock:** inventory, adjustments, vendors, purchases.
 9. **CRM orders:** list, detail, status steps, dispatch dialog, invoices, cancel, payments/refunds.
 10. **CRM people:** customers, retailer review, staff, roles, settings, activity log.

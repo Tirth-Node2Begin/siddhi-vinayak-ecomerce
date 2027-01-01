@@ -9,12 +9,13 @@ use App\Auth\StaffSessions;
 use App\Auth\StoreSessions;
 use App\Http\Idempotency;
 use App\Http\RateLimit;
+use App\Http\Response;
 use App\Rbac\StaffPolicy;
 use App\Services\ActivityQueryService;
 use App\Services\AuditService;
-use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\CustomerQueryService;
+use App\Services\EnquiryService;
 use App\Services\InventoryQueryService;
 use App\Services\NotificationService;
 use App\Services\OrderQueryService;
@@ -29,6 +30,7 @@ use App\Services\SettingsService;
 use App\Services\StaffAuthService;
 use App\Services\StaffService;
 use App\Services\StockService;
+use App\Services\StoreCatalogue;
 use App\Services\UploadService;
 use App\Services\VendorQueryService;
 use App\Services\VendorService;
@@ -52,6 +54,25 @@ final class App
     public function db(): Db
     {
         return $this->db ??= Db::connect($this->config);
+    }
+
+    /** The answer of GET /health. start.bat recognises each API of ours by $name. */
+    public function health(string $name): Response
+    {
+        try {
+            $this->db()->value('SELECT 1');
+        } catch (\PDOException $error) {
+            $this->log->error($error, 'health');
+
+            return Response::json(['app' => $name, 'status' => 'error', 'db' => 'error'], 503);
+        }
+        // the release writes version.txt
+        $version = dirname(__DIR__) . '/version.txt';
+
+        return Response::json([
+            'app' => $name, 'status' => 'ok', 'db' => 'ok',
+            'version' => is_file($version) ? trim((string) file_get_contents($version)) : 'dev',
+        ]);
     }
 
     public function staffSessions(): StaffSessions
@@ -119,6 +140,16 @@ final class App
         return new NotificationService($this->db());
     }
 
+    public function storeCatalogue(): StoreCatalogue
+    {
+        return new StoreCatalogue($this->db());
+    }
+
+    public function enquiries(): EnquiryService
+    {
+        return new EnquiryService($this->db(), $this->audit(), $this->rateLimit());
+    }
+
     public function orderQueries(): OrderQueryService
     {
         return new OrderQueryService($this->db());
@@ -142,11 +173,6 @@ final class App
     public function categories(): CategoryService
     {
         return new CategoryService($this->db(), $this->audit());
-    }
-
-    public function brands(): BrandService
-    {
-        return new BrandService($this->db(), $this->audit());
     }
 
     public function inventoryQueries(): InventoryQueryService

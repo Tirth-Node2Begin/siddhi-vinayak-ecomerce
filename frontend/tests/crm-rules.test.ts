@@ -14,11 +14,11 @@ const labels = (role: string) =>
   menuFor(DEFAULT_ROLES[role]).map((group) => [group.label, ...group.entries.map((entry) => entry.label)]);
 
 test("the menu shows only what a role may open, without empty groups", () => {
-  expect(labels("Owner").flat()).toHaveLength(5 + 13);
+  expect(labels("Owner").flat()).toHaveLength(5 + 14);
   expect(labels("Manager").at(-1)).toEqual(["Admin", "Activity log"]);
   expect(labels("Sales / Orders")).toEqual([
     [undefined, "Dashboard"],
-    ["Sell", "Orders", "Customers", "Retailers"],
+    ["Sell", "Orders", "Enquiries", "Customers", "Retailers"],
     ["Catalogue", "Products", "Categories"],
     ["Stock", "Inventory"],
   ]);

@@ -159,7 +159,7 @@ block-beta
 | From 1024 px | Rail, 84 px: icons only, names for screen readers. It opens to 256 px while the mouse or the keyboard is in it. **Keep menu open** holds it open, **Unpin menu** lets it go, and this device remembers it. |
 | Below 1024 px | Hidden. A menu button in the top bar opens it as a drawer from the left, 300 px wide, with the same charcoal look. |
 
-- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four rounded corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white tile with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The logo tile is brand red with "SV" until the client sends the logo.
+- **Look (after the client's Vishwkarma Aluminium CRM, 26-12-2026):** `bg-inverse` #161616 in both themes, with the class `inverse` for what is inside, with four rounded corners and 12 px of ground around it. Entries are 40 px high (44 px on touch screens), 14 px white text, with the icon in a 52 px wide slot, so icons don't move when the rail opens. The open entry is a white tile with `action` red text and icon; hover is a `bg-muted` fill. Counts are small round `danger` badges. The name of a group fades into a short dash while the rail is closed. The circular Siddhi Vinayak logo fills the 52 px slot in both rail states. The mobile top bar uses a 36 px copy.
 - **Opening:** 90 ms after the mouse enters, and 160 ms after it leaves it closes. The keyboard opens it at once. The page always makes room for it; it never covers the page (client request, 26-12-2026).
 - The change-password page uses a single centered card with the logo, staff name and Log out. It omits the sidebar and top bar.
 - The sidebar stays in place while the page scrolls. If the window is too short, the menu scrolls inside it, and the open entry is always scrolled into view.
@@ -173,8 +173,8 @@ block-beta
 | Element | Corner |
 |---|---|
 | Buttons, icon buttons, period control, fields, menus, tooltips, icon tiles, checkbox rows | 8 px |
-| Badges, chips, key caps, small logo tile, options inside a menu or period control | 6 px |
-| Menu entries and logo tile of the sidebar | 8 px |
+| Badges, chips, key caps, options inside a menu or period control | 6 px |
+| Sidebar menu entries | 8 px |
 | Sidebar | 20 px |
 | Cards | 12 px |
 | Dialogs, drawers (inner corners) | 16 px |
@@ -337,7 +337,7 @@ Back link, title with its status pill, then the actions on the right: secondary 
 
 ### 8.4 Form
 
-A form with a handful of fields (category, brand) opens in a dialog over its list. Any other form has its sections as cards. A short one is one column, up to 720 px. **A long one (the product) fills the width:** from about 900 px of room a main column and a side column of 352 px, below that one column. The side column starts with the state and what is missing. It stays in view: it scrolls up with the page until its end shows, then stays there while the longer main column goes on, so the right side is never empty. The room counts, not the window, because the pinned menu takes some of it. Short fields that belong together share a row. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. What gets the focus scrolls clear of that bar. Details: [frontend.md §7.4](frontend.md).
+A form with a handful of fields (category) opens in a dialog over its list. Any other form has its sections as cards. A short one is one column, up to 720 px. **A long one (the product) fills the width:** from about 900 px of room a main column and a side column of 352 px, below that one column. The side column starts with the state and what is missing. It stays in view: it scrolls up with the page until its end shows, then stays there while the longer main column goes on, so the right side is never empty. The room counts, not the window, because the pinned menu takes some of it. Short fields that belong together share a row. Unsaved changes bring up a floating charcoal bar at the bottom: "Unsaved changes", **Discard**, **Save**. What gets the focus scrolls clear of that bar. Details: [frontend.md §7.4](frontend.md).
 
 ### 8.5 Log in
 

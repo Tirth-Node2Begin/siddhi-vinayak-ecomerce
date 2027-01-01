@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormProvider, useForm, type FieldPath } from "react-hook-form";
 import { PageHeader } from "@/components/crm/page-header";
@@ -118,6 +119,7 @@ type Props = {
 };
 
 export function ProductEditor({ product, categories, gstRates }: Props) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const canEdit = can("catalog.edit");
@@ -126,6 +128,7 @@ export function ProductEditor({ product, categories, gstRates }: Props) {
   // What the server has, as far as this page knows. `loaded` is the answer it came from.
   const [baseline, setBaseline] = useState(() => (product ? baselineOf(product) : NOTHING_SAVED));
   const [loaded, setLoaded] = useState(product);
+  const [adding] = useState(product === null); // also after a first save that only half worked
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [asking, setAsking] = useState<keyof typeof ASK>("reload");
@@ -232,6 +235,7 @@ export function ProductEditor({ product, categories, gstRates }: Props) {
     }
     setBusy(true);
     setProblem(undefined);
+    let leaving = false;
     let base = baseline;
     try {
       base = await saveProduct(baseline, form, {
@@ -251,7 +255,10 @@ export function ProductEditor({ product, categories, gstRates }: Props) {
       await refresh(base.id!, { state: publish ? "published" : undefined, load: true });
       const words = publish ? AFTER.publish.words : baseline.id === null ? "saved as a draft." : "saved.";
       toast.success(`${base.form.name} ${words}`);
-      keepFocus();
+      if (adding) {
+        leaving = true;
+        router.replace("/crm/products/"); // without the old filters, which could hide the new one
+      } else keepFocus();
     } catch (error) {
       // the bar and the question before leaving go by what is still not saved
       reset(base.form);
@@ -264,7 +271,7 @@ export function ProductEditor({ product, categories, gstRates }: Props) {
         if (!loggedOut) void queryClient.invalidateQueries({ queryKey: qk.crm.product(base.id) });
       }
     } finally {
-      setBusy(false);
+      if (!leaving) setBusy(false); // locked until the list is there
     }
   }
 

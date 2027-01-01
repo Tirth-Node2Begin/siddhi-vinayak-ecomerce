@@ -23,6 +23,7 @@ final class ActivityQueryService
         'vendor' => ['vendors', 'name', 'purchases.view', true],
         'purchase' => ['purchases', 'purchaseNumber', 'purchases.view', true],
         'order' => ['orders', 'orderNumber', 'orders.view', true],
+        'enquiry' => ['enquiries', 'enquiryNumber', 'enquiries.view', true],
         'retailer_profile' => ['retailer_profiles', 'businessName', 'customers.view', true],
         'staff' => ['staff', 'name', 'staff.manage', false],
         'role' => ['roles', 'name', 'staff.manage', false],
@@ -46,6 +47,7 @@ final class ActivityQueryService
         'parentId' => ['categories', 'name'],
         'vendorId' => ['vendors', 'name'],
         'variantId' => ['product_variants', 'sku'],
+        'assignedToId' => ['staff', 'name'],
     ];
 
     public function __construct(private readonly Db $db)

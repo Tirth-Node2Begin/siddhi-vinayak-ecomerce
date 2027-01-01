@@ -1,0 +1,47 @@
+# Implementation prompt for the Siddhi Vinayak website and CRM
+
+Act as the full-stack engineer responsible for integrating Siddhi Vinayak Power Solutions' customer website and staff CRM. Implement the phases below in order. Preserve the existing website design and staff workflows. The first working release must let a buyer find a suitable product, compare real specifications and either select a stocked SKU or send a useful enquiry to staff.
+
+## Start with a staff and buyer walkthrough
+
+A staff member enters a recessed light with one head and a twin version. A contractor searching for a twin 12 W fitting sees **2 × 12 W**, opens its datasheet and selects an available SKU. A factory manager looking for an installed distribution panel supplies site requirements and requests a quote. Staff see the enquiry and its exact context. Use these two journeys to check the design at each step.
+
+Read the applicable AGENTS files, installed Next.js guides, [catalogue research](instagram-catalogue.md), [brief](info.md), [product editor requirements](crm-products-prompt.md), [frontend](frontend.md), [API](backend.md) and [schema](database.md). Inspect migrations, registered routes, permissions, existing tests and uncommitted work. Preserve concurrent edits. Follow the project rules for search, filters and credentials.
+
+Before changing code, map each website action to the owning API, permission, table and CRM screen. Mark each as working, partial or missing. Check the current product editor, PHP validators, public catalogue and staff order queries against real migrations. Treat the research as prompts for staff data entry. Use synthetic test records and owner-approved production data. Keep social crawling outside the application.
+
+## 1. Establish the two backend boundaries
+
+- Run the website from `storefront/` on 3100 and the CRM from `frontend/` on 3200. Keep the existing staff PHP API on 8083. Add a separate PHP 8.2+ website API on 8084 with its own bootstrap, router, configuration, health check and database user. Each frontend proxies its own API and public media in development. Check for port conflicts and identify each service separately.
+- Keep the documented versioned paths. The website owns `/api/v1/store/*`, buyer `/api/v1/auth/*`, retailer applications, account routes and payment callbacks. Staff own `/api/v1/crm/*`. Inventory every remaining route including uploads, downloads and jobs. Route private files through the authorized owner. Expose public images through the existing media path. Separate session cookies and actor checks even on localhost, where cookies can cross ports. Follow the repository's origin, CSRF and rate-limit conventions.
+- Use one MySQL schema per environment, one migration runner under `backend/database/migrations/` and separate least-privilege runtime users. Reuse shared PHP services for publication, prices, GST, stock, payments and order state. Each API authenticates its own actors and returns only the fields they can see. Keep purchase costs, supplier details, margins, staff notes and private uploads inside authorized workflows.
+- Start MySQL and apply migrations before either app needs data. Use existing CRM records. Treat old storefront records as disposable development data. Leave old files untouched. Replace every SQLite caller, including account, order and message scripts, and remove dependencies needed solely for that store. Run tests in isolated MySQL or compatible MariaDB databases. Add a check for prohibited SQLite imports, drivers and dependencies in application sources, scripts, tests and manifests. Report only locations and pass/fail.
+- Deliver the switch together with replacement callers. Show an actionable unavailable state during outages and disable affected writes. Keep fake catalogue data out of production responses.
+
+## 2. Deliver the catalogue and enquiry flow first
+
+- Implement the [field guide](instagram-catalogue.md) in the existing CRM editor and storefront. Use the category to suggest specification names, valid units and variant options. Allow staff to review and correct them. Validate required fields in PHP and show the same feedback inline. Preserve older records and optional brands. Maintain the existing roles for editing, prices, stock and publishing.
+- Extend the existing `GET /api/v1/store/catalogue` query into the documented categories, brands, filtered products, search suggestions and product detail endpoints. Retain the old development route as a website API adapter while callers migrate. Use explicit public response fields. Include the canonical slug, ordered images, approved datasheet, fixed specs, valid variant combinations, display unit, viewer price, stock state and allowed action. Resolve renamed slugs. Apply visibility checks to detail, search, suggestions, related items and media.
+- Replace hardcoded product arrays, prices, cable-only quantities and brand lists across home, search, listings, product pages, cart and saved items. Keep the single search entry. Make filters reflect the selected category and available combinations. Match search by model, name, SKU, brand and normalized units. On selection, update the image, specs, stock, price and action together. Preserve the existing design on mobile and desktop.
+- Use public company settings for About, contact details, hours and location. Show service scope, approved project photos, industries served and an enquiry action. Keep policies accessible. Provide distinct loading, no matches, sold out, unpublished and unavailable states. Keep private prices out of shared caches, structured data and page source.
+- Add `GET /api/v1/store/services`, service detail and `POST /api/v1/store/enquiries`. Validate the referenced record, quantity, contact method and relevant site requirements. Generate a reference on success and prevent duplicate submissions on retry. Add staff service management and a permission-controlled CRM enquiry list and detail under `/api/v1/crm/`. Allow assignment, notes and status updates with an audit trail. Preserve the enquiry's submitted context if the listing changes.
+
+## 3. Connect accounts and transactions
+
+- Move registration, OTP, password reset, profile, addresses, saved products and retailer applications to the website API. Link retailer document review, rejection, resubmission, approval and suspension to the existing staff workflow. Recheck eligibility on each request. Restrict pending applicants to application access. Enforce account ownership on every private resource.
+- Keep guest cart references and quantities only. Reprice previews on the server and merge on login using stable variant IDs. Revalidate publication, selling mode, availability, delivery, GST and eligible prices at quote and checkout. Use integer paise, basis points and immutable order snapshots. Require authenticated checkout. Preserve the documented payment, invoice, cancellation and expiry rules.
+- Use shared transactional stock rules and idempotency keys for order creation, payment confirmation, webhook retries and stock release. Replace sample CRM order lists with live data, then connect dispatch, tracking, cancellation and buyer history. Give scheduled tasks one owner to avoid duplicate expiry or notification handling. Use synthetic provider responses in tests. Report missing provider setup separately.
+
+## 4. Verify deployment and handover
+
+Build the website as static Next.js pages at `/` and the CRM at `/crm/` for Bluehost. Replace server actions, request-time Next.js cookies and server-only data reads. Use the documented Apache slug handling and PHP page rendering for deep links and public metadata. Keep price and availability current without rebuilding. Update the launcher, LAN links, local Apache config and deployment builder to include both apps and PHP APIs. Run the documented local production preview and verify a direct product URL, image, API request, CRM login and a refresh on each app. Keep production configuration and private storage outside the web root.
+
+Run PHP unit, migration and HTTP tests, both frontends' lint, type checks and production builds, and browser tests across ports 3100 and 3200. Check these cases explicitly:
+
+1. Publish, change and withdraw a light. Verify search, facets, direct URL, price and stock after each action. Test an invalid head/wattage pair and an older product with no brand.
+2. Submit a panel enquiry twice with one retry key. Verify one CRM record with the correct context, no inventory movement, and server rejection of a direct cart request for that panel.
+3. Verify visitor, customer, pending, approved and suspended retailer responses. Check for restricted data in HTML, API payloads and browser caches. Attempt cross-account order access and use a staff session against the buyer API.
+4. Race two purchases of the last unit. Verify one sale, correct stock movements, replay-safe payments and one release on cancellation or expiry. Change a price and verify prior invoices. Dispatch in the CRM and check the buyer timeline.
+5. Start from an empty test database and upgrade an existing synthetic CRM database. Run migrations twice. Check the SQLite guard, each API's health and behavior when one API is down. Confirm the site works with Instagram unavailable.
+
+Update affected Markdown alongside each phase. Finish with changed files, routes, migrations, test results, evidence from both apps, rollback instructions and any outstanding owner-supplied data. Report unfinished work explicitly.

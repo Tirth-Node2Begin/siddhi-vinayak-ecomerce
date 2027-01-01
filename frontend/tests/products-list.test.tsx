@@ -35,7 +35,6 @@ const LIGHT: api.ProductListItem = {
   id: "p1",
   name: "Test LED Street Light",
   modelNumber: "TSL-2",
-  brandName: "Philips",
   categoryName: "Street lights",
   photoUrl: "/media/products/abc.webp",
   variantCount: 2,
@@ -106,7 +105,7 @@ test("a row shows the product and leads to it", async () => {
 });
 
 test("the address goes to the API as it is, and what it can't mean is left out", async () => {
-  show(`/crm/products/?q=TSL-100&category=${GONE}&brand=nonsense&state=nonsense&sort=price&page=0`);
+  show(`/crm/products/?q=TSL-100&category=${GONE}&state=nonsense&sort=price&page=0`);
   await screen.findByRole("link", { name: /Test LED/ });
   expect(lastQuery()).toEqual({
     q: "TSL-100",

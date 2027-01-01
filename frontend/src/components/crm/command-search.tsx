@@ -113,6 +113,7 @@ const LISTS: Record<string, { name: string; prompt: string }> = {
   "/crm/orders": { name: "orders", prompt: "Search by order, buyer or phone" },
   "/crm/products": { name: "products", prompt: "Search by product, category or SKU" },
   "/crm/categories": { name: "categories", prompt: "Search by category name or address" },
+  "/crm/enquiries": { name: "enquiries", prompt: "Search by number, name, mobile or product" },
   "/crm/customers": { name: "customers", prompt: "Search by name, business, mobile or email" },
   "/crm/retailers": { name: "retailers", prompt: "Search by business, contact or mobile" },
   "/crm/inventory": { name: "inventory", prompt: "Search by SKU, product, model or variant" },

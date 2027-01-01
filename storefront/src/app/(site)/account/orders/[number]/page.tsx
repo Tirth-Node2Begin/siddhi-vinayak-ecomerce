@@ -56,7 +56,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
                 <Thumb id={i.id} className="size-14 rounded-control" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{i.name}</span>
-                  {i.note && <span className="block text-sm break-words text-ink-2">{i.note}</span>}
+                  {(i.label || i.note) && <span className="block text-sm break-words text-ink-2">{[i.label, i.note].filter(Boolean).join(", ")}</span>}
                 </span>
                 <span className="flex-none font-semibold tabular-nums">{amount(i.qty, i.unit)}</span>
               </li>

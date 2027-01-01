@@ -88,7 +88,7 @@ final class UploadTest extends ApiTestCase
         imagefill($logo, 0, 0, imagecolorallocatealpha($logo, 0, 0, 0, 127));
         ob_start();
         imagepng($logo);
-        $answer = $this->upload('BRAND_LOGO', (string) ob_get_clean(), $this->staff(['catalog.edit'])['cookies']);
+        $answer = $this->upload('COMPANY_LOGO', (string) ob_get_clean(), $this->staff(['settings.manage'])['cookies']);
         $saved = imagecreatefrompng($this->folder . json_decode($answer->body, true)['url']);
         self::assertSame(127, imagecolorat($saved, 5, 5) >> 24);
     }
@@ -112,7 +112,7 @@ final class UploadTest extends ApiTestCase
         $jpeg = self::jpeg(self::picture(20, 20));
         $wrong = [
             'a script called .jpg' => ['PRODUCT_IMAGE', '<?php echo 1;'],
-            'SVG' => ['BRAND_LOGO', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+            'SVG' => ['CATEGORY_IMAGE', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>'],
             'HTML' => ['PURCHASE_INVOICE', '<!DOCTYPE html><html><body>x</body></html>'],
             'a photo where a PDF belongs' => ['PRODUCT_DATASHEET', $jpeg],
             'a PDF where a photo belongs' => ['PRODUCT_IMAGE', self::PDF],
@@ -134,6 +134,8 @@ final class UploadTest extends ApiTestCase
         $answer = $this->upload('COMPANY_LOGO', $large, $cookies);
         self::assertSame(413, $answer->status);
         self::assertStringContainsString('The limit is 2 MB.', $answer->body);
+        $answer = $this->upload('CATEGORY_IMAGE', $large . str_repeat("\0", 3 * 1024 * 1024), $cookies);
+        self::assertStringContainsString('The limit is 5 MB.', $answer->body);
 
         // 30 megapixels, claimed in the header of a tiny file
         $header = 'IHDR' . pack('NN', 6000, 5000) . "\x08\x02\x00\x00\x00";
@@ -154,7 +156,7 @@ final class UploadTest extends ApiTestCase
 
         self::assertSame('FORBIDDEN', self::code($this->upload('PURCHASE_INVOICE', self::PDF, $sales)));
         // made by sign-up and by the server, never from the CRM
-        foreach (['RETAILER_DOCUMENT', 'INVOICE_PDF', 'SOMETHING'] as $purpose) {
+        foreach (['RETAILER_DOCUMENT', 'INVOICE_PDF', 'BRAND_LOGO', 'SOMETHING'] as $purpose) {
             self::assertSame('VALIDATION_FAILED', self::code($this->upload($purpose, self::PDF, $buyer)), $purpose);
         }
 
@@ -174,7 +176,7 @@ final class UploadTest extends ApiTestCase
         self::assertSame('UNAUTHENTICATED', self::code($this->send("GET /crm/files/$id")));
         self::assertSame('UNAUTHENTICATED', self::code($this->send("GET /crm/files/$id", cookies: $this->buyer()['cookies'])));
 
-        $public = json_decode($this->upload('BRAND_LOGO', self::jpeg(self::picture(20, 20)), $sales)->body, true)['uploadId'];
+        $public = json_decode($this->upload('CATEGORY_IMAGE', self::jpeg(self::picture(20, 20)), $sales)->body, true)['uploadId'];
         self::assertSame('NOT_FOUND', self::code($this->send("GET /crm/files/$public", cookies: $sales)));
         self::assertSame('NOT_FOUND', self::code($this->send('GET /crm/files/' . Uuid::v7(), cookies: $sales)));
         unlink($file->file);
@@ -192,14 +194,14 @@ final class UploadTest extends ApiTestCase
             'PRODUCT_IMAGE' => [false, 'catalog.edit', null],
             'PRODUCT_DATASHEET' => [false, 'catalog.edit', null],
             'CATEGORY_IMAGE' => [false, 'catalog.edit', null],
-            'BRAND_LOGO' => [false, 'catalog.edit', null],
             'PURCHASE_INVOICE' => [true, 'purchases.manage', 'purchases.view'],
             'DELIVERY_PROOF' => [true, 'orders.update_status', 'orders.view'],
             'INVOICE_PDF' => [true, null, 'orders.view'],
             'COMPANY_LOGO' => [false, 'settings.manage', null],
         ];
         preg_match_all("/'(\w+)'/", $this->db->value("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'sv_test' AND TABLE_NAME = 'uploads' AND COLUMN_NAME = 'purpose'"), $all);
-        self::assertEqualsCanonicalizing($all[1], array_keys($kinds));
+        // the table still knows the logos from when the CRM had brands; nobody can add one
+        self::assertEqualsCanonicalizing($all[1], [...array_keys($kinds), 'BRAND_LOGO']);
 
         $everything = array_column($this->db->all('SELECT `key` FROM permissions'), 'key');
         $without = fn (?string $right) => $this->staff(array_values(array_diff($everything, [$right])))['cookies'];

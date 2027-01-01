@@ -86,18 +86,18 @@ export function AccountNav({ active }: { active: number }) {
           const here = isHere(href, path);
           return (
             <li key={href} className="flex-none">
-              <Link href={href} scroll={false} aria-current={here ? "page" : undefined} className={`relative flex min-h-12 items-center gap-3 rounded-card px-4 text-[15px] transition-colors ${here ? "font-semibold text-page" : "font-medium text-ink-2 hover:bg-white/5 hover:text-ink"}`}>
+              <Link href={href} scroll={false} aria-current={here ? "page" : undefined} className={`relative flex min-h-12 items-center gap-3 rounded-card px-4 text-[15px] transition-colors ${here ? "font-semibold text-page" : "font-medium text-ink-2 hover:bg-raised hover:text-ink"}`}>
                 {here && <m.span layoutId="account-marker" transition={{ type: "spring", stiffness: 420, damping: 38 }} className="absolute inset-0 rounded-card bg-ink" />}
                 <Icon size={18} strokeWidth={1.75} className="relative" />
                 <span className="relative">{label}</span>
-                {counts[href] ? <span className={`relative ml-auto grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${here ? "bg-page/12" : "bg-raised text-ink"}`}>{counts[href]}</span> : null}
+                {counts[href] ? <span className={`relative ml-auto grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${here ? "bg-white/20" : "bg-raised text-ink"}`}>{counts[href]}</span> : null}
               </Link>
             </li>
           );
         })}
       </ul>
       <form action={logout} className="mt-2 border-t border-line pt-2 max-[959px]:hidden">
-        <button type="submit" className="flex min-h-12 w-full items-center gap-3 rounded-card px-4 text-[15px] font-medium text-ink-2 transition-colors hover:bg-white/5 hover:text-ink">
+        <button type="submit" className="flex min-h-12 w-full items-center gap-3 rounded-card px-4 text-[15px] font-medium text-ink-2 transition-colors hover:bg-raised hover:text-ink">
           <LogOut size={18} strokeWidth={1.75} />
           Log out
         </button>

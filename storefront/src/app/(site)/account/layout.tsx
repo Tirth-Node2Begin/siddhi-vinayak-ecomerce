@@ -3,8 +3,8 @@ import Link from "next/link";
 import { AccountHead, AccountNav } from "@/components/account-nav";
 import { Facts } from "@/components/account-parts";
 import { Avatar } from "@/components/avatar";
-import { COMPANY } from "@/data/store";
 import { requireUser } from "@/lib/auth";
+import { getCatalogue } from "@/lib/catalogue";
 import { onDay } from "@/lib/dates";
 import { isOpen, statusLabel } from "@/lib/order-status";
 import { getAddresses, getOrders } from "@/lib/orders";
@@ -12,6 +12,7 @@ import { getAddresses, getOrders } from "@/lib/orders";
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const orders = getOrders(user.id);
+  const { company } = await getCatalogue();
 
   return (
     <>
@@ -38,7 +39,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
             <AccountNav active={orders.filter((o) => isOpen(o.status)).length} />
             <div className="rounded-band border border-line bg-panel p-5 max-[959px]:hidden short:hidden">
               <p className="font-bold tracking-tight">Need a person?</p>
-              <p className="mt-1 text-[15px] text-ink-2">{COMPANY.phone}</p>
+              <p className="mt-1 text-[15px] text-ink-2">{company.phone}</p>
               <Link href="/account/support" className="pill mt-4 w-full">
                 Contact support
               </Link>

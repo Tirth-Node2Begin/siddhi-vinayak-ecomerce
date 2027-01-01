@@ -349,7 +349,7 @@ final class ProductService
             'updatedById' => $actor->id,
             'updatedAt' => Clock::now(),
         ]);
-        $missing = $after['isPublished'] ? $this->missing($product['id']) : [];
+        $missing = $after['isPublished'] ? $this->missing($after) : [];
         if ($missing !== []) {
             throw new AppError(
                 'PUBLISH_CHECK_FAILED',
@@ -363,17 +363,26 @@ final class ProductService
         return $version;
     }
 
-    /** @return list<string> what keeps the product off the website */
-    private function missing(string $id): array
+    /**
+     * @param array<string, mixed> $product
+     * @return list<string> what keeps the product off the website
+     */
+    private function missing(array $product): array
     {
+        $id = $product['id'];
+        $isQuote = $product['sellingMode'] === 'REQUEST_QUOTE';
         $missing = $this->db->value('SELECT 1 FROM product_images WHERE productId = ? LIMIT 1', [$id]) === null ? ['photo'] : [];
         $active = $this->db->all('SELECT sku, customerPricePaise FROM product_variants WHERE productId = ? AND isActive = 1 ORDER BY sortOrder, sku', [$id]);
         if ($active === []) {
             $missing[] = 'variants';
         }
+        // without a price, the text is all a buyer has to go by
+        if ($isQuote && $product['shortDescription'] === null && $product['description'] === null) {
+            $missing[] = 'scope';
+        }
         foreach ($active as $variant) {
             // the table has both selling prices or neither
-            if ($variant['customerPricePaise'] === null) {
+            if (!$isQuote && $variant['customerPricePaise'] === null) {
                 $missing[] = "prices:{$variant['sku']}";
             }
         }

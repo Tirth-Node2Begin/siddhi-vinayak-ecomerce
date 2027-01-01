@@ -41,7 +41,7 @@ test("an error of the API keeps everything the screen needs to explain it", asyn
 
 test("empty filters are left out of the address, the key of a retry is sent", async () => {
   answer.mockReturnValue([200, {}]);
-  await api("GET", "/crm/products", { query: { q: "a&b", brand: null, category: "", page: 2 } });
+  await api("GET", "/crm/products", { query: { q: "a&b", state: null, category: "", page: 2 } });
   expect(answer.mock.lastCall?.[0]).toBe("/api/v1/crm/products?q=a%26b&page=2");
   await api("POST", "/crm/products", { body: { a: 1 }, idempotencyKey: "key" });
   expect(answer.mock.lastCall?.[1]?.headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": "key" });

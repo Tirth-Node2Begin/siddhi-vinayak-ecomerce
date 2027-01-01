@@ -3,6 +3,7 @@
 //
 //   node scripts/local.mjs start             start both; the first run creates the databases and backend/config.php
 //   node scripts/local.mjs stop
+//   node scripts/local.mjs grants            give the website's database user its rights; after every migration
 //   node scripts/local.mjs php <file> …      run PHP with our php.ini and the owner password for migrate and seed
 //   node scripts/local.mjs composer <…>      Composer in backend/ (downloaded on first use)
 //   node scripts/local.mjs site              put frontend/out and backend/public together, as on the server
@@ -15,7 +16,7 @@ import path from "node:path";
 const slash = (p) => p.replaceAll("\\", "/");
 const ROOT = slash(path.resolve(import.meta.dirname, ".."));
 const LOCAL = `${ROOT}/.local`;
-const PORTS = { dev: 8083, site: 8081, test: 8082, db: 3307 };
+const PORTS = { dev: 8083, website: 8084, site: 8081, test: 8082, db: 3307 };
 
 function fail(message) {
   console.error(message);
@@ -149,6 +150,17 @@ ${site(
     Require all granted
   </Directory>`,
 )}
+# the website API, for the storefront
+${site(
+  PORTS.website,
+  `${ROOT}/backend/public-website`,
+  `
+  Alias /media "${ROOT}/backend/public/media"
+  <Directory "${ROOT}/backend/public/media">
+    AllowOverride All
+    Require all granted
+  </Directory>`,
+)}
 # the built site as it is on the server
 ${site(PORTS.site, `${LOCAL}/site/public_html`)}
 # the API on the test database, for PHPUnit
@@ -229,19 +241,52 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO sv_app@localhost IDENTIFIED B
     );
     writeFileSync(passwordFile, JSON.stringify(passwords));
   }
+  if (!passwords.store) {
+    passwords.store = password();
+    writeFileSync(passwordFile, JSON.stringify(passwords));
+    sql(`GRANT USAGE ON *.* TO sv_store@localhost IDENTIFIED BY '${passwords.store}';`);
+  }
 }
 
-function writeConfig() {
-  const file = `${ROOT}/backend/config.php`;
+/**
+ * All that the website API may do (database.md §7.1). Without cost and retailer prices, staff, buyers and orders.
+ * MySQL accepts these only when the tables exist, so they come after the migrations.
+ */
+const STORE_RIGHTS = {
+  categories: "SELECT",
+  brands: "SELECT",
+  products: "SELECT",
+  product_variants:
+    "SELECT (id, productId, sku, label, options, mrpPaise, customerPricePaise, stockOnHand, lowStockLevel, sortOrder, isActive)",
+  product_images: "SELECT",
+  product_specs: "SELECT",
+  uploads: "SELECT (id, storageKey)",
+  settings: "SELECT",
+  document_sequences: "SELECT, UPDATE",
+  enquiries: "INSERT",
+  rate_limits: "SELECT, INSERT, UPDATE",
+  idempotency_keys: "SELECT, INSERT, UPDATE",
+};
+
+async function grants() {
+  if (!(await isUp(PORTS.db))) fail("Start the database first: node scripts/local.mjs start");
+  if (!credentials().store) fail("The website's database user is missing. Run: node scripts/local.mjs start");
+  const rights = Object.entries(STORE_RIGHTS).map(([table, right]) => `GRANT ${right} ON sv_dev.${table} TO sv_store@localhost;`);
+  sql(rights.join("\n"));
+  console.log("The website's database user has its rights.");
+}
+
+function writeConfig(name, origin, user, password) {
+  const file = `${ROOT}/backend/${name}`;
   if (existsSync(file)) return;
   const values = {
     APP_ENV: "local",
-    APP_ORIGIN: "http://localhost:3200",
+    APP_ORIGIN: origin,
     DB_HOST: "127.0.0.1",
     DB_PORT: PORTS.db,
     DB_NAME: "sv_dev",
-    DB_USER: "sv_app",
-    DB_PASSWORD: JSON.parse(readFileSync(passwordFile, "utf8")).app,
+    DB_USER: user,
+    DB_PASSWORD: password,
     OTP_SECRET: randomBytes(32).toString("base64url"),
     STORAGE_DIR: `${ROOT}/backend/storage`,
     MEDIA_DIR: `${ROOT}/backend/public/media`,
@@ -251,7 +296,7 @@ function writeConfig() {
   };
   const lines = Object.entries(values).map(([key, value]) => `    '${key}' => ${JSON.stringify(value)},`);
   writeFileSync(file, `<?php\n// Made by scripts/local.mjs for this PC. Every key: config.example.php\nreturn [\n${lines.join("\n")}\n];\n`);
-  console.log("Wrote backend/config.php for this PC.");
+  console.log(`Wrote backend/${name} for this PC.`);
 }
 
 // ---- commands ----
@@ -265,7 +310,11 @@ function ownsApache() {
 async function start() {
   writeSettings();
   await startDatabase();
-  writeConfig();
+  const { app, store } = credentials();
+  writeConfig("config.php", "http://localhost:3200", "sv_app", app);
+  writeConfig("config.website.php", "http://localhost:3100", "sv_store", store);
+  // an Apache from before the website API existed doesn't know its port
+  if (ownsApache() && (await isUp(PORTS.dev)) && !(await isUp(PORTS.website))) await stopApache();
   if (!(await isUp(PORTS.dev))) {
     const check = run(`${xampp}/apache/bin/httpd.exe`, ["-t", "-f", `${LOCAL}/httpd.conf`]);
     if (check.status !== 0) fail(`Apache's settings are wrong:\n${check.stderr}`);
@@ -275,17 +324,20 @@ async function start() {
     fail(`Port ${PORTS.dev} is used by another program. Close it, or change PORTS.dev in scripts/local.mjs and the port in frontend/next.config.ts.`);
   }
   console.log(`  API:        http://localhost:${PORTS.dev}/api/v1/health`);
+  console.log(`  Website API: http://localhost:${PORTS.website}/api/v1/health`);
   console.log(`  phpMyAdmin: http://localhost:${PORTS.dev}/phpmyadmin/  (this PC only)`);
 }
 
-async function stop() {
+async function stopApache() {
   const pidFile = `${LOCAL}/httpd.pid`;
-  if (existsSync(pidFile) && (await isUp(PORTS.dev))) {
-    const pid = Number(readFileSync(pidFile, "utf8"));
-    run("taskkill", ["/PID", pid, "/T", "/F"]);
-    await waitFor(() => !isRunning(pid), "Apache did not stop.");
-    rmSync(pidFile, { force: true });
-  }
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  run("taskkill", ["/PID", pid, "/T", "/F"]);
+  await waitFor(() => !isRunning(pid), "Apache did not stop.");
+  rmSync(pidFile, { force: true });
+}
+
+async function stop() {
+  if (existsSync(`${LOCAL}/httpd.pid`) && (await isUp(PORTS.dev))) await stopApache();
   if (existsSync(`${data}/mysql`) && (await isUp(PORTS.db))) {
     const pid = Number(readFileSync(`${data}/${readdirSync(data).find((name) => name.endsWith(".pid"))}`, "utf8"));
     const args = ["--no-defaults", "-h127.0.0.1", `-P${PORTS.db}`, "-uroot", "shutdown"];
@@ -341,7 +393,8 @@ function site() {
 const [command, ...args] = process.argv.slice(2);
 if (command === "start") await start();
 else if (command === "stop") await stop();
+else if (command === "grants") await grants();
 else if (command === "php") php(args);
 else if (command === "composer") await composer(args);
 else if (command === "site") site();
-else fail("Usage: node scripts/local.mjs start | stop | php <file> | composer <command> | site");
+else fail("Usage: node scripts/local.mjs start | stop | grants | php <file> | composer <command> | site");

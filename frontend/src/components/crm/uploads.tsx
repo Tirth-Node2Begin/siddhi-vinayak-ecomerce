@@ -30,7 +30,6 @@ export const FILES = {
     maxMb: 10,
   },
   CATEGORY_IMAGE: PICTURE,
-  BRAND_LOGO: PICTURE,
   COMPANY_LOGO: {
     accept: "image/png,image/jpeg",
     hint: "PNG or JPG, up to 2 MB",

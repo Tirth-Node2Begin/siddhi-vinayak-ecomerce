@@ -32,8 +32,9 @@ vi.mock("@/lib/crm-api", async (original) => ({
   setProductState: vi.fn(),
   uploadFile: vi.fn(),
 }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams(location.search),
 }));
 vi.mock("@/components/crm/crm-search", () => ({ CrmSearch: () => null }));
@@ -281,14 +282,13 @@ test("without prices.edit prices are read-only; with only prices.edit nothing el
   expect(api.updateProduct).not.toHaveBeenCalled();
 });
 
-test("a new draft: the address follows the name, and after a refused variant it isn't created again", async () => {
+test("a new draft: the address follows the name, a refused variant doesn't create it again, then the list opens", async () => {
   const user = await open(MANAGER, "/crm/products/new/");
   await user.click(screen.getByRole("button", { name: "Add variant" }));
   await user.type(field("Name"), "Test LED Light");
   expect(field("Address on the website").value).toBe("test-led-light");
   await user.click(save());
   await waitFor(() => expect(document.activeElement).toBe(field("Category"))); // the first one that is wrong
-  expect(screen.queryByLabelText("Brand")).toBeNull();
   expect(api.createProduct).not.toHaveBeenCalled();
 
   await choose(user, "Category", "Lighting");
@@ -309,6 +309,7 @@ test("a new draft: the address follows the name, and after a refused variant it 
   expect(screen.getByText("Already saved: the product details.")).toBeTruthy();
   expect(screen.getByText("req_2")).toBeTruthy();
   expect(said.success).not.toHaveBeenCalled();
+  expect(router.replace).not.toHaveBeenCalled();
   expect(location.pathname + location.search).toBe(`/crm/products/view/?id=${PRODUCT_ID}`);
   expect(vi.mocked(api.createProduct).mock.calls[0][0]).toMatchObject({
     slug: "test-led-light",
@@ -325,6 +326,7 @@ test("a new draft: the address follows the name, and after a refused variant it 
   expect(api.updateProduct).not.toHaveBeenCalled();
   expect(vi.mocked(api.createVariant).mock.calls[1][1]).toMatchObject({ sku: "TSL-2", label: "70 W" });
   await waitFor(() => expect(screen.queryByText("Unsaved changes")).toBeNull());
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/crm/products/");
 });
 
 test("a version conflict keeps what was typed; Reload asks, then shows the latest", async () => {
@@ -526,6 +528,7 @@ test("leaving with unsaved changes asks; after saving it doesn't", async () => {
   await user.click(save());
   await waitFor(() => expect(said.success).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByText("Unsaved changes")).toBeNull());
+  expect(router.replace).not.toHaveBeenCalled(); // only after adding one
   const unload = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(false);

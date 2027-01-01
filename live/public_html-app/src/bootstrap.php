@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// Loaded first by the API, page.php, cron and the database scripts. Returns the settings.
+// Loaded first by both APIs, page.php, cron and the database scripts. Returns the settings: those of config.php, or of
+// $configFile when the file that includes this one has set it (website.php).
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -18,4 +19,4 @@ set_error_handler(function (int $level, string $message, string $file, int $line
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 
-return App\Config::fromFile(dirname(__DIR__) . '/config.php');
+return App\Config::fromFile(dirname(__DIR__) . '/' . ($configFile ?? 'config.php'));

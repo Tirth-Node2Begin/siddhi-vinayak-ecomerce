@@ -8,7 +8,7 @@ import { useActionState, useState } from "react";
 
 import { type FormState, login, register } from "@/lib/actions";
 
-import { Field, Password } from "./field";
+import { Field, Mistake, Password } from "./field";
 
 const TABS = [
   { href: "/login", label: "Log in" },
@@ -39,9 +39,7 @@ function Frame({ title, text, state, submit, pending, action, onReset, children 
       <form action={action} onReset={onReset} className="mt-7 grid items-start gap-3.5">
         {next && <input type="hidden" name="next" value={next} />}
         {children}
-        <p role="alert" className="rounded-control border border-red-400/40 bg-red-600/15 px-4 py-3 text-[15px] text-red-400 empty:hidden">
-          {state?.errors.form}
-        </p>
+        <Mistake role="alert" box text={state?.errors.form} />
         <button type="submit" disabled={pending} className="btn btn-red group mt-2 min-h-14 w-full rounded-2xl text-base disabled:opacity-60">
           {pending ? "One moment" : submit}
           <ArrowRight size={18} strokeWidth={2} className="transition-transform group-hover:translate-x-1" />
@@ -78,7 +76,7 @@ export function RegisterForm() {
         <Password state={state} autoComplete="new-password" minLength={8} maxLength={200} onChange={(e) => setPassword(e.target.value)} />
         <div className="mt-2.5 flex items-center gap-1.5 px-1">
           {[1, 2, 3, 4].map((n) => (
-            <span key={n} className={`h-1 flex-1 rounded-full transition-colors ${n <= strength ? (strength === 1 ? "bg-red-400" : "bg-ink") : "bg-line"}`} />
+            <span key={n} className={`h-1 flex-1 rounded-full transition-colors ${n <= strength ? "bg-red-600" : "bg-line"}`} />
           ))}
           <span aria-live="polite" className="w-[150px] text-right text-sm text-ink-3">
             {word}

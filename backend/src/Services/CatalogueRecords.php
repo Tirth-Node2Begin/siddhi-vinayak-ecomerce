@@ -10,11 +10,9 @@ use App\Support\Clock;
 use App\Support\Db;
 use App\Support\Uuid;
 
-/** What the services of products, categories and brands share. Call it inside their transactions. */
+/** What the services of products and categories share. Call it inside their transactions. */
 final class CatalogueRecords
 {
-    private const TABLES = ['PRODUCT' => 'products', 'CATEGORY' => 'categories', 'BRAND' => 'brands'];
-
     public function __construct(private readonly Db $db)
     {
     }
@@ -36,16 +34,13 @@ final class CatalogueRecords
      * this address up.
      *
      * @template T
-     * @param 'PRODUCT'|'CATEGORY'|'BRAND' $entity
+     * @param 'PRODUCT'|'CATEGORY' $entity
      * @param string|null $oldSlug null = a new record
      * @param callable(): T $write
-     * @param string|null $uniqueName for a table where the name is unique too
      * @return T
      */
-    public function writeSlug(string $entity, string $id, ?string $oldSlug, string $slug, callable $write, ?string $uniqueName = null): mixed
+    public function writeSlug(string $entity, string $id, ?string $oldSlug, string $slug, callable $write): mixed
     {
-        $kind = strtolower($entity);
-        $table = self::TABLES[$entity];
         $isDuplicate = false;
         $result = null;
         try {
@@ -54,19 +49,11 @@ final class CatalogueRecords
             $isDuplicate = Db::isDuplicateKey($error) ? true : throw $error;
         }
 
-        $fields = [];
-        // the index names only the first value that is taken; the form shows all of them
-        if ($isDuplicate && $uniqueName !== null && $this->db->value("SELECT 1 FROM $table WHERE name = ? AND id <> ?", [$uniqueName, $id]) !== null) {
-            $fields['name'] = "Another $kind already has this name.";
-        }
         $owner = $slug === $oldSlug ? null
             : $this->db->value('SELECT entityId FROM slug_redirects WHERE entity = ? AND oldSlug = ? FOR UPDATE', [$entity, $slug]);
-        if (($owner !== null && $owner !== $id)
-            || ($isDuplicate && ($fields === [] || $this->db->value("SELECT 1 FROM $table WHERE slug = ? AND id <> ?", [$slug, $id]) !== null))) {
-            $fields['slug'] = "Another $kind already uses this address.";
-        }
-        if ($fields !== []) {
-            throw new AppError('CONFLICT', implode(' ', $fields), ['fields' => $fields]);
+        if ($isDuplicate || ($owner !== null && $owner !== $id)) {
+            $message = 'Another ' . strtolower($entity) . ' already uses this address.';
+            throw new AppError('CONFLICT', $message, ['fields' => ['slug' => $message]]);
         }
 
         if ($oldSlug !== null && $oldSlug !== $slug) {
@@ -103,7 +90,7 @@ final class CatalogueRecords
     }
 
     /**
-     * For a category or brand, where updatedAt is the version: always later than the one before, also when two saves
+     * Where updatedAt is the version: always later than the one before, also when two saves
      * fall in the same millisecond (the API sends no more than that).
      */
     public static function nextUpdatedAt(string $before): \DateTimeImmutable
@@ -112,7 +99,7 @@ final class CatalogueRecords
     }
 
     /**
-     * @param array<string, mixed> $row the locked category or brand
+     * @param array<string, mixed> $row the locked record
      * @param string $updatedAt the version the staff member saw
      */
     public static function assertVersion(string $kind, array $row, string $updatedAt): void
@@ -134,18 +121,17 @@ final class CatalogueRecords
     }
 
     /**
-     * After a new name of a brand or category, or a move. The products themselves did not change, so their version
+     * After a new name of a category, or a move. The products themselves did not change, so their version
      * and updatedAt stay.
      *
-     * @param 'brandId'|'categoryId' $column
-     * @param non-empty-list<string> $ids
+     * @param non-empty-list<string> $categoryIds
      */
-    public function rebuildSearchTexts(string $column, array $ids): void
+    public function rebuildSearchTexts(array $categoryIds): void
     {
         // locked first, so a product that is being edited is read after that edit
         $products = $this->db->all(
-            "SELECT id, name, modelNumber, brandId, categoryId FROM products WHERE $column IN (" . self::marks($ids) . ') ORDER BY id FOR UPDATE',
-            $ids,
+            'SELECT id, name, modelNumber, brandId, categoryId FROM products WHERE categoryId IN (' . self::marks($categoryIds) . ') ORDER BY id FOR UPDATE',
+            $categoryIds,
         );
         foreach (array_chunk($products, 500) as $some) {
             foreach ($this->searchTexts($some) as $id => $text) {

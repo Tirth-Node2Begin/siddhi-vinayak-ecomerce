@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Support\Db;
+use App\Support\Gstin;
 
-/** The local shop has guest buyers only. Never reuse a staff product response here. */
+/** What everyone may see of the catalogue (backend.md §8.4). Every column is named here. Never reuse a staff response. */
 final class StoreCatalogue
 {
     public function __construct(private readonly Db $db)
@@ -27,15 +28,18 @@ final class StoreCatalogue
         // Restrict each collection to the same public products. A sold-out item still has a page.
         $from = 'FROM products p LEFT JOIN brands b ON b.id = p.brandId JOIN categories c ON c.id = p.categoryId';
         $visible = 'p.isPublished = 1 AND p.archivedAt IS NULL';
-        $buyable = 'v.isActive = 1 AND v.customerPricePaise IS NOT NULL';
+        // a product for a quote needs no price, and one that the CRM has must not get out
+        $buyable = "v.isActive = 1 AND (p.sellingMode = 'REQUEST_QUOTE' OR v.customerPricePaise IS NOT NULL)";
+        $price = fn (string $column): string => "IF(p.sellingMode = 'BUY_ONLINE', v.$column, NULL) AS $column";
         $products = $this->db->all(
             "SELECT p.id, p.name, p.slug, p.modelNumber, p.shortDescription, p.description, p.unit, p.gstRateBp,
-                    p.publishedAt, p.isFeatured, COALESCE(b.slug, '') AS brandSlug, c.slug AS categorySlug
-             $from WHERE $visible AND EXISTS (SELECT 1 FROM product_variants v WHERE v.productId = p.id AND $buyable)
+                    p.sellingMode, p.leadTime, p.publishedAt, p.isFeatured, COALESCE(b.slug, '') AS brandSlug,
+                    c.slug AS categorySlug, u.storageKey AS datasheet
+             $from LEFT JOIN uploads u ON u.id = p.datasheetUploadId WHERE $visible AND EXISTS (SELECT 1 FROM product_variants v WHERE v.productId = p.id AND $buyable)
              ORDER BY p.publishedAt DESC, p.id DESC"
         );
         $variants = $this->db->all(
-            "SELECT v.productId, v.id, v.sku, v.label, v.options, v.mrpPaise, v.customerPricePaise,
+            "SELECT v.productId, v.id, v.sku, v.label, v.options, {$price('mrpPaise')}, {$price('customerPricePaise')},
                     v.stockOnHand, v.lowStockLevel
              $from JOIN product_variants v ON v.productId = p.id
              WHERE $visible AND $buyable ORDER BY v.productId, v.sortOrder, v.sku"
@@ -54,6 +58,7 @@ final class StoreCatalogue
 
         $byId = [];
         foreach ($products as $product) {
+            $product['datasheet'] = $product['datasheet'] === null ? null : "/media/{$product['datasheet']}";
             $byId[$product['id']] = $product + ['variants' => [], 'gallery' => [], 'specs' => []];
         }
         foreach ($variants as $variant) {
@@ -79,11 +84,22 @@ final class StoreCatalogue
                 $byId[$id]['specs'][] = ['name' => $spec['name'], 'value' => $spec['value']];
             }
         }
+        $company = SettingsService::read($this->db, 'company');
+        $address = $company['address'];
+
         return [
             'categories' => $categories,
             'brands' => $brands,
             'products' => array_values(array_filter($byId, fn (array $p) => $p['variants'] && $p['gallery'])),
             'customerDisplay' => SettingsService::read($this->db, 'pricing')['customerDisplay'],
+            // named one by one: the bank details are in there too
+            'company' => [
+                'name' => $company['legalName'],
+                'phone' => $company['phone'],
+                'email' => $company['email'],
+                'address' => implode(', ', array_filter([$address['line1'], $address['line2'], $address['city']]))
+                    . ', ' . (Gstin::STATES[$company['stateCode']] ?? '') . " {$address['pincode']}",
+            ],
         ];
     }
 }

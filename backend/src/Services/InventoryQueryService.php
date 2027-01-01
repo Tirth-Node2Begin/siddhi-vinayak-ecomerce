@@ -34,7 +34,7 @@ final class InventoryQueryService
     }
 
     /**
-     * @param array{q: ?string, category: ?string, brand: ?string, stock: ?string, active: bool, sort: string, page: int, pageSize: int} $query
+     * @param array{q: ?string, category: ?string, stock: ?string, active: bool, sort: string, page: int, pageSize: int} $query
      * @return array{items: list<array<string, mixed>>, page: int, pageSize: int, total: int, counts: array{low: int, out: int}}
      */
     public function list(StaffActor $actor, array $query): array
@@ -49,10 +49,6 @@ final class InventoryQueryService
         if ($query['category'] !== null) {
             $where[] = '(c.id = ? OR c.parentId = ?)';
             array_push($params, $query['category'], $query['category']);
-        }
-        if ($query['brand'] !== null) {
-            $where[] = 'p.brandId = ?';
-            $params[] = $query['brand'];
         }
         if ($query['stock'] !== null) {
             $where[] = self::STOCK[$query['stock']];
@@ -146,7 +142,7 @@ final class InventoryQueryService
 
         return $this->db->all(
             'SELECT v.id, v.sku, v.label AS variantLabel, p.id AS productId, p.name AS productName, p.modelNumber,
-                b.name AS brandName, c.name AS categoryName, p.unit, p.gstRateBp, v.stockOnHand, v.lowStockLevel,
+                c.name AS categoryName, p.unit, p.gstRateBp, v.stockOnHand, v.lowStockLevel,
                 CASE WHEN NOT ' . self::CURRENT . " THEN 'DISCONTINUED' WHEN " . self::OUT . " THEN 'OUT'
                     WHEN " . self::LOW . " THEN 'LOW' ELSE 'IN_STOCK' END AS status$cost
              " . self::FROM . " WHERE $where",

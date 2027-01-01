@@ -51,7 +51,7 @@ final class SeedTest extends TestCase
             array_column($this->db->all('SELECT `key` FROM settings ORDER BY `key`'), 'key'),
         );
         self::assertSame(
-            ['INVOICE:' . Clock::financialYear(Clock::now()) => 1, 'ORDER' => 1, 'PURCHASE' => 1],
+            ['ENQUIRY' => 1, 'INVOICE:' . Clock::financialYear(Clock::now()) => 1, 'ORDER' => 1, 'PURCHASE' => 1],
             array_column($this->db->all('SELECT `key`, nextValue FROM document_sequences ORDER BY `key`'), 'nextValue', 'key'),
         );
         self::assertSame(

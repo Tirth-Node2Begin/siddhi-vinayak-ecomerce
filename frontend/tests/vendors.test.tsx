@@ -142,7 +142,7 @@ test("without the right nothing is asked for", async () => {
   expect(api.getVendor).not.toHaveBeenCalled();
 });
 
-test("add: a taken GSTIN lands on its field, a repeat has the same key, and the new vendor opens", async () => {
+test("add: a taken GSTIN lands on its field, a repeat has the same key, and the list opens", async () => {
   const user = userEvent.setup();
   vi.mocked(api.createVendor)
     .mockRejectedValueOnce(new ApiError(0, { code: "NETWORK", message: "No connection." }))
@@ -160,7 +160,7 @@ test("add: a taken GSTIN lands on its field, a repeat has the same key, and the 
 
   await user.clear(field("GSTIN"));
   await user.click(button("Save vendor"));
-  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/crm/vendors/view/?id=v2"));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/crm/vendors/"));
   const calls = vi.mocked(api.createVendor).mock.calls;
   expect(calls).toHaveLength(3);
   expect(calls[1]).toEqual(calls[0]);

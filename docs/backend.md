@@ -5,35 +5,24 @@ The core PHP API, business logic, scheduled jobs and integrations. This document
 - [frontend.md](frontend.md): screens, routes and what each one calls;
 - [database.md](database.md): tables, constraints and transactions.
 
-Last updated: 26 Dec 2026.
+Last updated: 1 Jan 2027.
 
 ---
 
 ## 1. Overview
 
+The [website integration prompt](storefront-integration-prompt.md) defines the target architecture. Ports below are for development. Each PHP API has its own routes, sessions and database account. Both use one schema and migration history. Check the registered routes for current endpoint coverage: `src/website-routes.php` and `src/routes.php`. The order of the work is in [website-crm-integration-plan.md](website-crm-integration-plan.md).
+
 ```mermaid
-flowchart TB
-  browser["Browser (store / CRM)"] -->|HTTPS, same origin| apache
-  razorpay["Razorpay<br/>Payment webhooks"] --> api
-
-  subgraph host["Bluehost"]
-    apache["Apache + PHP 8.2+"] --> site["public_html/<br/>Static Next.js export (no Node.js)"]
-    apache --> pages["page.php<br/>Product, category and brand pages"]
-    apache --> api["api/index.php<br/>API router"]
-    cron["cPanel cron<br/>Every 15 minutes"] --> jobs["cron/run.php"]
-    pages --> services["PHP services"]
-    api --> services
-    jobs --> services
-    services --> pdo["PDO"]
-    services --> privateFiles["Private storage<br/>/home/&lt;user&gt;/public_html-app/storage"]
-    services --> publicFiles["Public files<br/>public_html/media/"]
-  end
-
-  pdo --> db[("MySQL")]
-  services --> messages["SMS and email"]
+flowchart LR
+  site["Website 3100"] --> store["Website PHP API 8084"]
+  staff["CRM 3200"] --> crm["CRM PHP API 8083"]
+  store --> rules["Shared PHP business rules"]
+  crm --> rules
+  rules --> db[("One MySQL database")]
 ```
 
-- **One repository, two parts.** `frontend/` is the static Next.js site; `backend/` is the core PHP API under `/api/v1` (no framework).
+- **Two applications.** Apache serves the static website at `/` and the CRM at `/crm/`. It directs buyer routes, public catalogue pages and payment webhooks to the website backend, and staff routes to the CRM backend. Both use the existing public media and private file storage rules.
 - **No worker process.** Shared hosting doesn't keep programs running, so cPanel cron starts a PHP script that uses the same services and database.
 - **Services are the only door to data.** API requests, `page.php` and cron scripts all call services. Permission checks, validation and business rules live there, so no entry point can skip them.
 
@@ -53,7 +42,7 @@ flowchart TB
 | Payments | **Razorpay** Orders API + Checkout + webhooks, called with cURL |
 | SMS | **MSG91** (or another Indian provider) with DLT-registered templates, called with cURL |
 | Email | **PHPMailer** over SMTP |
-| File storage | Folders on the server; private ones outside `public_html` (7.10) |
+| File storage | Folders on the server; private ones are closed to the web (7.10) |
 | Image processing | **GD** (re-encode, strip EXIF/GPS, resize) |
 | File type detection | `finfo` (reads the file's content) |
 | PDF (invoice, packing slip) | **Dompdf** |
@@ -68,15 +57,18 @@ Only two libraries go to the server: PHPMailer and Dompdf, installed with Compos
 
 ```
 backend/
-  public/                    # the only part copied into public_html
+  public/                    # the web root of the CRM and the staff API
     .htaccess                # HTTPS, one host name, security headers, caching, clean URLs
     page.php  sitemap.php    # public product/category/brand pages (7.16)
     api/index.php  api/.htaccess
     media/.htaccess          # switches PHP off in the uploads folder
+  public-website/            # the web root of the website API: api/index.php and .htaccess
   src/
     api.php  bootstrap.php   # answers one request; loads classes and settings
+    website.php              # the same for the website API, with config.website.php and website-routes.php
     App.php  Config.php      # makes the shared objects; reads and checks config.php
-    routes.php               # every endpoint: access, validator, handler
+    routes.php               # every endpoint of the staff API: access, validator, handler
+    website-routes.php       # every endpoint of the website API
     Http/                    # Router, Request, Response, AppError, Origin, RateLimit, Idempotency
     Auth/                    # StaffSessions, StaffActor, StoreSessions, Viewer, Cookies, Passwords, Otp
     Rbac/Permissions.php     # the list, and the starting roles
@@ -91,13 +83,15 @@ backend/
   database/
     migrations/              # 001_tables.sql, 002_rules.sql, …
     migrate.php  seed.php  seed-demo.php
+    import-instagram.php     # confirmed rows of instagram/leads.csv → draft products
+                             # (instagram-catalogue.md, "How a lead becomes a product")
   storage/                   # private files, logs (git-ignored)
   tests/
   composer.json  config.example.php
 shared-tests/                # example values run by both PHPUnit and Vitest
 ```
 
-- **Nothing outside `backend/public/` ever goes into `public_html`.** On the server the rest lives next to the website's folder and has its name plus `-app`: `public_html/` → `public_html-app/`. The two PHP files in `backend/public/` look for it there and nowhere else, so a staging site can never run on the live shop's code and database (§16).
+- **Only `backend/public/` opens in a browser.** On the server the rest is in the folder `backend/` of the same site, and two `.htaccess` files close it (§16). `api/index.php` looks for it there first, so a staging site can never run on the live shop's code and database.
 - Every PHP file starts with `declare(strict_types=1);`.
 
 ---
@@ -241,9 +235,10 @@ How it works:
 | Sign-up / application uploads | 20 per hour | verification token or session |
 | `POST /store/orders` | 10 per 10 min | user |
 | `GET /store/search/suggest` | 60 per min | IP |
+| `POST /store/enquiries` | 5 per hour per mobile; 20 per hour per IP | mobile, IP |
 | Everything else | 300 per min per session (600 for staff) | session or IP |
 
-- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front.
+- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front. With `next dev` or `next start` forwarding `/api`, every visitor has the address of that server and shares one limit, so on the live site the web server must send `/api` to PHP itself.
 - **Counters are saved on their own** (rate limits, failed logins, wrong OTP tries), outside the business transaction, so a rollback can't undo them.
 
 **Account lockout:** after 5 failed logins in a row, the account is locked for 15 minutes. Successful login resets the counter. For a staff account the transaction that locks it also puts one `account.locked` email per address into the outbox (7.12).
@@ -377,8 +372,8 @@ Defined once in `backend/src/Rbac/Permissions.php`, seeded into `permissions` ([
 | Key | Allows |
 |---|---|
 | `dashboard.view` | See the dashboard (tiles are filtered by the other permissions) |
-| `catalog.view` | View products, categories, brands, stock and stock history |
-| `catalog.edit` | Create and edit products, variants (not prices), images, specs, categories and brands; publish, unpublish and archive |
+| `catalog.view` | View products, categories, stock and stock history |
+| `catalog.edit` | Create and edit products, variants (not prices), images, specs and categories; publish, unpublish and archive |
 | `prices.edit` | Set MRP, customer price and retailer price |
 | `cost_price.view` | See `costPricePaise` on products and inventory. Without it, the field is **removed from responses**, not just hidden. |
 | `stock.adjust` | Manual stock adjustments |
@@ -387,6 +382,8 @@ Defined once in `backend/src/Rbac/Permissions.php`, seeded into `permissions` ([
 | `orders.view` | View orders, invoices and packing slips |
 | `orders.update_status` | Move orders forward, add or correct delivery details, add notes, record returns |
 | `orders.cancel` | Cancel orders |
+| `enquiries.view` | View messages and quote requests from the website |
+| `enquiries.manage` | Change their status, give them to someone and add notes |
 | `payments.record` | Record payments received (COD / bank transfer) and refunds |
 | `customers.view` | View customers, retailers, retailer documents and review history |
 | `retailers.approve` | Approve, reject, suspend and re-activate retailers |
@@ -653,7 +650,7 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
 | `RETAILER_DOCUMENT` | PDF, JPEG, PNG | 5 MB | private | `verification` (sign-up) or `application` (re-submit) | `customers.view` |
 | `PRODUCT_IMAGE` | JPEG, PNG, WebP | 10 MB | public | `catalog.edit` | everyone |
 | `PRODUCT_DATASHEET` | PDF | 10 MB | public | `catalog.edit` | everyone |
-| `CATEGORY_IMAGE`, `BRAND_LOGO` | JPEG, PNG, WebP (**no SVG**: it can carry script) | 5 MB | public | `catalog.edit` | everyone |
+| `CATEGORY_IMAGE` | JPEG, PNG, WebP (**no SVG**: it can carry script) | 5 MB | public | `catalog.edit` | everyone |
 | `PURCHASE_INVOICE` | PDF, JPEG, PNG | 10 MB | private | `purchases.manage` | `purchases.view` |
 | `DELIVERY_PROOF` | JPEG, PNG | 10 MB | private | `orders.update_status` | `orders.view` |
 | `INVOICE_PDF` | made by the server | — | private | server | `orders.view`; the buyer of that order |
@@ -665,7 +662,7 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
    - **Product images** are saved as WebP in four files, 320, 640, 960 and 1600 px wide (`{uuid}-640.webp`), for the frontend's image loader. A smaller photo is never enlarged, but all four files still exist.
 3. **PDFs** must start with `%PDF-`.
 4. Compute the SHA-256.
-5. Store as `{purpose}/{yyyy}/{mm}/{uuid}.{ext}`, for example `retailer-document/2026/12/0193f….jpg`: private files under `public_html-app/storage/private/`, public ones under `public_html/media/`, where PHP is switched off. This path is `uploads.storageKey`. For a product photo it ends in `{uuid}.webp`, which stands for the four files with a width in their names. The original file name is kept only as metadata.
+5. Store as `{purpose}/{yyyy}/{mm}/{uuid}.{ext}`, for example `retailer-document/2026/12/0193f….jpg`: private files under `backend/storage/private/`, public ones under `media/`, where PHP is switched off. This path is `uploads.storageKey`. For a product photo it ends in `{uuid}.webp`, which stands for the four files with a width in their names. The original file name is kept only as metadata.
 6. Create an `uploads` row with `status = TEMP` and `expiresAt = now + 24 h`.
 7. When a record links the file (product images, a retailer submission, a purchase), the row turns `ATTACHED` in that same transaction.
 
@@ -739,6 +736,7 @@ Built so far: putting the messages about a retailer's status and about a locked 
 
 - SMS text must match the DLT-approved templates word for word, and email templates are plain and readable.
 - Turning SMS or WhatsApp off is controlled by `settings.notifications` (info.md Q7). WhatsApp (Meta template messages) is phase 2.
+- The CRM has no screen for these settings since 1 Jan 2027. The saved values apply, and `PUT /crm/settings/notifications` still changes them. So nobody can change the staff alert emails in the CRM itself.
 
 ### 7.13 Activity log (`AuditService.php`)
 Written in the same transaction as the change, with `before` and `after` showing only the changed fields.
@@ -747,7 +745,7 @@ Written in the same transaction as the change, with `before` and `after` showing
 |---|---|
 | Prices | `variant.prices_changed` |
 | Products | `product.created`, `product.updated` (also photos, specifications and datasheet), `product.published`, `product.unpublished`, `product.archived`, `product.restored`, `variant.created`, `variant.updated` |
-| Categories and brands | `category.created`, `category.updated`, `category.deleted`, `brand.created`, `brand.updated`, `brand.deactivated`, `brand.reactivated` |
+| Categories | `category.created`, `category.updated`, `category.deleted`. Entries `brand.…` from before 1 Jan 2027 stay, and can still be read |
 | Stock and purchases | `stock.adjusted`, `purchase.created`, `purchase.updated`, `purchase.received`, `purchase.cancelled` |
 | Vendors | `vendor.created`, `vendor.updated`, `vendor.deactivated`, `vendor.reactivated` |
 | Retailers | `retailer.approved`, `retailer.rejected`, `retailer.suspended`, `retailer.reactivated` |
@@ -795,6 +793,13 @@ Built so far: title, description and canonical. Open Graph tags, JSON-LD and the
 
 `/sitemap.xml` goes to `sitemap.php`, which lists published products, categories, brands and the fixed pages.
 
+### 7.17 Enquiries (`EnquiryService.php`)
+
+- The website API receives: a contact message, or with a `productId` a quote request. The server copies the product name, variant, SKU and unit into the row and takes the number `ENQ-000001`. It never moves stock.
+- Only a published product and an active variant of it are accepted. Sending the same key twice gives one enquiry.
+- The staff API lists and changes them. A change of status, person or a note adds an `enquiry_events` row. `PATCH` needs the `updatedAt` that the page shows, so two people can't overwrite each other.
+- Nobody gets an email about a new enquiry yet: staff look at the list.
+
 ---
 
 ## 8. API endpoints
@@ -831,7 +836,16 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 | PUT | `/retailer-application` | application (only when `REJECTED`) | Edited fields + `documents` with replacement upload IDs | Re-submits the application (back to `PENDING`) |
 | POST | `/retailer-application/uploads` | application | multipart `{ file, kind }` | Uploads a replacement document |
 
-### 8.4 Catalogue (`/store`)
+### 8.4 Catalogue and enquiries (`/store`)
+
+Built so far, on the website API only:
+
+| Method | Path | Access | Body | What it does |
+|---|---|---|---|---|
+| GET | `/store/catalogue` | public | — | Everything the website shows: categories, brands, published products with active variants, photos and specifications, the price display setting and the company's contact details. Prices are ex-GST paise, and `null` for a product sold by quote. |
+| POST | `/store/enquiries` 🔁 | public | `{ name, mobile, email?, message, productId?, variantId?, quantity? }` | Saves a message or quote request. Returns `{ enquiryNumber }` |
+
+Planned, for when the catalogue is too large to send at once:
 
 | Method | Path | Access | Query | What it does |
 |---|---|---|---|---|
@@ -901,7 +915,7 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/products` | `staff:catalog.view` | `q`, `category`, `brand` (IDs), `state` (`published` \| `draft` \| `archived`), `page`, `pageSize`, `sort` (`updatedAt` or `name`) | Product list. Without `state`, archived products are left out. |
+| GET | `/crm/products` | `staff:catalog.view` | `q`, `category` (ID), `state` (`published` \| `draft` \| `archived`), `page`, `pageSize`, `sort` (`updatedAt` or `name`) | Product list. Without `state`, archived products are left out. |
 | POST | `/crm/products` 🔁 | `staff:catalog.edit` | `{ name, slug?, brandId?, categoryId, modelNumber?, shortDescription?, description?, hsnCode, gstRateBp, unit, datasheetUploadId? }` | Creates a draft product |
 | GET | `/crm/products/{id}` | `staff:catalog.view` | — | Full product with variants. `costPricePaise` only with `cost_price.view`. |
 | PATCH | `/crm/products/{id}` | `staff:catalog.edit` | `{ version, …fields }` | Edits product fields |
@@ -918,17 +932,14 @@ The dashboard answer. `period` changes only `sales`; all other parts are "now":
 | POST | `/crm/categories` 🔁 | `staff:catalog.edit` | `{ name, slug?, parentId?, description?, imageUploadId?, sortOrder? }` | Adds a category |
 | PATCH | `/crm/categories/{id}` | `staff:catalog.edit` | `{ updatedAt, …fields }` | Edits or moves; an old slug is kept as a redirect |
 | DELETE | `/crm/categories/{id}` | `staff:catalog.edit` | — | Only if it has no products in any state and no subcategories |
-| GET | `/crm/brands` | `staff:catalog.view` | — | The complete brand list |
 | GET | `/crm/gst-rates` | `staff:catalog.view` | — | The GST rates from `settings.pricing.allowedGstRatesBp` |
-| POST | `/crm/brands` 🔁 | `staff:catalog.edit` | `{ name, slug?, logoUploadId? }` | Adds a brand |
-| PATCH | `/crm/brands/{id}` | `staff:catalog.edit` | `{ updatedAt, …fields }`, also `isActive` | Edits, deactivates or reactivates a brand |
 | POST | `/crm/uploads` | staff with the upload permission for `purpose` (7.10) | multipart `{ file, purpose }` | Uploads a file and returns `{ uploadId, url? }` (`url` only for public files) |
 | GET | `/crm/files/{uploadId}` | staff with the view permission for the file's purpose (7.10) | `download` | Sends the file |
 
 **Built so far:** everything above.
 
 How the product endpoints behave:
-- **Answers:** a change answers `{ id, version }` of the row it wrote. The categories, brands and GST rates come as `{ items: […] }`.
+- **Answers:** a change answers `{ id, version }` of the row it wrote. The categories and GST rates come as `{ items: […] }`.
 - **Versions:** product changes raise the product's `version`; variant changes raise the variant's. Every variant change also sets the product's `updatedAt`, `updatedById` and `searchText`. `VERSION_CONFLICT` always names the product's last change.
 - **One at a time:** every change locks the product row first, so publishing and switching off a variant at the same moment can't leave an incomplete product on the website.
 - **Published products** go through the publish check after every change. If it fails, nothing is saved.
@@ -937,24 +948,25 @@ How the product endpoints behave:
 - **Slugs:** an address that another product had before is refused. Taking back a product's own old address removes its redirect.
 - **Files:** a photo or datasheet must already belong to the product, or be a fresh upload of the same staff member with the right purpose. One that is removed becomes `TEMP` and expires at once, for the clean-up job.
 - `publishedAt` is the first publication and stays when the product is hidden.
-- **Category and brand of a product:** a new choice must be active, and so must the category above it. What is already saved may stay. The editor offers the same choices.
+- **Category of a product:** a new choice must be active, and so must the category above it. What is already saved may stay. The editor offers the same choices.
+- **Brand of a product:** the CRM had brands until 1 Jan 2027. Their pages, the three `/crm/brands` endpoints, the brand filters and the logo upload were removed at the client's request; the code is in git before that day. The `brands` table stays, because products, the website and old log entries use it. A product keeps its brand when staff save it, and staff can't change it. The two product endpoints still take a `brandId` of an active brand, but no CRM page sends one. The search still finds products by brand.
 
-How the category and brand endpoints behave (`CategoryService.php`, `BrandService.php`):
-- **Rows:** both have `id`, `name`, `slug`, `isActive`, `productCount`, `archivedCount` and `updatedAt`. A category also has `parentId`, `description`, `sortOrder` and `image`, a brand has `logo` (each `{ uploadId, url }` or null). There is no query: the CRM pages search, filter and page through the complete list in the browser, and the product editor and filters use the same answer.
-- **Counts:** `productCount` is drafts and published products, `archivedCount` the archived ones. A main category includes its subcategories. So both are the totals of `/crm/products?category=…` (or `brand=…`) without a state and with `state=archived`.
+How the category endpoints behave (`CategoryService.php`):
+- **Rows:** `id`, `parentId`, `name`, `slug`, `description`, `sortOrder`, `isActive`, `image` (`{ uploadId, url }` or null), `productCount`, `archivedCount` and `updatedAt`. There is no query: the CRM page searches, filters and pages through the complete list in the browser, and the product editor and filters use the same answer.
+- **Counts:** `productCount` is drafts and published products, `archivedCount` the archived ones. A main category includes its subcategories. So both are the totals of `/crm/products?category=…` without a state and with `state=archived`.
 - **Answers:** a change answers `{ id, updatedAt }`, a deletion `{ id }`. `updatedAt` is the version: an edit based on an older one gets `409 VERSION_CONFLICT`. Making the same change again after a lost answer does too.
 - **Two levels:** a parent must exist, be a main category and, when newly chosen, be active. A category with subcategories stays at the top. All category changes lock the whole table first, so two moves at the same moment can't make a circle or a third level.
 - **Deleting a category** counts again inside the transaction. The refusal is `409 CONFLICT` with `blocking: { products, archivedProducts, children }`. A product that is being saved with this category at the same moment either blocks the deletion or is refused. Its picture is released and its old addresses are removed.
-- **Addresses:** the same rules as for products, separately for categories and for brands. **Brand names** are unique whatever their capitals and accents, by the database's own comparison.
+- **Addresses:** the same rules as for products. A category and a product may have the same one.
 - **Pictures:** the new one is attached and the old one released in the same transaction as the change. The browser gets the public address.
-- **Search:** renaming a brand, or renaming or moving a category, rebuilds `searchText` of its products, also below a renamed main category. The products' `version` and `updatedAt` stay as they are.
+- **Search:** renaming or moving a category rebuilds `searchText` of its products, also below a renamed main category. The products' `version` and `updatedAt` stay as they are.
 - A category has no active switch here. An inactive one can only come from the database. Its subcategories count as inactive in the CRM, but keep their public page while they are active themselves (7.16).
 
 ### 8.9 CRM: inventory, vendors and purchases
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
-| GET | `/crm/inventory` | `staff:catalog.view` | `q`, `category`, `brand` (IDs), `stock` (`low` \| `out`), `active` (`true`), `page`, `pageSize`, `sort` (`name`, `sku` or `stockOnHand`) | Stock per variant, and `counts` for the dashboard |
+| GET | `/crm/inventory` | `staff:catalog.view` | `q`, `category` (ID), `stock` (`low` \| `out`), `active` (`true`), `page`, `pageSize`, `sort` (`name`, `sku` or `stockOnHand`) | Stock per variant, and `counts` for the dashboard |
 | GET | `/crm/inventory/{id}/movements` | `staff:catalog.view` | `page`, `from`, `to`, `type` | Stock history, with the variant itself |
 | POST | `/crm/inventory/adjustments` 🔁 | `staff:stock.adjust` | `{ variantId, quantityChange, reason, note? }` | Manual adjustment |
 | GET | `/crm/vendors` | `staff:purchases.view` | `q`, `active` (`true` \| `false`), `page`, `pageSize` | Vendor list |
@@ -1063,6 +1075,14 @@ Notes:
 | Method | Path | Access | What it does |
 |---|---|---|---|
 | POST | `/webhooks/razorpay` | signature | `payment.captured`, `order.paid`, `payment.failed`, `refund.processed` (7.5) |
+
+### 8.14 CRM: enquiries
+
+| Method | Path | Permission | Body / query | What it does |
+|---|---|---|---|---|
+| GET | `/crm/enquiries` | `enquiries.view` | filters, `page` | List |
+| GET | `/crm/enquiries/{id}` | `enquiries.view` | — | The enquiry with its history |
+| PATCH | `/crm/enquiries/{id}` | `enquiries.manage` | changed fields, `updatedAt` | Status, assigned person, note |
 
 ---
 
@@ -1193,7 +1213,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 | **Razorpay** | Test keys on local and staging, live keys on production. Turn on automatic capture. Webhook URL `https://siddhivinayak.cloud/api/v1/webhooks/razorpay` with events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed` and its own secret. The policy pages (frontend.md §5.1) must be live before activation. |
 | **SMS (MSG91 or similar)** | DLT entity + sender ID + templates for every SMS template in 7.12. OTP route set to transactional. |
 | **Email** | Sender `no-reply@siddhivinayak.cloud` with SPF, DKIM and DMARC records on the domain. SPF must include the server that sends. The domain is registered at Hostinger: when its DNS is pointed to Bluehost, keep the existing MX, SPF and DKIM records or email stops. Replies go to `info@siddhivinayak.cloud`. |
-| **Storage** | Private files in `/home/<user>/public_html-app/storage/`, public photos and datasheets in `public_html/media/`. No outside service and no CDN. |
+| **Storage** | Private files in `crm-live/backend/storage/`, which is closed to the web, and public photos and datasheets in `crm-live/media/`. No outside service and no CDN. |
 
 ---
 
@@ -1214,7 +1234,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 - [ ] **Uploads:**
   - [ ] type is checked by content and size is capped;
   - [ ] images are re-encoded and SVG is never accepted;
-  - [ ] private files are outside `public_html` and opened only through the permission-checked PHP endpoint;
+  - [ ] private files are closed to the web and opened only through the permission-checked PHP endpoint;
   - [ ] PHP doesn't run inside `media/`.
 - [ ] **Payments:**
   - [ ] the signature is verified both in the browser callback and in the webhook;
@@ -1225,7 +1245,7 @@ The last run time and failure count of each job are kept in a small file in `sto
   - [ ] `expectedTotalPaise` protects buyers from surprise totals;
   - [ ] stock is decremented with conditional updates.
 - [ ] **Append-only records:** `audit_logs` and `stock_movements` are protected by triggers that refuse UPDATE and DELETE (database.md §7).
-- [ ] **Security headers** (set in `public_html/.htaccess`):
+- [ ] **Security headers** (set in `crm-live/.htaccess`):
   - [ ] `Strict-Transport-Security`;
   - [ ] `Content-Security-Policy` (below);
   - [ ] `X-Content-Type-Options: nosniff`;
@@ -1245,7 +1265,7 @@ The last run time and failure count of each job are kept in a small file in `sto
   - Check the Razorpay addresses in test mode.
 - [ ] **Logs** never contain passwords, OTPs, tokens, full PAN or full GSTIN of individuals, or card/UPI details. PAN is masked (`ABCDE****F`). For MySQL errors, log only the error number because messages can repeat submitted values.
 - [ ] **Secrets:**
-  - [ ] they live only in `config.php`, outside `public_html` and not in the repo;
+  - [ ] they live only in the `.env` of each server folder, which `.htaccess` closes, and not in the repo;
   - [ ] each environment has its own;
   - [ ] live Razorpay keys exist only on production.
 - [ ] **Dependencies:** `npm audit` and `composer audit` run before each release.
@@ -1255,7 +1275,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 
 ## 13. Logs and monitoring
 
-- **JSON lines** in `public_html-app/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error records its class, code, location and stack without arguments. Omit raw exception text and SQL values. The activity log removes credential fields from nested before and after snapshots.
+- **JSON lines** in `backend/storage/logs/`, one file per day, kept 30 days. Each request logs `{ requestId, method, route, status, ms, actor: "user:<id>" | "staff:<id>" | "visitor" }`, and each error records its class, code, location and stack without arguments. Omit raw exception text and SQL values. The activity log removes credential fields from nested before and after snapshots.
 - An uptime check on `/api/v1/health` every minute, with alerts to the owner's email and phone.
 - The staff alert email (`settings.notifications.staffAlertEmails`) receives job failures, payments needing a refund, and reconcile mismatches.
 
@@ -1263,7 +1283,7 @@ The last run time and failure count of each job are kept in a small file in `sto
 
 ## 14. Configuration (`config.php`)
 
-`/home/<user>/public_html-app/config.php` returns a PHP array. It is outside `public_html`, never in git, and different on each environment. `config.example.php` in the repo lists every key the code uses so far, without values; the Razorpay, SMS and mail keys join it with the steps that need them.
+On the server the settings are in a file `.env` in each of the two folders, and `backend/config.php` (`scripts/live/config.php`) reads it. On a PC, `scripts/local.mjs` writes `config.php` with the values in it. Both are never in git, and different on each environment. `config.example.php` and the templates `scripts/live/crm.env` and `scripts/live/website.env` list every key the code uses so far; the Razorpay, SMS and mail keys join them with the steps that need them.
 
 | Key | Example / note |
 |---|---|
@@ -1274,10 +1294,11 @@ The last run time and failure count of each job are kept in a small file in `sto
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Test or live keys per environment. Only the key ID reaches the browser, in the order answer (7.4). |
 | `SMS_PROVIDER_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_IDS` | DLT sender and template IDs |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Mailbox that sends |
-| `STORAGE_DIR`, `MEDIA_DIR` | Private and public file folders |
+| `STORAGE_DIR`, `MEDIA_DIR` | Private and public file folders. If left out on the server: `backend/storage/` and `media/` in the same folder |
 | `SEED_OWNER_EMAIL`, `SEED_OWNER_NAME` | First Owner (starting data only) |
 | `LOG_LEVEL` | `info` in production |
 
+- **The website has its own settings**, in `website-live/.env` and on a PC in `config.website.php`, with the same keys: `APP_ORIGIN` is the website's address, and `DB_USER` is `sv_store` ([database.md §7.1](database.md)). Its Node.js program reads the same `.env`, which adds `PORT`, `SESSION_SECRET`, `LOGIN_EMAIL`, `LOGIN_PASSWORD` and `LOGIN_NAME`.
 - The file is checked when it loads. If a value is missing or wrong, the API answers `500` and the log names the key.
 - The `sv_owner` password is not stored on the server. `migrate.php` and `seed.php` ask for it, or read it from the environment variable `DB_OWNER_PASSWORD`.
 - The frontend has no secrets and no configuration of its own: it calls `/api/v1` on the same domain.
@@ -1302,40 +1323,64 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 
 ## 16. Deployment
 
-**Target:** Bluehost shared web hosting, managed in cPanel. Nothing on the server needs Node.js or Docker.
+**Target:** Bluehost shared web hosting, managed in cPanel, for the CRM and the PHP APIs. They need no Node.js or Docker. The website (`storefront/`) does need a Node.js server, which shared hosting doesn't have. Where it will run is still open ([website-crm-integration-plan.md §5](website-crm-integration-plan.md)).
 
-**Where things go:**
+`node scripts/build-live.mjs` makes two folders. Each is the whole web root (Document Root) of its own address:
 
-| On the server | What |
-|---|---|
-| `public_html/` | The built site (`frontend/out/`) and `backend/public/` |
-| `public_html/media/` | Uploaded product photos and datasheets |
-| `/home/<user>/public_html-app/` | The rest of `backend/`, `config.php`, private files, logs |
-| `/home/<user>/staging/` and `/home/<user>/staging-app/` | The same two folders for the staging site |
+```mermaid
+flowchart LR
+  staff([Staff]) --> crm
+  shopper([Shopper]) --> web
+  subgraph crm["crm-live/"]
+    c1[".htaccess"] --> c2["crm/, _next/<br/>built pages"]
+    c1 --> c3["api/"] --> c4["backend/<br/>closed"]
+    c1 --> c5["media/<br/>photos"]
+  end
+  subgraph web["website-live/"]
+    w1[".htaccess"] --> w2["app.js, server/<br/>Node.js, closed"]
+    w1 --> w3["api/"] --> w4["backend/<br/>closed"]
+    w1 --> w5["media<br/>link"]
+  end
+  w2 --> w3
+  w5 -.-> c5
+  c4 --> db[("One MySQL database")]
+  w4 --> db
+```
 
-`node scripts/build-live.mjs` puts both folders together in `live/`, as `live/public_html/` and `live/public_html-app/`. `live/` is in git, without `config.php`, uploads, private files and logs. Change the source and rebuild; never edit `live/` by hand.
+| In the folder | `crm-live/` | `website-live/` |
+|---|---|---|
+| `.env` | The settings (§14). Made once, with fresh secrets; a rebuild never changes it | The same, for PHP and Node.js together |
+| `.htaccess` | `backend/public/.htaccess` | `scripts/live/website.htaccess` |
+| Pages | `crm/`, `_next/`: plain files. The start page opens `/crm/` | `app.js` starts the program in `server/`, which runs without `npm install` and holds the photo tools for Linux (x64) |
+| `api/`, `backend/` | The staff API | The website API. Without `database/`: migrations run from the CRM's folder |
+| `media/` | Uploaded photos and datasheets | A link to the CRM's `media/`, made by `app.js` |
+| Made on the server | `media/*`, `backend/storage/*` | `data/`, `backend/storage/*` |
 
-- **The `-app` folder must never be inside a website's folder**, or its private files could be opened by address. So when you make the staging subdomain in cPanel, set its Document Root to `staging`, next to `public_html` and not in it. Check that field before the first upload: cPanel may suggest a folder inside `public_html`.
-- `backend/.htaccess` refuses every visit, in case the folder ends up in the wrong place after all.
-- **Without its own `-app` folder a site answers `500`.** It never falls back to another site's.
+- **`.env`, `backend/`, `server/` and `data/` are inside the web root, so `.htaccess` has to work.** The rules of the main folder refuse them, and `backend/`, `server/` and `data/` each have an `.htaccess` of their own that refuses every visit. Apache and LiteSpeed follow these files. **Nginx ignores them: never put the folders on a server like that.** After every upload, check that `/.env` and `/backend/version.txt` answer `403` or `404`.
+- **Put both folders next to each other on the same server.** Otherwise set `MEDIA_DIR` in `website-live/.env` to the CRM's photo folder.
+- **How visitors reach the website's program:** `.htaccess` passes them on to `http://127.0.0.1:3000`, which needs Apache's `mod_proxy`. With "Setup Node.js App" in cPanel, choose Node.js 24, `website-live` as the folder and `app.js` as the startup file; cPanel then connects it and adds lines of its own to `.htaccess`. Keep those lines at the next upload. This second way hasn't been tested yet.
+- `PORT` in `.env` and the port in `.htaccess` have to be the same.
+- **The addresses** are `https://siddhivinayak.cloud` for the website and `https://crm.siddhivinayak.cloud` for the CRM, until the owner decides otherwise. To change one, change `APP_ORIGIN` in its `.env`. For another domain, also change the rules for https and `www` in both `.htaccess` sources.
+- `crm-live/` can be committed, without `.env`, uploads, private files and logs. `website-live/` is not in git, because of its size. Change the source and rebuild; never edit the folders by hand.
+- **Without its own `backend/` a site answers `500`.** It never falls back to another site's.
 
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.
 
 **Environments:**
 - **Local:** `start.bat`, which runs `next dev` and `scripts/local.mjs`. That script starts an Apache and a MariaDB of our own from XAMPP's programs, on ports 8083 and 3307, open to this PC only. Their settings, data and passwords are in `.local/` (not in git), and it writes `backend/config.php`. XAMPP's own server, databases and `root` user are never used. The project generates a password for the local MariaDB administrator and uses a separate phpMyAdmin configuration with cookie login. Apache access logs omit query strings.
-- **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own two folders, database and `config.php`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
+- **Staging:** `staging.siddhivinayak.cloud`, password-protected, with its own folders, database and `.env`, Razorpay test mode and demo data. The password must not cover `/api/v1/webhooks/`, or Razorpay's test calls fail.
 - **Production.**
 
 **Release steps:**
-1. On our computer: run all tests, commit, then `node scripts/build-live.mjs`. It builds the frontend, installs the PHP packages without the development ones, and writes the commit into `version.txt`, which `/health` shows.
+1. On our computer: run all tests, commit, then `node scripts/build-live.mjs`. It builds the CRM and the website, installs the PHP packages without the development ones, and writes the commit into `version.txt`, which `/health` shows.
 2. Back up the database.
-3. Run the new `.sql` files (`migrate.php`, or phpMyAdmin), then `seed.php` for new permissions.
-4. Upload `live/public_html-app/` as a new folder next to the old one, then swap the names. `config.php` and `storage/` stay in place.
-5. Upload `live/public_html/`: the new `_next/` files first, then the rest. Keep the previous `_next/` files for open tabs.
-6. Check `/api/v1/health` and one product page.
+3. Upload `crm-live/backend/database/` and run `php migrate.php` there (or the new `.sql` files in phpMyAdmin).
+4. Upload the rest of `crm-live/`: the new `_next/` files first. Keep the previous ones for open tabs. Then run `php seed.php` for new permissions.
+5. Upload `website-live/` and restart its program.
+6. On both addresses, check `/api/v1/health` and that `/.env` doesn't open. Then open one product page with a photo.
 7. Keep the previous version for a fast rollback.
 
-- **Never delete `public_html/media/`, `public_html/.well-known/`, `config.php` or `storage/`** when uploading. Don't use an upload mode that removes files missing on our side.
+- **Never delete `.env`, `media/`, `data/`, `.well-known/` or `backend/storage/`** when uploading. Don't use an upload mode that removes files missing on our side.
 - **MySQL can't undo a table change.** Each migration makes one small change that the previous version of the code can still work with.
 
 **`.htaccess`** sends every visit to HTTPS and one host name (`www` → without `www`, or the origin check fails), except `.well-known/`, which the certificate renewal needs. It also routes `/api/v1/*` to `api/index.php`, clean URLs to `page.php`, and turns off folder listings.
@@ -1354,7 +1399,7 @@ Each step follows the team loop: build → lint/type-check → check in the brow
 
 1. **Foundation:** config check, PDO connection, `.sql` migrations and starting data, router, errors, request ID, origin check, rate limits, idempotency, logging, `/health`, and one dummy product through `page.php` on Bluehost.
 2. **Auth:** OTP, sign-up (customer; retailer with uploads), login, sessions, password reset/change, retailer application endpoints. Staff login.
-3. **Catalogue:** categories, brands, products, variants, prices (CRM) + public listing, facets, search, product detail (viewer prices).
+3. **Catalogue:** categories, products, variants, prices (CRM) + public listing, facets, search, product detail (viewer prices).
 4. **Cart and checkout:** cart, merge, preview, quote, place order (stock, PRICE_CHANGED), Razorpay create/verify/webhook/retry, expiry.
 5. **Orders:** status steps, dispatch + invoices (numbering + PDF), cancel, payments received, refunds, returns, buyer order pages.
 6. **Stock:** inventory list, movements, adjustments, vendors, purchases (draft → receive).

@@ -17,6 +17,9 @@ final class StaffActor
         public readonly string $role,
         public readonly bool $mustChangePassword,
         public readonly array $permissions,
+        public readonly string $roleId,
+        /** Has the system role, which nobody can change */
+        public readonly bool $isOwner,
     ) {
     }
 

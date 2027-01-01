@@ -130,6 +130,10 @@ test("what the website needs", () => {
   const unpriced = { customerPricePaise: null, retailerPricePaise: null };
   expect(missing(withRow(1, unpriced)).map(({ key }) => key)).toEqual(["prices:TSL-100-40"]);
   expect(missing(withRow(1, { ...unpriced, isActive: false }))).toEqual([]);
+  // a product for a quote needs no price, but a buyer must read what it is
+  const quote: ProductForm = { ...withRow(1, unpriced), sellingMode: "REQUEST_QUOTE" };
+  expect(missing(quote).map(({ key }) => key)).toEqual(["scope"]);
+  expect(missing({ ...quote, description: "Built to your drawing." })).toEqual([]);
 });
 
 test("a new product: draft, variants, photos with the new IDs, specifications, then the website", async () => {

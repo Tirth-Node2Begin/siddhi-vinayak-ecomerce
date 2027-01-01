@@ -46,15 +46,7 @@ final class StaffSessions
             return null;
         }
         $now = Clock::now();
-        $row = $this->db->one(
-            "SELECT s.id AS sessionId, s.lastSeenAt, st.id, st.name, st.mustChangePassword, r.name AS role,
-                    (SELECT GROUP_CONCAT(p.permissionKey) FROM role_permissions p WHERE p.roleId = r.id) AS permissions
-               FROM staff_sessions s
-               JOIN staff st ON st.id = s.staffId AND st.status = 'ACTIVE'
-               JOIN roles r ON r.id = st.roleId
-              WHERE s.tokenHash = ? AND s.revokedAt IS NULL AND s.expiresAt > ? AND s.lastSeenAt > ?",
-            [Token::hash($token), $now, $now->modify(self::IDLE)],
-        );
+        $row = $this->read('s.tokenHash = ?', Token::hash($token), $now);
         if ($row === null) {
             return null;
         }
@@ -62,6 +54,34 @@ final class StaffSessions
             $this->db->run('UPDATE staff_sessions SET lastSeenAt = ? WHERE id = ?', [$now, $row['sessionId']]);
         }
 
+        return self::actor($row);
+    }
+
+    /** The same login as it is now: null when it was ended, or the person was deactivated, since the request began. */
+    public function reload(StaffActor $actor): ?StaffActor
+    {
+        $row = $this->read('s.id = ?', $actor->sessionId, Clock::now());
+
+        return $row === null ? null : self::actor($row);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function read(string $which, string $value, \DateTimeImmutable $now): ?array
+    {
+        return $this->db->one(
+            "SELECT s.id AS sessionId, s.lastSeenAt, st.id, st.name, st.mustChangePassword, st.roleId, r.name AS role, r.isSystem,
+                    (SELECT GROUP_CONCAT(p.permissionKey) FROM role_permissions p WHERE p.roleId = r.id) AS permissions
+               FROM staff_sessions s
+               JOIN staff st ON st.id = s.staffId AND st.status = 'ACTIVE'
+               JOIN roles r ON r.id = st.roleId
+              WHERE $which AND s.revokedAt IS NULL AND s.expiresAt > ? AND s.lastSeenAt > ?",
+            [$value, $now, $now->modify(self::IDLE)],
+        );
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function actor(array $row): StaffActor
+    {
         return new StaffActor(
             $row['id'],
             $row['sessionId'],
@@ -69,6 +89,8 @@ final class StaffSessions
             $row['role'],
             (bool) $row['mustChangePassword'],
             $row['permissions'] === null ? [] : explode(',', $row['permissions']),
+            $row['roleId'],
+            (bool) $row['isSystem'],
         );
     }
 

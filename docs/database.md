@@ -2,11 +2,13 @@
 
 The data model for the store and the CRM. Built from [info.md](info.md) (business rules) and [frontend.md](frontend.md) (screens and data each screen needs). [backend.md](backend.md) explains how the PHP API reads and writes this data.
 
-Last updated: 26 Dec 2026.
+Last updated: 1 Jan 2027.
 
 ---
 
 ## 1. Decisions
+
+The website and CRM PHP backends share one database per environment and one numbered migration history. Use MySQL or compatible MariaDB for development, tests and production. SQLite is prohibited. The [integration prompt](storefront-integration-prompt.md) describes the cutover from disposable storefront data and the [catalogue guide](instagram-catalogue.md) identifies proposed schema changes.
 
 | Topic | Decision |
 |---|---|
@@ -36,10 +38,11 @@ Last updated: 26 Dec 2026.
 |---|---|
 | Store accounts | `users`, `retailer_profiles`, `retailer_documents`, `retailer_review_events`, `addresses`, `user_sessions`, `otp_challenges` |
 | Files | `uploads` |
-| Catalogue | `categories`, `brands`, `products`, `product_images`, `product_specs`, `product_variants`, `slug_redirects` |
+| Catalogue | `categories`, `brands`, `products`, `product_images`, `product_specs`, `product_variants`, `product_sources`, `slug_redirects` |
 | Cart | `carts`, `cart_items` (guest carts live in the browser only; see frontend.md §11.3) |
 | Orders and money | `orders`, `order_items`, `order_events`, `payments`, `refunds`, `payment_webhook_events`, `invoices`, `document_sequences` |
 | Stock and buying | `stock_movements`, `vendors`, `purchases`, `purchase_items` |
+| Enquiries from the website | `enquiries`, `enquiry_events` |
 | Staff and access | `staff`, `staff_sessions`, `roles`, `permissions`, `role_permissions` |
 | System | `audit_logs`, `notifications`, `idempotency_keys`, `settings`, `rate_limits`, `schema_migrations` |
 
@@ -65,6 +68,8 @@ erDiagram
   PRODUCTS ||--|{ PRODUCT_VARIANTS : "sold as"
   PRODUCTS ||--o{ PRODUCT_IMAGES : shows
   PRODUCTS ||--o{ PRODUCT_SPECS : describes
+  PRODUCTS ||--o| PRODUCT_SOURCES : "imported from"
+  STAFF ||--o{ PRODUCT_SOURCES : confirmed
   PRODUCT_VARIANTS ||--o{ CART_ITEMS : "in carts"
   PRODUCT_VARIANTS ||--o{ ORDER_ITEMS : "ordered as"
   PRODUCT_VARIANTS ||--o{ STOCK_MOVEMENTS : moves
@@ -83,6 +88,7 @@ erDiagram
 |---|---|---|---|
 | Order | `SV-000123` | `document_sequences` row `ORDER`, taken with a row lock | Yes |
 | Purchase | `PUR-000045` | `document_sequences` row `PURCHASE`, taken with a row lock | Yes |
+| Enquiry | `ENQ-000012` | `document_sequences` row `ENQUIRY`, taken with a row lock | Yes |
 | GST invoice | `SV/26-27/00001` (≤ 16 characters, as GST rules require) | `document_sequences` row per financial year (April–March, IST), taken with a row lock | **No.** Invoice numbers must be continuous within a financial year. |
 
 ---
@@ -101,6 +107,9 @@ erDiagram
 | `UploadPurpose` | `RETAILER_DOCUMENT`, `PRODUCT_IMAGE`, `PRODUCT_DATASHEET`, `CATEGORY_IMAGE`, `BRAND_LOGO`, `PURCHASE_INVOICE`, `DELIVERY_PROOF`, `INVOICE_PDF`, `COMPANY_LOGO` |
 | `UploadStatus` | `TEMP` (uploaded, not yet linked), `ATTACHED`, `DELETED` |
 | `ProductUnit` | `PIECE`, `METRE`, `COIL`, `SET` |
+| `SellingMode` | `BUY_ONLINE`, `REQUEST_QUOTE` (no price on the website; buyers send an enquiry) |
+| `EnquiryKind` | `MESSAGE` (contact form), `QUOTE` (about a product) |
+| `EnquiryStatus` | `NEW`, `IN_PROGRESS`, `QUOTED`, `WON`, `CLOSED` |
 | `SlugEntity` | `PRODUCT`, `CATEGORY`, `BRAND` |
 | `StockMovementType` | `PURCHASE_RECEIVED`, `ORDER_PLACED`, `ORDER_CANCELLED`, `RETURN`, `ADJUSTMENT` |
 | `AdjustmentReason` | `DAMAGED`, `COUNT_CORRECTION`, `SAMPLE`, `OTHER` |
@@ -148,17 +157,17 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 - After a correct code, a one-time **verification token** (hashed) is issued. Sign-up and password reset must show it. Sign-up uploads hang off this row until the account exists.
 
 **uploads:** every file anyone uploads.
-- `isPrivate = true` for retailer documents, vendor invoices, delivery proofs and invoice PDFs. These live outside `public_html`, and PHP sends them only after checking the login and permission. Public files go to `public_html/media/`, where PHP can't run.
+- `isPrivate = true` for retailer documents, vendor invoices, delivery proofs and invoice PDFs. These are closed to the web, and PHP sends them only after checking the login and permission. Public files go to `public_html/media/`, where PHP can't run.
 - `TEMP` files that are never attached are deleted after `expiresAt` (24 h).
 
 **categories:** two levels at most (enforced by the API). `slug` is unique, `name` is not. Deleted only when no product, archived or not, and no subcategory uses it.
 
-**brands:** `name` and `slug` are unique. Retired with `isActive`, never deleted.
+**brands:** `name` and `slug` are unique. Retired with `isActive`, never deleted. The CRM has no page for them since 1 Jan 2027 (backend.md §8.8). The table and its rows stay: products, the website and the activity log use them.
 
 **products:** the item a buyer sees.
 - `isPublished` is the "Show on website" switch; it can be true only if the product has at least one image, at least one active variant, and both prices on every active variant (checked by the API before publishing).
 - `archivedAt` hides the product everywhere without deleting it.
-- `searchText` is rebuilt by the API on every save, and when its brand or category is renamed or moved: name, brand, model, category and the category above it, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
+- `searchText` is rebuilt by the API on every save, and when its category is renamed or moved: name, brand, model, category and the category above it, SKUs and variant labels, lower-cased. Search uses a FULLTEXT index plus `LIKE`, so part of a model number is found. Typing mistakes are not corrected.
 - `version` increases on every save; edits must send the version they loaded (optimistic locking, frontend.md §7.4).
 - HSN code and GST rate live on the product and apply to all its variants (info.md §5.2).
 
@@ -176,6 +185,10 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 **product_images:** ordered photos. `variantId` is set when a photo belongs to one variant only (frontend.md §6.3).
 
 **product_specs:** free name/value rows in display order.
+
+**product_sources:** the Instagram post behind a product that `import-instagram.php` added, with the day and the staff member who confirmed its facts ([instagram-catalogue.md](instagram-catalogue.md)).
+- `sourceKey` is unique, and the row stays when the product is edited or archived. So running the import again never adds or changes a product twice.
+- Only staff may see it. The website's database user has no right on this table, and products that staff type in themselves have no row.
 
 **slug_redirects:** old slugs kept after a rename, so old links redirect with a 308.
 
@@ -222,6 +235,11 @@ These are the rules that matter most. The exact columns are in the SQL in §5.
 - `permissions` is seeded from the backend's permission list and never edited in the UI.
 - `roles.version` increases on every save (optimistic locking).
 - `roles.isSystem = true` marks the Owner role, which can't be edited or deleted.
+
+**enquiries:** messages and quote requests from the website.
+- The website only adds rows. Staff change the status and who it is given to; what the visitor wrote stays.
+- `productName`, `variantLabel`, `sku` and `unit` are copies from the moment of asking, so later edits to the product don't change them. An enquiry never moves stock.
+- `enquiry_events` holds each change of status and each note, with who made it. Notes stay out of `audit_logs`.
 
 **audit_logs:** append-only history of sensitive actions (who, what, before/after, when). Triggers refuse every UPDATE and DELETE (§7). Don't put buyers' names, mobiles or emails in `before`/`after`, because they could never be removed. The audit writer strips credential fields from nested snapshots before comparing them. Pass only the business fields needed for the event.
 
@@ -1028,7 +1046,7 @@ Each key holds one JSON object. The PHP API checks each shape on every save. The
 | `payments` | `{ onlineEnabled: true, codEnabled: false, codPincodePrefixes: ["394", "395"], paymentWindowMinutes: 30 }` (info.md Q2) | Public: enabled methods |
 | `orders` | `{ buyerCanCancelUntil: "CONFIRMED", buyerCancelReasons: [...], staffCancelReasons: [...], roundTotalToRupee: true }` | Public: buyer reasons |
 | `retailers` | `{ rejectReasons: ["GST certificate is not clear", "PAN does not match GSTIN", ...] }` | CRM |
-| `notifications` | `{ smsEnabled: true, whatsappEnabled: false, staffAlertEmails: [] }` (info.md Q7) | CRM |
+| `notifications` | `{ smsEnabled: true, whatsappEnabled: false, staffAlertEmails: [] }` (info.md Q7) | The staff API only: the CRM has no screen for it since 1 Jan 2027 |
 
 The API reads settings from the database on each request; there is no cache to clear. Every change is written to `audit_logs`.
 
@@ -1134,6 +1152,82 @@ File `backend/database/migrations/004_optional_brand.sql`. It changes `products.
 ALTER TABLE products MODIFY brandId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL;
 ```
 
+File `backend/database/migrations/005_website.sql`. It adds the selling mode to `products` and the two enquiry tables:
+
+```sql
+-- What the website needs from the CRM: how a product is sold, and the enquiries that visitors send.
+ALTER TABLE products
+  ADD COLUMN sellingMode ENUM('BUY_ONLINE', 'REQUEST_QUOTE') NOT NULL DEFAULT 'BUY_ONLINE' AFTER unit,
+  ADD COLUMN leadTime VARCHAR(80) NULL AFTER sellingMode;
+
+CREATE TABLE enquiries (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  enquiryNumber VARCHAR(20) NOT NULL,
+  kind ENUM('MESSAGE', 'QUOTE') NOT NULL,
+  status ENUM('NEW', 'IN_PROGRESS', 'QUOTED', 'WON', 'CLOSED') NOT NULL DEFAULT 'NEW',
+  name VARCHAR(120) NOT NULL,
+  mobile VARCHAR(13) NOT NULL,
+  email VARCHAR(254) NULL,
+  message VARCHAR(2000) NOT NULL,
+  productId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  variantId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  -- as they were when the visitor asked
+  productName VARCHAR(200) NULL,
+  variantLabel VARCHAR(120) NULL,
+  sku VARCHAR(40) NULL,
+  unit ENUM('PIECE', 'METRE', 'COIL', 'SET') NULL,
+  quantity INTEGER NULL,
+  assignedToId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  createdAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updatedAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  UNIQUE INDEX enquiries_enquiryNumber_key (enquiryNumber),
+  INDEX enquiries_status_createdAt_idx (status, createdAt),
+  INDEX enquiries_createdAt_idx (createdAt),
+  CONSTRAINT enquiries_productId_fkey FOREIGN KEY (productId) REFERENCES products (id),
+  CONSTRAINT enquiries_variantId_fkey FOREIGN KEY (variantId) REFERENCES product_variants (id),
+  CONSTRAINT enquiries_assignedToId_fkey FOREIGN KEY (assignedToId) REFERENCES staff (id),
+  CONSTRAINT ck_enquiries_mobile CHECK (mobile REGEXP '^[+]91[6-9][0-9]{9}$'),
+  CONSTRAINT ck_enquiries_quote CHECK (kind <> 'QUOTE' OR productName IS NOT NULL),
+  CONSTRAINT ck_enquiries_quantity CHECK (quantity IS NULL OR quantity > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- What staff did with an enquiry, oldest first
+CREATE TABLE enquiry_events (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  enquiryId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  staffId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  fromStatus ENUM('NEW', 'IN_PROGRESS', 'QUOTED', 'WON', 'CLOSED') NULL,
+  toStatus ENUM('NEW', 'IN_PROGRESS', 'QUOTED', 'WON', 'CLOSED') NULL,
+  note VARCHAR(1000) NULL,
+  createdAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  INDEX enquiry_events_enquiryId_createdAt_idx (enquiryId, createdAt),
+  CONSTRAINT enquiry_events_enquiryId_fkey FOREIGN KEY (enquiryId) REFERENCES enquiries (id),
+  CONSTRAINT enquiry_events_staffId_fkey FOREIGN KEY (staffId) REFERENCES staff (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+File `backend/database/migrations/006_product_sources.sql`. It remembers where an imported product came from:
+
+```sql
+-- The Instagram post behind an imported product, and who confirmed the facts. For staff only: the website's database
+-- user has no right on this table.
+CREATE TABLE product_sources (
+  productId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  -- the key of its row in leads.csv: one row gives one product, once
+  sourceKey VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  sourceUrl VARCHAR(300) NOT NULL,
+  confirmedOn DATE NOT NULL,
+  confirmedById CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  createdAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (productId),
+  UNIQUE INDEX product_sources_sourceKey_key (sourceKey),
+  CONSTRAINT product_sources_productId_fkey FOREIGN KEY (productId) REFERENCES products (id),
+  CONSTRAINT product_sources_confirmedById_fkey FOREIGN KEY (confirmedById) REFERENCES staff (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ### 7.1 Database users
 
 Made in cPanel → MySQL Databases, which adds the account name in front.
@@ -1141,10 +1235,13 @@ Made in cPanel → MySQL Databases, which adds the account name in front.
 | DB user | Rights on this database | Used by |
 |---|---|---|
 | `sv_owner` | All | Migrations and starting data only |
-| `sv_app` | `SELECT, INSERT, UPDATE, DELETE` | The API and cron scripts |
+| `sv_app` | `SELECT, INSERT, UPDATE, DELETE` | The staff API and cron scripts |
+| `sv_store` | Only what the website needs, table by table: `STORE_RIGHTS` in `scripts/local.mjs`. No cost or retailer prices, product sources, staff, buyers, orders, purchases or activity log | The website API |
 | `sv_readonly` | `SELECT, SHOW VIEW, TRIGGER` | Backups, ad-hoc reports |
 
-cPanel sets rights for a whole database, not per table, which is why the append-only tables use triggers. `sv_app` can't drop tables or triggers. The owner user and phpMyAdmin still can, so few people should have that login.
+On a PC, `node scripts/local.mjs grants` gives `sv_store` its rights after each migration. It can read the whole `settings` table, bank details included; `StoreCatalogue.php` names the few company fields it sends.
+
+cPanel sets rights for a whole database, not per table, which is why the append-only tables use triggers. For the same reason **Bluehost has to give `sv_store` its table rights by hand**. If they can't, use a second user with the rights of `sv_app`: the website API then protects cost prices only in its PHP code. `sv_app` can't drop tables or triggers. The owner user and phpMyAdmin still can, so few people should have that login.
 
 ---
 
@@ -1213,7 +1310,7 @@ It must be safe to run again: permission labels are updated and Owner gets new p
    |---|---|
    | `dashboard.view` | See the dashboard |
    | `catalog.view` | View products and stock |
-   | `catalog.edit` | Add and edit products, categories and brands; show or hide on the website |
+   | `catalog.edit` | Add and edit products and categories; show or hide on the website |
    | `prices.edit` | Change customer and retailer prices |
    | `cost_price.view` | See cost prices |
    | `stock.adjust` | Make manual stock adjustments |
@@ -1233,15 +1330,15 @@ It must be safe to run again: permission labels are updated and Owner gets new p
 
    | Role | Permissions |
    |---|---|
-   | Owner (`isSystem`) | all 17 |
+   | Owner (`isSystem`) | all 19 |
    | Manager | all except `staff.manage`, `settings.manage` |
-   | Sales / Orders | `dashboard.view`, `catalog.view`, `orders.view`, `orders.update_status`, `orders.cancel`, `customers.view` |
+   | Sales / Orders | `dashboard.view`, `catalog.view`, `orders.view`, `orders.update_status`, `orders.cancel`, `enquiries.view`, `enquiries.manage`, `customers.view` |
    | Store / Inventory | `dashboard.view`, `catalog.view`, `catalog.edit`, `stock.adjust`, `purchases.view`, `purchases.manage`, `orders.view`, `orders.update_status` |
    | Accounts | `dashboard.view`, `catalog.view`, `cost_price.view`, `purchases.view`, `orders.view`, `payments.record`, `customers.view` |
 
-3. **First Owner** from the name and email in `config.php`. A random temporary password is printed once, and `mustChangePassword` is `true`.
+3. **First Owner** from the name and email in the settings (`SEED_OWNER_NAME`, `SEED_OWNER_EMAIL`). A random temporary password is printed once, and `mustChangePassword` is `true`.
 4. **Settings** with the defaults in §6 and the company details from info.md §1.
-5. **Document sequences** `ORDER`, `PURCHASE` and the current financial year (`INVOICE:2026-27`), each starting at 1.
+5. **Document sequences** `ORDER`, `PURCHASE`, `ENQUIRY` and the current financial year (`INVOICE:2026-27`), each starting at 1.
 6. **Starter categories** (from the Instagram analysis in info.md §1.1). The client can change them later.
    - Wires & Cables
    - Lighting: Street lights, Flood lights, Sensors
@@ -1295,8 +1392,8 @@ It must be safe to run again: permission labels are updated and Owner gets new p
 
 Bluehost makes customers responsible for their own backups, so we make our own.
 
-- **Database:** a nightly `mysqldump` by cron (`--single-transaction --triggers --no-tablespaces`), compressed and encrypted, stored outside `public_html` and copied **off the server**. The password sits in an options file only our account can read, not on the command line.
-- **Files:** `public_html-app/storage/` (documents, invoices) and `public_html/media/` (photos) are backed up the same night. There is no versioning, so a deleted file can only come back from a backup.
+- **Database:** a nightly `mysqldump` by cron (`--single-transaction --triggers --no-tablespaces`), compressed and encrypted, stored outside both web roots and copied **off the server**. The password sits in an options file only our account can read, not on the command line.
+- **Files:** `crm-live/backend/storage/` (documents, invoices) and `crm-live/media/` (photos) are backed up the same night. There is no versioning, so a deleted file can only come back from a backup.
 - **Keep:** 7 daily, 4 weekly and 12 monthly copies, off the server so they don't fill the hosting plan.
 - **Restore test** once a month, and **before launch**, into a second database. Check that the row counts and the latest order match and that the triggers exist, then delete the copy, because it holds personal data.
 - Shared hosting has no point-in-time recovery: anything after the last dump can be lost. Once the store takes regular orders, dump the database every few hours.

@@ -8,12 +8,12 @@ type Props = {
   /** The address follows the name until the record exists or someone writes their own */
   isNew: boolean;
   savedSlug: string;
-  /** "product", "brand" */
+  /** "product", "category" */
   noun: string;
   maxSlug: number;
 };
 
-/** Name and address of a product, category or brand. Its form has the fields `name` and `slug`. */
+/** Name and address of a product or category. Its form has the fields `name` and `slug`. */
 export function NameSlugFields({ isNew, savedSlug, noun, maxSlug }: Props) {
   const {
     register,

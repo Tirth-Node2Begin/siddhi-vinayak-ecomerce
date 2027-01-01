@@ -102,7 +102,7 @@ const columnsFor = (onToggle?: (id: string) => void, actions?: RowActions): Colu
     className: "tabular-nums",
     cell: ({ category }) => (
       <>
-        <ProductCounts entry={category} filter="category" />
+        <ProductCounts entry={category} />
         {hasChildren(category) && category.productCount + category.archivedCount > 0 && (
           <span className="block text-xs text-text-secondary">Includes its subcategories</span>
         )}

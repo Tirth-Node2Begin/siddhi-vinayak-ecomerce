@@ -3,6 +3,7 @@ import {
   FolderTree,
   History,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Settings,
   ShieldCheck,
@@ -33,6 +34,7 @@ const MENU: { label?: string; entries: MenuEntry[] }[] = [
     label: "Sell",
     entries: [
       { href: "/crm/orders/", label: "Orders", icon: ShoppingCart, permission: "orders.view" },
+      { href: "/crm/enquiries/", label: "Enquiries", icon: MessageSquare, permission: "enquiries.view" },
       { href: "/crm/customers/", label: "Customers", icon: Users, permission: "customers.view" },
       { href: "/crm/retailers/", label: "Retailers", icon: Store, permission: "customers.view" },
     ],

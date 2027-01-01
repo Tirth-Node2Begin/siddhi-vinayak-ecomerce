@@ -9,7 +9,7 @@ use App\Services\PublicPageService;
 use App\Support\Clock;
 use App\Support\Uuid;
 
-/** What CategoryTest and BrandTest share. Each test uses names of its own. */
+/** What the tests of the catalogue, stock, settings and website share. Each test uses names of its own. */
 abstract class CatalogueTestCase extends ApiTestCase
 {
     /** Makes every name and slug of a test its own; letters first, so it reads as one word */
@@ -47,18 +47,18 @@ abstract class CatalogueTestCase extends ApiTestCase
         return json_decode($answer->body, true)['error'];
     }
 
-    protected function product(string $categoryId, ?string $brandId = null, array $fields = []): string
+    protected function product(string $categoryId, array $fields = []): string
     {
-        return $this->ok('POST', '/crm/products', $this->productBody($categoryId, $brandId, $fields))['id'];
+        return $this->ok('POST', '/crm/products', $this->productBody($categoryId, $fields))['id'];
     }
 
     /** @return array<string, mixed> */
-    protected function productBody(string $categoryId, ?string $brandId = null, array $fields = []): array
+    protected function productBody(string $categoryId, array $fields = []): array
     {
         return $fields + [
             'name' => "Lamp $this->tag",
             'slug' => 'lamp-' . Uuid::v7(),
-            'brandId' => $brandId ?? $this->db->value("SELECT id FROM brands WHERE slug = 'philips'"),
+            'brandId' => $this->db->value("SELECT id FROM brands WHERE slug = 'philips'"),
             'categoryId' => $categoryId,
             'modelNumber' => "M-$this->tag",
             'hsnCode' => '940542',
@@ -106,10 +106,8 @@ abstract class CatalogueTestCase extends ApiTestCase
     /** @return array{status: int, location?: string, html?: string} what a visitor gets for an address of the store */
     protected function visit(string $path): array
     {
-        foreach (['category', 'brand'] as $kind) {
-            @mkdir("$this->folder/$kind");
-            file_put_contents("$this->folder/$kind/index.html", '<title>x</title>');
-        }
+        @mkdir("$this->folder/category");
+        file_put_contents("$this->folder/category/index.html", '<title>x</title>');
         file_put_contents("$this->folder/404.html", 'not here');
 
         return (new PublicPageService($this->db, 'https://shop.example', $this->folder))->answer($path);

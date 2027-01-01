@@ -79,7 +79,7 @@ final class CategoryService
                 $this->records->release([$category['imageUploadId']]);
             }
             if ($after['name'] !== $category['name'] || $after['parentId'] !== $category['parentId']) {
-                $this->records->rebuildSearchTexts('categoryId', [$id, ...self::childIds($id, $all)]);
+                $this->records->rebuildSearchTexts([$id, ...self::childIds($id, $all)]);
             }
             $this->audit->write($actor, $ctx, 'category.updated', 'category', $id, $category, $fields);
 

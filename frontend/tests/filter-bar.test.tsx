@@ -18,11 +18,17 @@ const FILTERS: Filter[] = [
       { value: "PACKED", label: "Packed" },
     ],
   },
-  { kind: "one", key: "brand", label: "Brand", all: "All brands", options: [{ value: "b1", label: "Philips" }] },
+  {
+    kind: "one",
+    key: "category",
+    label: "Category",
+    all: "All categories",
+    options: [{ value: "c1", label: "Lighting" }],
+  },
   { kind: "date", key: "from", label: "From" },
 ];
-const NOTHING = { q: "", status: [] as string[], brand: null as string | null, from: null as string | null };
-const EVERYTHING = { q: "", status: ["PLACED", "PACKED"], brand: "b1", from: "2026-12-24" };
+const NOTHING = { q: "", status: [] as string[], category: null as string | null, from: null as string | null };
+const EVERYTHING = { q: "", status: ["PLACED", "PACKED"], category: "c1", from: "2026-12-24" };
 
 function List({ start }: { start: typeof NOTHING }) {
   const [value, setValue] = useState(start);
@@ -69,13 +75,13 @@ test("choosing in a select keeps the dropdown open, Escape closes one after the 
   const user = userEvent.setup();
   render(<List start={NOTHING} />);
   await user.click(filtersButton());
-  screen.getByRole("combobox", { name: "Brand" }).focus();
+  screen.getByRole("combobox", { name: "Category" }).focus();
   await user.keyboard("{Enter}");
-  await user.click(screen.getByRole("option", { name: "Philips" }));
-  expect(value().brand).toBe("b1");
+  await user.click(screen.getByRole("option", { name: "Lighting" }));
+  expect(value().category).toBe("c1");
   expect(screen.getByRole("dialog", { name: "Filters" })).toBeTruthy();
 
-  screen.getByRole("combobox", { name: "Brand" }).focus();
+  screen.getByRole("combobox", { name: "Category" }).focus();
   await user.keyboard("{Enter}");
   expect(screen.getByRole("listbox")).toBeTruthy();
   await user.keyboard("{Escape}");
@@ -104,7 +110,7 @@ test("every chosen value is a chip, and removing one hands the focus on", async 
   expect(chipNames()).toEqual([
     "Remove filter Status: Placed",
     "Remove filter Status: Packed",
-    "Remove filter Brand: Philips",
+    "Remove filter Category: Lighting",
     "Remove filter From: 24 Dec 2026",
   ]);
   const press = (name: string) => user.click(screen.getByRole("button", { name }));
@@ -115,8 +121,8 @@ test("every chosen value is a chip, and removing one hands the focus on", async 
   expect(focused()).toBe("Remove filter Status: Packed");
   await press("Remove filter From: 24 Dec 2026");
   expect(value().from).toBeNull();
-  expect(focused()).toBe("Remove filter Brand: Philips");
-  await press("Remove filter Brand: Philips");
+  expect(focused()).toBe("Remove filter Category: Lighting");
+  await press("Remove filter Category: Lighting");
   await press("Remove filter Status: Packed");
   expect(value()).toEqual(NOTHING);
   expect(chipNames()).toEqual([]);
@@ -148,23 +154,23 @@ test("the count is said once for each settled change of the search or a filter",
   rerender(bar(NOTHING, 1200));
   expect(status.textContent).toBe(""); // arriving isn't a change
 
-  const philips = { ...NOTHING, brand: "b1" };
-  rerender(bar(philips, 1200, false));
+  const lighting = { ...NOTHING, category: "c1" };
+  rerender(bar(lighting, 1200, false));
   expect(status.textContent).toBe("");
-  rerender(bar(philips, 1200));
+  rerender(bar(lighting, 1200));
   expect(status.textContent).toBe("1,200 products found.");
 
   // another page or a background refresh says nothing
   const said = status.firstChild;
-  rerender(bar({ ...philips, page: 2 }, 1200, false));
-  rerender(bar({ ...philips, page: 2 }, 1201));
+  rerender(bar({ ...lighting, page: 2 }, 1200, false));
+  rerender(bar({ ...lighting, page: 2 }, 1201));
   expect(status.firstChild).toBe(said);
   expect(status.textContent).toBe("1,200 products found.");
 
   // the same count for another question is said again
-  rerender(bar({ ...philips, q: "led" }, 1200));
+  rerender(bar({ ...lighting, q: "led" }, 1200));
   expect(status.firstChild).not.toBe(said);
-  rerender(bar({ ...philips, q: "zzz" }, 0));
+  rerender(bar({ ...lighting, q: "zzz" }, 0));
   expect(status.textContent).toBe("No products found.");
   expect(screen.getAllByRole("status")).toHaveLength(1);
 });

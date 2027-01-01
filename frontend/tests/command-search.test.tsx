@@ -41,6 +41,7 @@ afterEach(() => {
 test.each([
   ["/crm/orders/", "orders"],
   ["/crm/products/", "products"],
+  ["/crm/enquiries/", "enquiries"],
   ["/crm/customers/", "customers"],
   ["/crm/retailers/", "retailers"],
   ["/crm/inventory/", "inventory"],

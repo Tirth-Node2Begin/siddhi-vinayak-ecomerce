@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Controller,
@@ -101,6 +102,7 @@ function notReceived(number: string, reason: unknown): Problem {
 const inForm = (field: string) => ({ vendorId: "vendor", invoiceUploadId: "invoice" })[field] ?? field;
 
 export function PurchaseEditor({ purchase }: { purchase: PurchaseDetail | null }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const canManage = can("purchases.manage");
@@ -108,6 +110,7 @@ export function PurchaseEditor({ purchase }: { purchase: PurchaseDetail | null }
   // What the server has, as far as this page knows. `loaded` is the answer it came from.
   const [saved, setSaved] = useState<SavedDraft | null>(purchase);
   const [loaded, setLoaded] = useState(purchase);
+  const [adding] = useState(purchase === null); // also after a first save whose receipt went wrong
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [receiving, setReceiving] = useState<PurchaseDetail>();
@@ -183,6 +186,13 @@ export function PurchaseEditor({ purchase }: { purchase: PurchaseDetail | null }
     setTimeout(() => {
       if (document.activeElement === document.body) document.querySelector("h1")?.focus({ preventScroll: true });
     }, 300);
+
+  /** After adding one, the list, without the old filters, which could hide it. The page stays locked until then. */
+  function finish() {
+    if (adding) return router.replace("/crm/purchases/");
+    setBusy(false);
+    keepFocus();
+  }
 
   /** What the server has now, in the form too */
   async function loadLatest(id: string) {
@@ -272,8 +282,7 @@ export function PurchaseEditor({ purchase }: { purchase: PurchaseDetail | null }
     // when that fails, it is saved all the same
     await Promise.all([refreshPurchases(queryClient), loadLatest(draft.id).catch(() => {})]);
     toast.success(`${draft.purchaseNumber} saved as a draft.`);
-    setBusy(false);
-    keepFocus();
+    finish();
   }
 
   async function askToReceive(form: PurchaseForm) {
@@ -305,13 +314,13 @@ export function PurchaseEditor({ purchase }: { purchase: PurchaseDetail | null }
       show(id, { status: done.status, version: done.version });
       await refreshReceipt(queryClient);
       toast.success(`${purchaseNumber} received. The stock is updated.`);
-      keepFocus();
+      finish();
     } catch (error) {
       setToReceive(draft);
       fail(error, notReceived(purchaseNumber, error));
+      setBusy(false);
     } finally {
       setReceiving(undefined);
-      setBusy(false);
     }
   }
 

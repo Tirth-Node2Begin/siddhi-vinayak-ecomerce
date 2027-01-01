@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description:
     "Cables, lighting, fans, coolers and panels for factories and contractors, plus switchyard, transformer and earthing work. Palsana, Surat.",
 };
-export const viewport: Viewport = { themeColor: "#161616" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

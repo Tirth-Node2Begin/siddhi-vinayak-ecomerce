@@ -50,6 +50,8 @@ final class ProductFields
             'hsnCode' => $in->hsn($key),
             'gstRateBp' => $in->int($key, 0, 4000),
             'unit' => $in->oneOf($key, ['PIECE', 'METRE', 'COIL', 'SET']),
+            'sellingMode' => $in->oneOf($key, ['BUY_ONLINE', 'REQUEST_QUOTE']),
+            'leadTime' => $in->text($key, 80, required: false),
         };
     }
 

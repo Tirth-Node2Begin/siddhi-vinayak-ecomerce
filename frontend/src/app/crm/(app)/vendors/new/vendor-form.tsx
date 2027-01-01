@@ -31,10 +31,10 @@ export function VendorForm() {
   const { setError } = methods;
   const save = useMutation({
     mutationFn: (fields: VendorFields) => createVendor(fields, keyFor(fields)),
-    onSuccess: async ({ id }, { name }) => {
+    onSuccess: async (_, { name }) => {
       await refreshVendors(queryClient);
       toast.success(`${name} added.`);
-      router.replace(`/crm/vendors/view/?id=${id}`); // Back leads to the list, not to a form that was sent
+      router.replace("/crm/vendors/"); // replace: Back must not lead to a form that was sent
     },
   });
 
@@ -54,7 +54,7 @@ export function VendorForm() {
 
   if (!can("purchases.manage")) return <NotAllowed title="Add vendor" />;
 
-  // until the new page is there, nobody can change what was sent
+  // until the list is there, nobody can change what was sent
   const busy = save.isPending || save.isSuccess;
   return (
     <>

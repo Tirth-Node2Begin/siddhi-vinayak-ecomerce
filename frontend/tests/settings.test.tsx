@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsView } from "@/app/crm/(app)/settings/settings-view";
+import { recordHref } from "@/components/crm/activity-text";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
 import { sampleInvoiceNumber, settingsSchemas } from "@/shared/schemas/settings";
@@ -81,7 +82,6 @@ const SETTINGS: api.AllSettings = {
     roundTotalToRupee: true,
   }),
   retailers: setting({ rejectReasons: ["First", "Second", "Third"] }),
-  notifications: setting({ smsEnabled: true, whatsappEnabled: false, staffAlertEmails: [] }),
   logoUrl: null,
 };
 
@@ -334,6 +334,13 @@ test("a value from an older version with missing parts opens all the same", asyn
     if (key === "company") expect(screen.getByText(/no order can be dispatched/)).toBeTruthy();
     cleanup();
   }
+});
+
+test("the address of a section that is gone opens the first one", async () => {
+  show("notifications");
+  await screen.findByRole("heading", { name: "Company" });
+  expect(screen.getByRole("link", { name: "Company" }).getAttribute("aria-current")).toBe("page");
+  expect(recordHref({ type: "settings", openId: "orders", label: "orders" } as never)).toContain("section=orders");
 });
 
 test("without the right nothing is asked for", async () => {

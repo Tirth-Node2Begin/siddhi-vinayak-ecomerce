@@ -32,7 +32,6 @@ final class UploadService
         'PRODUCT_IMAGE' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 10, 'private' => false, 'upload' => 'catalog.edit'],
         'PRODUCT_DATASHEET' => ['types' => ['pdf'], 'mb' => 10, 'private' => false, 'upload' => 'catalog.edit'],
         'CATEGORY_IMAGE' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 5, 'private' => false, 'upload' => 'catalog.edit'],
-        'BRAND_LOGO' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 5, 'private' => false, 'upload' => 'catalog.edit'],
         'PURCHASE_INVOICE' => ['types' => ['pdf', 'jpg', 'png'], 'mb' => 10, 'private' => true, 'upload' => 'purchases.manage', 'view' => 'purchases.view'],
         'DELIVERY_PROOF' => ['types' => ['jpg', 'png'], 'mb' => 10, 'private' => true, 'upload' => 'orders.update_status', 'view' => 'orders.view'],
         'INVOICE_PDF' => ['types' => ['pdf'], 'mb' => 10, 'private' => true, 'upload' => null, 'view' => 'orders.view'],
@@ -41,7 +40,7 @@ final class UploadService
 
     /** What a staff member can choose in POST /crm/uploads */
     public const STAFF_PURPOSES = [
-        'PRODUCT_IMAGE', 'PRODUCT_DATASHEET', 'CATEGORY_IMAGE', 'BRAND_LOGO', 'PURCHASE_INVOICE', 'DELIVERY_PROOF', 'COMPANY_LOGO',
+        'PRODUCT_IMAGE', 'PRODUCT_DATASHEET', 'CATEGORY_IMAGE', 'PURCHASE_INVOICE', 'DELIVERY_PROOF', 'COMPANY_LOGO',
     ];
 
     public function __construct(private readonly Db $db, private readonly Config $config)
@@ -128,9 +127,12 @@ final class UploadService
     public function open(StaffActor $actor, string $uploadId, bool $download): Response
     {
         $row = $this->db->one(
-            "SELECT * FROM uploads WHERE id = ? AND isPrivate = 1
-                AND (status = 'ATTACHED' OR (status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?))",
-            [$uploadId, $actor->id, Clock::now()],
+            // a retailer's document only as long as the application uses it
+            "SELECT * FROM uploads u WHERE id = ? AND isPrivate = 1
+                AND (status = 'ATTACHED' OR (status = 'TEMP' AND uploadedByStaffId = ? AND expiresAt > ?))
+                AND (purpose <> 'RETAILER_DOCUMENT' OR (status = 'ATTACHED' AND (expiresAt IS NULL OR expiresAt > ?)
+                    AND EXISTS (SELECT 1 FROM retailer_documents d WHERE d.uploadId = u.id AND d.supersededAt IS NULL)))",
+            [$uploadId, $actor->id, Clock::now(), Clock::now()],
         );
         if ($row === null) {
             throw AppError::notFound();

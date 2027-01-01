@@ -32,7 +32,6 @@ final class UploadService
         'PRODUCT_IMAGE' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 10, 'private' => false, 'upload' => 'catalog.edit'],
         'PRODUCT_DATASHEET' => ['types' => ['pdf'], 'mb' => 10, 'private' => false, 'upload' => 'catalog.edit'],
         'CATEGORY_IMAGE' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 5, 'private' => false, 'upload' => 'catalog.edit'],
-        'BRAND_LOGO' => ['types' => ['jpg', 'png', 'webp'], 'mb' => 5, 'private' => false, 'upload' => 'catalog.edit'],
         'PURCHASE_INVOICE' => ['types' => ['pdf', 'jpg', 'png'], 'mb' => 10, 'private' => true, 'upload' => 'purchases.manage', 'view' => 'purchases.view'],
         'DELIVERY_PROOF' => ['types' => ['jpg', 'png'], 'mb' => 10, 'private' => true, 'upload' => 'orders.update_status', 'view' => 'orders.view'],
         'INVOICE_PDF' => ['types' => ['pdf'], 'mb' => 10, 'private' => true, 'upload' => null, 'view' => 'orders.view'],
@@ -41,7 +40,7 @@ final class UploadService
 
     /** What a staff member can choose in POST /crm/uploads */
     public const STAFF_PURPOSES = [
-        'PRODUCT_IMAGE', 'PRODUCT_DATASHEET', 'CATEGORY_IMAGE', 'BRAND_LOGO', 'PURCHASE_INVOICE', 'DELIVERY_PROOF', 'COMPANY_LOGO',
+        'PRODUCT_IMAGE', 'PRODUCT_DATASHEET', 'CATEGORY_IMAGE', 'PURCHASE_INVOICE', 'DELIVERY_PROOF', 'COMPANY_LOGO',
     ];
 
     public function __construct(private readonly Db $db, private readonly Config $config)

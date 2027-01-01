@@ -201,7 +201,7 @@ final class SettingsTest extends CatalogueTestCase
         self::assertSame("/media/test/$first.webp", $this->change('company', ['logoUploadId' => $first] + $company)['logoUrl']);
         $saved = $this->all();
         $entries = $this->logCount();
-        foreach ($this->unusableFiles('COMPANY_LOGO', 'BRAND_LOGO') as $which => $upload) {
+        foreach ($this->unusableFiles('COMPANY_LOGO', 'CATEGORY_IMAGE') as $which => $upload) {
             $error = $this->refused('VALIDATION_FAILED', 'PUT', '/crm/settings/company', [
                 'updatedAt' => $saved['company']['updatedAt'], 'value' => ['legalName' => 'Other', 'logoUploadId' => $upload] + $company,
             ]);

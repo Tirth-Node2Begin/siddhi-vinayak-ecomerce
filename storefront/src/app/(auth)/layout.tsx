@@ -12,9 +12,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   if (await getUser()) redirect("/account");
   return (
     <main id="main" className="grid min-h-svh content-start gap-3 p-2 min-[960px]:grid-cols-[1.1fr_1fr] min-[960px]:p-3">
-      <div className="relative flex min-h-[190px] flex-col justify-between overflow-clip rounded-band p-6 min-[960px]:sticky min-[960px]:top-3 min-[960px]:h-[calc(100svh-24px)] min-[960px]:p-10">
+      <div className="on-red relative flex min-h-[190px] flex-col justify-between overflow-clip rounded-band bg-red-900 p-6 min-[960px]:sticky min-[960px]:top-3 min-[960px]:h-[calc(100svh-24px)] min-[960px]:p-10">
         <Image src="/images/street-dusk.jpg" alt="" fill priority sizes="(min-width: 960px) 52vw, 100vw" className="auth-photo object-cover object-[50%_62%]" />
-        <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(22_22_22/0.9),rgb(22_22_22/0.1)_55%,rgb(22_22_22/0.55))]" />
+        <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(59_9_9/0.9),rgb(59_9_9/0.1)_55%,rgb(59_9_9/0.65))]" />
         <div className="relative self-start">
           <Logo />
         </div>
@@ -22,7 +22,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       </div>
 
       <div className="flex flex-col px-3 pb-8 min-[960px]:pt-1 min-[960px]:pl-2">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-4 text-[15px] text-ink-2 transition-colors hover:bg-white/10 hover:text-ink">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-4 text-[15px] text-ink-2 transition-colors hover:bg-raised hover:text-ink">
           <ArrowLeft size={18} strokeWidth={1.75} />
           Back to site
         </Link>

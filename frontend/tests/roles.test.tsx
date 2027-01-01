@@ -121,7 +121,7 @@ test("list: the search and the filter work on the complete list", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Clear search and filters" }));
   await screen.findByRole("link", { name: /Dispatch clerk/ });
   expect(
-    screen.getByRole("row", { name: /Dispatch clerk.*2 of 17 permissions.*2 active\s*1 deactivated/ }),
+    screen.getByRole("row", { name: /Dispatch clerk.*2 of 19 permissions.*2 active\s*1 deactivated/ }),
   ).toBeTruthy();
 });
 

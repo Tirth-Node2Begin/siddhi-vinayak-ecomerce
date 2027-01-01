@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-// Front door of the API. The code is outside the public folder: on the server next to it and with its name
-// (public_html → public_html-app), so a staging site can never run on the live one's database. On a PC: backend/.
+// Front door of the API. On the server the code is in crm-live/backend/, which .htaccess closes to the web, so a
+// staging site can never run on the live one's database. On a PC it is one folder up, or next to the built site.
 $site = dirname(__DIR__);
+$code = array_filter(["$site/backend", "$site-app"], is_dir(...));
 
-require (is_dir("$site-app") ? "$site-app" : dirname($site)) . '/src/api.php';
+require (reset($code) ?: dirname($site)) . '/src/api.php';
