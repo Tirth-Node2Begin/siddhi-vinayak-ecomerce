@@ -1361,7 +1361,7 @@ flowchart LR
 - **How visitors reach the website's program:** `.htaccess` passes them on to `http://127.0.0.1:3000`, which needs Apache's `mod_proxy`. With "Setup Node.js App" in cPanel, choose Node.js 24, `website-live` as the folder and `app.js` as the startup file; cPanel then connects it and adds lines of its own to `.htaccess`. Keep those lines at the next upload. This second way hasn't been tested yet.
 - `PORT` in `.env` and the port in `.htaccess` have to be the same.
 - **The addresses** are `https://siddhivinayak.cloud` for the website and `https://crm.siddhivinayak.cloud` for the CRM, until the owner decides otherwise. To change one, change `APP_ORIGIN` in its `.env`. For another domain, also change the rules for https and `www` in both `.htaccess` sources.
-- `crm-live/` can be committed, without `.env`, uploads, private files and logs. `website-live/` is not in git, because of its size. Change the source and rebuild; never edit the folders by hand.
+- `crm-live/` can be committed, without `.env`, uploads, private files and logs. `website-live/` is committed the same way, with the packages it runs on (about 57 MB). Change the source and rebuild; never edit the folders by hand.
 - **Without its own `backend/` a site answers `500`.** It never falls back to another site's.
 
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.

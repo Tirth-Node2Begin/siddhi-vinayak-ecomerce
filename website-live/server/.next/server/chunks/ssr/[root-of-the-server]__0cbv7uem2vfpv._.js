@@ -1,0 +1,3 @@
+module.exports=[64603,a=>{"use strict";var b=a.i(94495);a.S([b,"00d0fd30c09876474d8d9ddb198f2a7f1c0856b801,C,601ae1a058a2d045c1bec3248653966ae9dabcc7ca,J,6074849e112bc6273d24f2845394cc1e69407aa8f0,R"],64603)},70406,(a,b,c)=>{b.exports=a.x("next/dist/compiled/@opentelemetry/api",()=>require("next/dist/compiled/@opentelemetry/api"))},81111,(a,b,c)=>{b.exports=a.x("node:stream",()=>require("node:stream"))}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__0cbv7uem2vfpv._.js.map

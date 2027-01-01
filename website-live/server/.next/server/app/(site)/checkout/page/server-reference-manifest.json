@@ -1,0 +1,35 @@
+{
+  "node": {
+    "00d0fd30c09876474d8d9ddb198f2a7f1c0856b801": {
+      "workers": {
+        "app/(site)/checkout/page": {
+          "moduleId": 64603,
+          "async": false
+        }
+      },
+      "exportedName": "logout",
+      "filename": "src/lib/actions.ts"
+    },
+    "6074849e112bc6273d24f2845394cc1e69407aa8f0": {
+      "workers": {
+        "app/(site)/checkout/page": {
+          "moduleId": 64603,
+          "async": false
+        }
+      },
+      "exportedName": "placeOrder",
+      "filename": "src/lib/actions.ts"
+    },
+    "601ae1a058a2d045c1bec3248653966ae9dabcc7ca": {
+      "workers": {
+        "app/(site)/checkout/page": {
+          "moduleId": 64603,
+          "async": false
+        }
+      },
+      "exportedName": "saveAddress",
+      "filename": "src/lib/actions.ts"
+    }
+  },
+  "edge": {}
+}

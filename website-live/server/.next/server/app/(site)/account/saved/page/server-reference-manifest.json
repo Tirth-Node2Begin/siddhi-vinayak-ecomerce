@@ -1,0 +1,15 @@
+{
+  "node": {
+    "00d0fd30c09876474d8d9ddb198f2a7f1c0856b801": {
+      "workers": {
+        "app/(site)/account/saved/page": {
+          "moduleId": 91535,
+          "async": false
+        }
+      },
+      "exportedName": "logout",
+      "filename": "src/lib/actions.ts"
+    }
+  },
+  "edge": {}
+}

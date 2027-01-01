@@ -1,0 +1,22 @@
+{
+  "/(auth)/login/page": "app/(auth)/login/page.js",
+  "/(auth)/register/page": "app/(auth)/register/page.js",
+  "/(site)/about/page": "app/(site)/about/page.js",
+  "/(site)/account/addresses/page": "app/(site)/account/addresses/page.js",
+  "/(site)/account/orders/[number]/page": "app/(site)/account/orders/[number]/page.js",
+  "/(site)/account/orders/page": "app/(site)/account/orders/page.js",
+  "/(site)/account/page": "app/(site)/account/page.js",
+  "/(site)/account/saved/page": "app/(site)/account/saved/page.js",
+  "/(site)/account/security/page": "app/(site)/account/security/page.js",
+  "/(site)/account/support/page": "app/(site)/account/support/page.js",
+  "/(site)/cart/page": "app/(site)/cart/page.js",
+  "/(site)/checkout/page": "app/(site)/checkout/page.js",
+  "/(site)/contact/page": "app/(site)/contact/page.js",
+  "/(site)/page": "app/(site)/page.js",
+  "/(site)/product/[slug]/page": "app/(site)/product/[slug]/page.js",
+  "/(site)/products/page": "app/(site)/products/page.js",
+  "/(site)/services/page": "app/(site)/services/page.js",
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js"
+}

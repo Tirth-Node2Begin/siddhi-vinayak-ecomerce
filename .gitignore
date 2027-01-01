@@ -25,9 +25,14 @@ coverage/
 !/crm-live/media/.htaccess
 /crm-live/backend/storage/*
 !/crm-live/backend/storage/.gitkeep
-# 60 MB, with the programs it runs on: build it, don't commit it
+# website-live/ is committed with the packages and build it runs on, except what belongs to the server
 /website-live.new/
-/website-live/
+!/website-live/**
+/website-live/**/.env*
+/website-live/data/*
+!/website-live/data/.htaccess
+/website-live/backend/storage/*
+!/website-live/backend/storage/.gitkeep
 
 # live/ is the old form of these two folders
 /live.new/

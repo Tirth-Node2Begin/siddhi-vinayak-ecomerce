@@ -1,0 +1,25 @@
+{
+  "node": {
+    "604559cece15601f5019af7aceb6ea1694ef5e12ff": {
+      "workers": {
+        "app/(auth)/login/page": {
+          "moduleId": 81221,
+          "async": false
+        }
+      },
+      "exportedName": "login",
+      "filename": "src/lib/actions.ts"
+    },
+    "601a3131776061f71c4cf4497cce70eae0ea684d01": {
+      "workers": {
+        "app/(auth)/login/page": {
+          "moduleId": 81221,
+          "async": false
+        }
+      },
+      "exportedName": "register",
+      "filename": "src/lib/actions.ts"
+    }
+  },
+  "edge": {}
+}

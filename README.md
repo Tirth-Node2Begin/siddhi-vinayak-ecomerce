@@ -10,7 +10,7 @@ The store is at `/` and the CRM at `/crm/`. The [website integration prompt](doc
 | `shared-tests/` | Example values that both sides test against |
 | `scripts/` | The local Apache and database, the phone address, and the build of the two server folders |
 | `crm-live/` | The CRM and the staff API for the server. Generated: never edit it by hand, except its `.env`. |
-| `website-live/` | The website and its API for the server. Generated too, and not in git because of its size |
+| `website-live/` | The website and its API for the server. Generated too, and committed without `.env`, its data and private files |
 | `live/` | The old form of these two folders. Nothing updates it any more |
 | `docs/` | What gets built and how. Start with [info.md](docs/info.md); the order of the CRM work is in [crm-plan.md](docs/crm-plan.md). |
 
