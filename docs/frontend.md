@@ -701,7 +701,7 @@ import "lenis/dist/lenis.css";
 - **Touch devices keep native scrolling** (`syncTouch: false`), which is the default and is more reliable on iOS.
 - **Reduced motion:** `respectReducedMotion` defaults to `true`, so smoothing is switched off for users who prefer reduced motion. Never set it to `false`.
 - **Nested scroll areas:** put `data-lenis-prevent` on every element that scrolls inside the page: the cart drawer body, filter sheet, dialogs, combobox and select lists, and the spec table on mobile if it scrolls sideways.
-- **Route change:** call `lenis.scrollTo(0, { immediate: true })` when the pathname changes (not when only search params change), so new pages open at the top.
+- **Route change:** Next.js sets the scroll position: the top for a new page, the section for a `#` link and the old place for Back. Call `lenis.reset()` in a layout effect when the pathname changes (`storefront/src/components/providers.tsx`). Without it, a wheel glide still running at the click carries on and the new page opens part-way down. Don't call `scrollTo(0)` there: it breaks Back and `#` links.
 - **Scroll to first form error:** use `lenis.scrollTo(element, { offset: -96 })` to clear the sticky header, then focus the field.
 - Let `ReactLenis` run its own animation-frame loop. Don't start a second `requestAnimationFrame` loop or a GSAP ticker for it.
 - Check the exact `lenis/react` props against the package README at install time; the core options above are from the Lenis README.
