@@ -274,6 +274,7 @@ Add staff, give them a role, deactivate them, and create or edit roles. See sect
 - Invoice number prefix.
 - Delivery charges.
 - Payment options.
+- Which product opens the website's home page: the newest, or the most sold of the last day, week, month or of all time.
 
 The CRM has no pages for brands and for notifications: both were removed at the client's request on 01-01-2027. A product keeps the brand it has, and the saved notification settings still apply, but staff can change neither.
 

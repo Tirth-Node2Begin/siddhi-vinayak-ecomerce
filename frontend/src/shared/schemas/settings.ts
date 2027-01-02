@@ -152,6 +152,9 @@ export const settingsSchemas = {
     roundTotalToRupee: z.boolean(),
   }),
   retailers: z.object({ rejectReasons: reasons }),
+  website: z.object({
+    heroProduct: z.enum(["NEWEST", "BEST_SELLER_DAY", "BEST_SELLER_WEEK", "BEST_SELLER_MONTH", "BEST_SELLER"]),
+  }),
 };
 
 export type SettingsKey = keyof typeof settingsSchemas;

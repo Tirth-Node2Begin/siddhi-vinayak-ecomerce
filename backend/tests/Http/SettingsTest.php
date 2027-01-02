@@ -52,6 +52,7 @@ final class SettingsTest extends CatalogueTestCase
             ],
             'retailers' => ['rejectReasons' => ['Shop is closed', 'Not clear']],
             'notifications' => ['smsEnabled' => false, 'whatsappEnabled' => true, 'staffAlertEmails' => ['a@example.com', 'b@example.com']],
+            'website' => ['heroProduct' => 'BEST_SELLER_WEEK'],
         ];
     }
 
@@ -140,6 +141,7 @@ final class SettingsTest extends CatalogueTestCase
                 ['buyerCanCancelUntil', 'buyerCancelReasons.2', 'staffCancelReasons'],
             ],
             'empty reason' => ['retailers', ['rejectReasons' => ['Fine', ' ']], ['rejectReasons.1']],
+            'hero product' => ['website', ['heroProduct' => 'MOST_EXPENSIVE'], ['heroProduct']],
             'emails' => ['notifications', ['staffAlertEmails' => ['A@example.com', 'a@example.com', 'x']], ['staffAlertEmails.2', 'staffAlertEmails.1']],
         ];
     }

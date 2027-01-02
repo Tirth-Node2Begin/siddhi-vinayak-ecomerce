@@ -249,7 +249,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO sv_app@localhost IDENTIFIED B
 }
 
 /**
- * All that the website API may do (database.md §7.1). Without cost and retailer prices, staff, buyers and orders.
+ * All that the website API may do (database.md §7.1). Without cost and retailer prices, staff and buyers. Of an order it
+ * sees only when it was placed and which variants are in it, to find the best seller for the home page.
  * MySQL accepts these only when the tables exist, so they come after the migrations.
  */
 const STORE_RIGHTS = {
@@ -262,6 +263,8 @@ const STORE_RIGHTS = {
   product_specs: "SELECT",
   uploads: "SELECT (id, storageKey)",
   settings: "SELECT",
+  orders: "SELECT (id, status, placedAt)",
+  order_items: "SELECT (orderId, variantId, quantity, returnedQuantity)",
   document_sequences: "SELECT, UPDATE",
   enquiries: "INSERT",
   rate_limits: "SELECT, INSERT, UPDATE",

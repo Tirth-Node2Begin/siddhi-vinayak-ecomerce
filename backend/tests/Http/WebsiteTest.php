@@ -6,6 +6,7 @@ namespace Tests\Http;
 
 use App\Http\Response;
 use App\Services\SettingsService;
+use App\Support\Clock;
 use App\Support\Uuid;
 
 /** The website API: the public catalogue, enquiries, and what the CRM does with them. */
@@ -120,6 +121,71 @@ final class WebsiteTest extends CatalogueTestCase
         $company = json_decode($answer, true)['company'];
         self::assertSame(['name', 'phone', 'email', 'address'], array_keys($company));
         self::assertStringEndsWith('Surat, Gujarat 394315', $company['address']);
+    }
+
+    /** In 2035, so that no order of another test counts. */
+    public function testStaffChooseWhichProductOpensTheHomePage(): void
+    {
+        $prices = ['customerPricePaise' => 150000, 'retailerPricePaise' => 130000];
+        [$day, $week, $month, $gone] = array_map(function () use ($prices): array {
+            [$id, $variant] = $this->draft(prices: $prices);
+            $this->publish($id);
+
+            return [$id, $variant];
+        }, range(1, 4));
+        $this->db->run('UPDATE product_variants SET stockOnHand = 5 WHERE id IN (?, ?, ?)', [$day[1], $week[1], $month[1]]); // $gone is sold out
+        $buyer = $this->buyer()['id'];
+        $before = $this->db->value("SELECT value FROM settings WHERE `key` = 'website'");
+        $orders = [];
+        $sell = function (array $product, string $placedAt, int $times, int $quantity = 1, array $order = [], int $returned = 0) use ($buyer, &$orders): void {
+            while ($times-- > 0) {
+                $orders[] = $id = Uuid::v7();
+                $this->db->insert('orders', $order + [
+                    'id' => $id, 'orderNumber' => 'H-' . substr($id, -12), 'userId' => $buyer, 'buyerType' => 'CUSTOMER', 'status' => 'PLACED', 'paymentMethod' => 'COD',
+                    'subtotalPaise' => 100, 'totalPaise' => 100, 'taxType' => 'INTRA_STATE', 'placeOfSupplyStateCode' => '24', 'shipName' => 'Test', 'shipMobile' => '+919000000999',
+                    'shipLine1' => '1 Test Road', 'shipCity' => 'Surat', 'shipStateCode' => '24', 'shipPincode' => '395001', 'placedAt' => $placedAt,
+                ]);
+                $this->db->insert('order_items', [
+                    'id' => Uuid::v7(), 'orderId' => $id, 'variantId' => $product[1], 'productName' => 'x', 'variantLabel' => 'x', 'sku' => 'x', 'hsnCode' => '940542', 'unit' => 'PIECE',
+                    'quantity' => $quantity, 'returnedQuantity' => $returned, 'unitPricePaise' => 100, 'gstRateBp' => 0, 'taxablePaise' => 100 * $quantity, 'totalPaise' => 100 * $quantity,
+                ]);
+            }
+        };
+        /** @return array{string|null, string|null} the product's ID and the reason */
+        $hero = function (string $rule): array {
+            $this->db->run("REPLACE INTO settings (`key`, value) VALUES ('website', ?)", [json_encode(['heroProduct' => $rule])]);
+            $answer = json_decode($this->website('GET /store/catalogue')->body, true);
+
+            return [array_column($answer['products'], 'id', 'slug')[$answer['hero']['slug']] ?? null, $answer['hero']['reason']];
+        };
+        try {
+            Clock::fix('2035-06-30 12:00:00');
+            self::assertSame([$month[0], 'NEWEST'], $hero('NEWEST')); // the one published last that is not sold out
+            self::assertContains($hero('BEST_SELLER_DAY')[1], ['BEST_SELLER', 'NEWEST']); // no sale this month; older ones are of other tests
+
+            $sell($month, '2035-06-10 12:00:00', 4);
+            self::assertSame([$month[0], 'BEST_SELLER_MONTH'], $hero('BEST_SELLER_DAY')); // nothing sold in a day or a week
+            $sell($week, '2035-06-25 12:00:00', 3);
+            $sell($day, '2035-06-30 09:00:00', 2);
+            $sell($month, '2035-06-30 09:00:00', 1, 90); // one large order is one sale
+            $sell($month, '2035-06-30 10:00:00', 5, order: ['status' => 'CANCELLED', 'cancelledAt' => '2035-06-30 10:30:00', 'cancelledBy' => 'USER', 'cancelReason' => 'x']);
+            $sell($month, '2035-06-30 10:00:00', 5, returned: 1);
+            $sell($gone, '2035-06-30 11:00:00', 9);
+            self::assertSame([$day[0], 'BEST_SELLER_DAY'], $hero('BEST_SELLER_DAY'));
+            self::assertSame([$week[0], 'BEST_SELLER_WEEK'], $hero('BEST_SELLER_WEEK'));
+            self::assertSame([$month[0], 'BEST_SELLER_MONTH'], $hero('BEST_SELLER_MONTH'));
+            self::assertSame('BEST_SELLER', $hero('BEST_SELLER')[1]);
+        } finally {
+            Clock::fix(null);
+            foreach ($orders as $id) {
+                $this->db->run('DELETE FROM order_items WHERE orderId = ?', [$id]);
+                $this->db->run('DELETE FROM orders WHERE id = ?', [$id]);
+            }
+            $this->db->run("DELETE FROM settings WHERE `key` = 'website'");
+            if ($before !== null) {
+                $this->db->insert('settings', ['key' => 'website', 'value' => $before]);
+            }
+        }
     }
 
     public function testAQuoteRequestReachesTheCrmAndKeepsWhatWasAsked(): void

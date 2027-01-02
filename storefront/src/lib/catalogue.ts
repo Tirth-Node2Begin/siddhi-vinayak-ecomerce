@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { Catalogue, Category, Option, Product, ProductPage, Unit, Variant } from "@/data/store";
+import type { Catalogue, Category, HeroPick, Option, Product, ProductPage, Unit, Variant } from "@/data/store";
 
 /** The website's PHP API. next.config.ts sends the browser's /api and /media calls to the same place. */
 const API = process.env.API_ORIGIN ?? "http://127.0.0.1:8084";
@@ -33,6 +33,7 @@ type Raw = {
     gallery: { src: string; alt: string | null }[];
     specs: { name: string; value: string }[];
   }[];
+  hero: HeroPick | null;
   customerDisplay: "INCL_GST" | "EXCL_GST";
   company: { name: string; phone: string; email: string; address: string };
 };
@@ -131,7 +132,7 @@ const load = cache(async () => {
     return [{ slug: c.slug, name: c.name, blurb: c.blurb || inside.join(", "), image: c.storageKey ? `/media/${c.storageKey}` : first.product.image }];
   });
 
-  return { pages, categories, company: { ...raw.company, phone: raw.company.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2") } };
+  return { pages, categories, hero: raw.hero, company: { ...raw.company, phone: raw.company.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2") } };
 });
 
 export const getCatalogue = cache(async (): Promise<Catalogue> => {

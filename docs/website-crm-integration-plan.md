@@ -26,7 +26,7 @@ flowchart LR
 | Routes | `backend/src/website-routes.php` | `backend/src/routes.php` |
 | Web root | `backend/public-website/` | `backend/public/` |
 | Settings | `backend/config.website.php` | `backend/config.php` |
-| Database user | `sv_store`: no access to cost prices, staff, roles, purchases or the activity log | `sv_app` |
+| Database user | `sv_store`: no access to cost prices, staff, roles, buyers, purchases or the activity log. Of orders it sees only what was sold and when | `sv_app` |
 | Login | None yet. Buyer sessions (`sv_session`) come in phase 3 | Staff sessions (`sv_staff`) |
 
 A saved change is visible on the website on the next page load. Nothing is copied between the two sides, so there is nothing to synchronise.
@@ -37,7 +37,8 @@ A saved change is visible on the website on the next page load. Nothing is copie
 |---|---|---|---|---|
 | Products, options, photos, specifications | Products | `catalog.edit` | `products`, `product_variants`, `product_images`, `product_specs` | Phase 2 |
 | Products found on Instagram | `leads.csv` and `import-instagram.php` make a draft ([how](instagram-catalogue.md#how-a-lead-becomes-a-product)). Staff finish and publish it under Products | `catalog.edit` | `products`, `product_specs`, `product_sources` | Built. Every row still waits for staff |
-| What comes first on the home page | No switch in the CRM yet, so only the demo data has featured products. Without any, the newest come first. Sold out is always last | – | `products.isFeatured` | The website is ready. The CRM needs a **Featured** switch on the product editor |
+| The product in the hero of the home page | Settings, Website: the newest, or the most sold of a day, week, month or all time ([rules](backend.md)) | `settings.manage` | `settings`, `orders`, `order_items` | Built. Until phase 3 only orders in the CRM count, not the website's own |
+| The order of the products on the home page | No switch in the CRM yet, so only the demo data has featured products. Without any, the newest come first. Sold out is always last | – | `products.isFeatured` | The website is ready. The CRM needs a **Featured** switch on the product editor |
 | Prices, MRP | Products | `prices.edit` | `product_variants` | Phase 2 |
 | Buy online or request a quote | Products, Visibility | `catalog.edit` | `products.sellingMode`, `products.leadTime` | Phase 2 |
 | Stock | Inventory, Purchases | `stock.adjust`, `purchases.manage` | `product_variants`, `stock_movements` | Phase 2 |

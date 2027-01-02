@@ -50,7 +50,9 @@ export type ProductPage = Product & { about: string[]; gallery: { src: string; a
 
 export type Category = { slug: string; name: string; blurb: string; image: string };
 export type Company = { name: string; phone: string; email: string; address: string };
-export type Catalogue = { categories: Category[]; products: Product[]; company: Company };
+/** The product at the top of the home page, and why it is there. Staff choose the rule in the CRM under Settings, Website. */
+export type HeroPick = { slug: string; reason: "NEWEST" | "BEST_SELLER_DAY" | "BEST_SELLER_WEEK" | "BEST_SELLER_MONTH" | "BEST_SELLER" };
+export type Catalogue = { categories: Category[]; products: Product[]; hero: HeroPick | null; company: Company };
 
 /** Shown next to a product's name in the cart. Nothing when there is only one to choose. */
 export const variantLabel = (p: Product, v: Variant) => (p.variants.length > 1 ? v.label : "");

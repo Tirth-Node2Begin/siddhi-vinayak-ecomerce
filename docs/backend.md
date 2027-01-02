@@ -768,6 +768,12 @@ Order status steps are already recorded in `order_events`, with who and when, an
 - Each key has its own validator (database.md §6), and every save writes the audit log. After writing, still inside the transaction, it reads the caller's login and permission again, so a right that was taken away in the same moment undoes the save.
 - Settings are read from the database on each request, so there is no cache to clear (frontend.md §4.2). Every reader goes through `SettingsService::read()`.
 - **When reading, the saved value is laid over the defaults of its key**, field by field. `seed.php` adds only whole missing keys, so a field that a later version adds to a key isn't in the shop's saved value yet. The defaults are `SettingsService::DEFAULTS`, which `seed.php` uses too.
+- **`website.heroProduct`** decides which product opens the home page. `StoreCatalogue::hero()` answers `{ slug, reason }`, or `null` in an empty shop.
+  - *Most sold* is the product in the most orders, whatever the quantity, because 90 m of cable is not more of a sale than one panel. Unpaid and cancelled orders and fully returned lines don't count. With the same number of orders, the newer product wins.
+  - A day is the last 24 hours, a week 7 days, a month 30 days, by `placedAt`.
+  - Without a sale in that time the next longer one counts: day, week, month, all time, and at last the newest product. `reason` is the one that really applied, so the website never calls something a best seller of the day that isn't.
+  - Products that are sold out are passed over. If everything is sold out, it is the newest one.
+  - Only orders in MySQL count. The website's own orders join them in phase 3 of the [integration plan](website-crm-integration-plan.md).
 
 ### 7.15 Listing, filters and search (`CatalogService.php`, `SearchService.php`)
 - **Base set:** published, not archived, in the category (including its subcategories) or brand, with at least one active, priced variant.
@@ -842,7 +848,7 @@ Built so far, on the website API only:
 
 | Method | Path | Access | Body | What it does |
 |---|---|---|---|---|
-| GET | `/store/catalogue` | public | — | Everything the website shows: categories, brands, published products with active variants, photos and specifications, the price display setting and the company's contact details. Prices are ex-GST paise, and `null` for a product sold by quote. |
+| GET | `/store/catalogue` | public | — | Everything the website shows: categories, brands, published products with active variants, photos and specifications, the price display setting, the company's contact details, and `hero`: the product at the top of the home page (7.14). Prices are ex-GST paise, and `null` for a product sold by quote. |
 | POST | `/store/enquiries` 🔁 | public | `{ name, mobile, email?, message, productId?, variantId?, quantity? }` | Saves a message or quote request. Returns `{ enquiryNumber }` |
 
 Planned, for when the catalogue is too large to send at once:

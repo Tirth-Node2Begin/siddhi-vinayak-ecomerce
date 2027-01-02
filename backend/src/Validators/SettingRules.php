@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Validators;
 
 use App\Services\SettingsService;
+use App\Services\StoreCatalogue;
 use App\Support\Gstin;
 use App\Support\PriceRules;
 
@@ -52,6 +53,7 @@ final class SettingRules
                 'whatsappEnabled' => $in->bool('whatsappEnabled'),
                 'staffAlertEmails' => self::noDoubles($in, 'staffAlertEmails', $in->values('staffAlertEmails', fn (Input $list, string $i) => $list->email($i), max: 20)),
             ],
+            'website' => ['heroProduct' => $in->oneOf('heroProduct', StoreCatalogue::HERO_PRODUCTS)],
         };
     }
 

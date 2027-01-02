@@ -67,8 +67,8 @@ export function ProductCard({ product: p, heading: Heading = "h3", sizes, preloa
   );
 }
 
-/** A photo that can't be loaded gives way to an empty one. next/image also reports one that failed before React started. */
-function Photo({ src, sizes, preload }: { src: string; sizes: string; preload?: boolean }) {
+/** Also on the home page's hero. A photo that can't be loaded gives way to an empty one. next/image also reports one that failed before React started. */
+export function Photo({ src, sizes, preload }: { src: string; sizes: string; preload?: boolean }) {
   const [broken, setBroken] = useState(false);
   return <Image src={broken ? NO_PHOTO : src} alt="" fill sizes={sizes} preload={preload} onError={() => setBroken(true)} className="object-cover transition-[scale] duration-700 ease-out-soft group-hover:scale-105" />;
 }

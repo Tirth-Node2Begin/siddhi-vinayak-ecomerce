@@ -82,6 +82,7 @@ const SETTINGS: api.AllSettings = {
     roundTotalToRupee: true,
   }),
   retailers: setting({ rejectReasons: ["First", "Second", "Third"] }),
+  website: setting({ heroProduct: "NEWEST" as const }),
   logoUrl: null,
 };
 
@@ -252,6 +253,16 @@ test("reasons are moved, removed and added with the keyboard", async () => {
     "retailers",
     { rejectReasons: ["Third", "Second", "Fourth"] },
   ]);
+});
+
+test("website: staff choose which product opens the home page", async () => {
+  const user = userEvent.setup();
+  show("website");
+  (await screen.findByRole("combobox", { name: "Product at the top of the home page" })).focus();
+  await user.keyboard("{Enter}");
+  await user.click(screen.getByRole("option", { name: "Most sold in the last 7 days" }));
+  await user.click(button("Save"));
+  await waitFor(() => expect(api.saveSetting).toHaveBeenCalledWith("website", { heroProduct: "BEST_SELLER_WEEK" }, SAVED));
 });
 
 test("the sample invoice number follows the financial year and says that it is an example", async () => {

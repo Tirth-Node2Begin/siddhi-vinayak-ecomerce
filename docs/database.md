@@ -1047,6 +1047,7 @@ Each key holds one JSON object. The PHP API checks each shape on every save. The
 | `orders` | `{ buyerCanCancelUntil: "CONFIRMED", buyerCancelReasons: [...], staffCancelReasons: [...], roundTotalToRupee: true }` | Public: buyer reasons |
 | `retailers` | `{ rejectReasons: ["GST certificate is not clear", "PAN does not match GSTIN", ...] }` | CRM |
 | `notifications` | `{ smsEnabled: true, whatsappEnabled: false, staffAlertEmails: [] }` (info.md Q7) | The staff API only: the CRM has no screen for it since 1 Jan 2027 |
+| `website` | `{ heroProduct: "NEWEST" }`, or `BEST_SELLER_DAY`, `BEST_SELLER_WEEK`, `BEST_SELLER_MONTH`, `BEST_SELLER` | Public: only the product it leads to, and why |
 
 The API reads settings from the database on each request; there is no cache to clear. Every change is written to `audit_logs`.
 
@@ -1236,10 +1237,17 @@ Made in cPanel → MySQL Databases, which adds the account name in front.
 |---|---|---|
 | `sv_owner` | All | Migrations and starting data only |
 | `sv_app` | `SELECT, INSERT, UPDATE, DELETE` | The staff API and cron scripts |
-| `sv_store` | Only what the website needs, table by table: `STORE_RIGHTS` in `scripts/local.mjs`. No cost or retailer prices, product sources, staff, buyers, orders, purchases or activity log | The website API |
+| `sv_store` | Only what the website needs, table by table: `STORE_RIGHTS` in `scripts/local.mjs`. No cost or retailer prices, product sources, staff, buyers, purchases or activity log. Of orders only `id`, `status` and `placedAt`, and of their lines only the variant and the quantities, to find the best seller | The website API |
 | `sv_readonly` | `SELECT, SHOW VIEW, TRIGGER` | Backups, ad-hoc reports |
 
 On a PC, `node scripts/local.mjs grants` gives `sv_store` its rights after each migration. It can read the whole `settings` table, bank details included; `StoreCatalogue.php` names the few company fields it sends.
+
+**On a server that is already running,** `sv_store` needs two more rights before the home page can show a best seller. Until it has them, the website shows the newest product and writes the error to its log:
+
+```sql
+GRANT SELECT (id, status, placedAt) ON orders TO sv_store@localhost;
+GRANT SELECT (orderId, variantId, quantity, returnedQuantity) ON order_items TO sv_store@localhost;
+```
 
 cPanel sets rights for a whole database, not per table, which is why the append-only tables use triggers. For the same reason **Bluehost has to give `sv_store` its table rights by hand**. If they can't, use a second user with the rights of `sv_app`: the website API then protects cost prices only in its PHP code. `sv_app` can't drop tables or triggers. The owner user and phpMyAdmin still can, so few people should have that login.
 

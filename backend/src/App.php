@@ -142,7 +142,7 @@ final class App
 
     public function storeCatalogue(): StoreCatalogue
     {
-        return new StoreCatalogue($this->db());
+        return new StoreCatalogue($this->db(), $this->log);
     }
 
     public function enquiries(): EnquiryService

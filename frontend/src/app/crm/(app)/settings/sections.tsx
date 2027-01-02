@@ -27,6 +27,7 @@ export const SECTIONS: Record<SettingsKey, string> = {
   payments: "Payments",
   orders: "Orders",
   retailers: "Retailers",
+  website: "Website",
 };
 
 /** What each form starts with. A value from an older version can lack a field; that one starts empty. */
@@ -82,6 +83,7 @@ const FORMS: { [K in SettingsKey]: (settings: AllSettings) => SettingsForms[K] }
     roundTotalToRupee: value.roundTotalToRupee ?? true,
   }),
   retailers: ({ retailers: { value } }) => ({ rejectReasons: rows(value.rejectReasons) }),
+  website: ({ website: { value } }) => ({ heroProduct: value.heroProduct ?? "NEWEST" }),
 };
 
 const rows = (reasons: string[] | undefined) => (reasons ?? []).map((text) => ({ text }));
@@ -93,6 +95,14 @@ const STATE_OPTIONS = Object.entries(STATES)
 const DISPLAY_OPTIONS = [
   { value: "INCL_GST", label: "With GST in the price" },
   { value: "PLUS_GST", label: "Without GST, “+ GST” beside it" },
+];
+
+const HERO_OPTIONS = [
+  { value: "NEWEST", label: "The newest product" },
+  { value: "BEST_SELLER_DAY", label: "Most sold in the last 24 hours" },
+  { value: "BEST_SELLER_WEEK", label: "Most sold in the last 7 days" },
+  { value: "BEST_SELLER_MONTH", label: "Most sold in the last 30 days" },
+  { value: "BEST_SELLER", label: "Most sold of all time" },
 ];
 
 /** Short fields that belong together share a row when there is room. */
@@ -353,6 +363,25 @@ export function Section({ name, settings }: { name: SettingsKey; settings: AllSe
               label="Reasons for rejecting"
               hint="Staff choose from these, in this order, when they reject a retailer. The retailer reads them."
             />
+          )}
+        </SettingForm>
+      );
+    case "website":
+      return (
+        <SettingForm {...{ name, title, settings }} schema={settingsSchemas[name]} formOf={FORMS[name]}>
+          {() => (
+            <>
+              <ChoiceField
+                name="heroProduct"
+                label="Product at the top of the home page"
+                hint="The website changes it by itself when another product sells more or a newer one is published."
+                options={HERO_OPTIONS}
+              />
+              <p className="rounded-field bg-bg-muted p-3 text-sm">
+                Most sold means in the most orders, without cancelled and returned ones. If nothing was sold in that
+                time, a longer time counts, and at last the newest product. A product that is sold out is passed over.
+              </p>
+            </>
           )}
         </SettingForm>
       );

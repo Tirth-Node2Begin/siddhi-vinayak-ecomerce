@@ -375,13 +375,13 @@ type ViewerPrice = {
 
 Built on 1 January 2027. The sections above describe the store in `frontend/`.
 
-**Products come first.** Whoever opens the site sees products with price, stock and a button without scrolling.
+**One product, then all of them.** Changed by the owner on 2 January 2027: a hero with one real product opens the page, the products come directly below it, then the categories, then the rest ([AGENTS.md](../AGENTS.md)).
 
 ```mermaid
 flowchart TB
-  nav["Bar: logo, pages, cart, account"] --> intro["Intro band: one line about us<br/>Browse products · Request a site quote"]
-  intro --> chips["Category chips: All products and the top-level categories"]
-  chips --> grid["Featured products: 12 cards, See all N products"]
+  nav["Bar: logo, pages, cart, account"] --> hero["Hero: one product with price and specifications<br/>Buy now · Request a site quote"]
+  crm["CRM: Settings, Website"] -. "newest or most sold" .-> hero
+  hero --> grid["Featured products: 12 cards, See all N products"]
   grid --> categories["What we supply: categories with photos"]
   categories --> services["One team for the whole job: four services"]
   services --> contact["Contact: phone, address, Request a site quote"]
@@ -389,14 +389,13 @@ flowchart TB
 
 | Part | File in `storefront/src/components/` | Rules |
 |---|---|---|
-| Intro and chips | `intro.tsx` | A solid red band with white text: 152 px high from 1280 px, 112 at 1024, about 80 on tablets, 118 on phones, and 96 on laptops with little height. "Request a site quote" is the white button, 36 px high on phones with 44 px to tap |
+| Hero | `hero.tsx` | White-pink with the words on the left, red with the product on the right; from 768 px side by side, below that one under the other. It names why the product is there ("New in", "Best seller of the week"), its price, its stock and its first three specifications. From 1180 px these stand beside the photo with a line to it, below that in a row under it. "Buy now" opens the product page, where the size is picked; a product by quote says "Ask for a price". Without products only the words are left. The product comes from `hero` in the API's answer ([backend.md §7.14](backend.md)), never from code |
 | Products | `product-rail.tsx` | Featured first, then the newest, sold out last. The CRM can't mark a product as featured yet ([plan §2](website-crm-integration-plan.md)). 2, 3, 4 or 5 in a row from 0, 768, 1024 and 1280 px. It shows 8, 12, 12 or 10, so the last row is full |
 | Categories | `categories.tsx` | One row of low tiles from 960 px, two per row below. With an odd number the first one is wide |
 | Services | `services.tsx` | Four cards to `/services#…` |
 | Contact | `contact.tsx` | "Request a site quote" opens `/contact?for=site`: the contact form, asking where the site is and what work is needed |
 
-- The top of the first card is at most 400 px down at 1440 × 900, 320 at 768 × 1024 and 310 at 390 × 844.
-- The colours are white and shades of red only, and every state has a shape of its own ([color-theme.md §3](color-theme.md)). "Request a site quote" is the one main action. The buttons on cards are red outlines that fill on hover.
+- The colours are white and shades of red only, and every state has a shape of its own ([color-theme.md §3](color-theme.md)). "Buy now" is the one main action of the hero. The buttons on cards are red outlines that fill on hover.
 - A card on a phone is at most 430 px high here, and 450 on `/products`, where it also carries the size links.
 - There is no section and no page for brands (removed by the owner on 1 January 2027; `/brands` answers 404). Products still show their brand, and `/products` still filters by it.
 - Without products the grid says "No products to show yet" and offers the quote form. Without the API the site shows "We'll be right back".
@@ -413,10 +412,9 @@ flowchart TB
 - The whole card links to the product page. The heart, the button and the size links on `/products` are separate stops for the keyboard. Each button names its product for screen readers.
 - A photo that can't be loaded gives way to `public/images/no-photo.svg`.
 - **Links to a product have `prefetch={false}`,** here and everywhere else. The title of a product page comes from the catalogue, so each prefetch would make the server read the whole catalogue again. Loading and scrolling a page costs one catalogue request.
-- `sizes` has to match the grid around the card, or the browser loads photos that are too large. Only the first two photos of the home page have `preload`.
+- `sizes` has to match the grid around the card, or the browser loads photos that are too large. On the home page the hero's photo and the first two cards have `preload`.
 - Cable sold by the coil shows the total beside the quantity, such as "2 coils, 180 m in total". The length comes from the option of the chosen variant that has "length" in its name, or else from the only value in metres ("90 m"). When that isn't clear, no total is shown.
 - From the ninth card on, `/products` uses `content-visibility: auto` (`later-cards` in `globals.css`): the browser works out a card only when it comes near the screen. With it, the first paint on a slow phone is earlier. When a card gets much higher or lower, change the two sizes there too.
-- The old banner (`hero.tsx`) is on no page. An `@source not` line at the top of `globals.css` keeps its classes out of the CSS every page waits for. Take that line out to use the banner again.
 - **Live regions stay on the page while they are empty** (`Mistake` and `Done` in `field.tsx`, the stock notice in the cart). Many screen readers don't read out a region that appears together with its text. So never hide an empty one with `hidden`: `empty:sr-only` takes no room and keeps it there.
 - **Autofilled fields** get their white ground from an inset shadow, and the 2 px edge of a mistake or of the focus is a shadow too. Both are in one rule (`:autofill` in `globals.css`), so that the edge isn't lost.
 - **High contrast in Windows** (forced colours) takes grounds and shadows away. A tick box is then the browser's own (`tick`), and what shows by its ground alone that it is chosen has the class `chosen`.
@@ -499,7 +497,7 @@ flowchart TB
 | **Retailer review** | Reject and Approve sit beside search at the same height. Reject opens a dialog with common reasons and free text. From 768 px, Business info and automatic GSTIN, PAN and state checks occupy the left column. Contact and History stack on the right and together match its height. Phones stack the cards in reading order. Documents spans the full width below, with tabs, image zoom and an inline PDF viewer. |
 | **Staff** | Name, email, role, status and last login. A locked account (five wrong passwords) looks different from a deactivated one, and a temporary password that is still in use is marked. **Add staff** and **Reset password** show the new password once, in a dialog that says so; it is kept in that dialog only, never in the query cache. The page of a person has edit, Deactivate, Reactivate and Reset password, as far as the viewer's own role is strong enough, and the recent activity for `activity.view`. |
 | **Roles** | Permissions grouped by module, each with a one-line plain explanation. The Owner role, your own role and a stronger role are locked and say why. Permissions you don't have yourself are off. Before saving, a question lists what is added and removed and how many active staff it touches. The search runs in the browser, because the list is complete. |
-| **Settings** | Seven sections (Company, Invoice, Pricing, Delivery, Payments, Orders, Retailers), one form each with its own Save and Discard, a list of sections from 1024 px and a select below that; the section is in the address (`?section=`). A blank GSTIN is allowed and explains that nothing can be dispatched without it. The sample invoice number is only an example. Notifications was removed on 01-01-2027: its saved values still apply, but staff can't change who gets the alerts. |
+| **Settings** | Eight sections (Company, Invoice, Pricing, Delivery, Payments, Orders, Retailers, Website), one form each with its own Save and Discard, a list of sections from 1024 px and a select below that; the section is in the address (`?section=`). A blank GSTIN is allowed and explains that nothing can be dispatched without it. The sample invoice number is only an example. Website chooses the product at the top of the home page. Notifications was removed on 01-01-2027: its saved values still apply, but staff can't change who gets the alerts. |
 | **Change password** | A centered card shows the Siddhi Vinayak logo, the signed-in staff member?s name, Log out and three password fields with show buttons. Staff changing their own password can return to their first permitted CRM page. With a temporary password it is the only page that opens (section 12). |
 | **Activity** | Read-only feed: when · who · what, with a filter by person, action, type of record, one record and dates. Search looks for a person, an action or the name of a record. An entry opens to show each changed value before and after; what this person may not see says so. The words for actions and fields are in `components/crm/activity-text.ts`: a new action needs a line there. |
 

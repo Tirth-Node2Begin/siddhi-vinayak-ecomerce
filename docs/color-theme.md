@@ -96,7 +96,7 @@ The tokens are in `storefront/src/app/globals.css`. They are steps on the hue of
 | `ink` | #5D1112 | 13.51 / 12.88 / 11.70 | Headings, text, prices, focus ring, the marker of what is selected |
 | `ink-2` | #852F2B | 8.61 / 8.21 / 7.46 | Secondary text |
 | `ink-3` | #9F4D47 | 5.79 / 5.52 / 5.01 | Hints, MRP, captions |
-| `red-600` | #BE1622 | 6.31 / 6.02 / 5.47 | Main button, intro band, chosen chip, % off, "Only 4 left" |
+| `red-600` | #BE1622 | 6.31 / 6.02 / 5.47 | Main button, the hero's product side, chosen chip, % off, "Only 4 left" |
 | `red-700` | #A0171E | 7.97 / 7.60 / 6.90 | Its hover, and the text of a mistake |
 | `red-800` | #7E1417 | 10.50 / 10.01 / 9.10 | Pressed, and the badge "Delivered" |
 | `red-900` | #5D1112 | 13.51 | Footer, order slip, "Your order is in" |

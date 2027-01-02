@@ -47,7 +47,7 @@ final class SeedTest extends TestCase
         self::assertSame([Permissions::OWNER_ROLE], array_column($this->db->all('SELECT name FROM roles WHERE isSystem = 1'), 'name'));
 
         self::assertSame(
-            ['company', 'delivery', 'invoice', 'notifications', 'orders', 'payments', 'pricing', 'retailers'],
+            ['company', 'delivery', 'invoice', 'notifications', 'orders', 'payments', 'pricing', 'retailers', 'website'],
             array_column($this->db->all('SELECT `key` FROM settings ORDER BY `key`'), 'key'),
         );
         self::assertSame(

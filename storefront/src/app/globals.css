@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* No page shows the old banner. Without this, every page waits for its styles too. Take it out to use the banner again. */
-@source not "../components/hero.tsx";
 
 /* Red and white only: docs/color-theme.md. Every red is a step on the hue of the logo. */
 /* Laptops with little height, e.g. 1366x768 minus the browser bars. */
@@ -223,26 +221,15 @@ summary {
   scrollbar-width: none;
 }
 
-/* Banner slider: the line under the active tab is the timer. When it ends, the slide changes. */
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-.slide-timer {
-  transform-origin: left;
-  animation: fill 7s linear both;
-}
-
-/* The deck of cards comes up once when the page opens. */
+/* Home page: the notes beside the hero's product come up one after the other, once. The product itself never waits. */
 @keyframes rise {
   from {
     opacity: 0;
-    translate: 0 72px;
+    translate: 0 16px;
   }
 }
 .hero-rise {
-  animation: rise 0.9s var(--ease-out-soft) both;
+  animation: rise 0.6s var(--ease-out-soft) both;
 }
 
 /* Phone menu */
