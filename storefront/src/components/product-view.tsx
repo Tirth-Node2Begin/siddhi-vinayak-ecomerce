@@ -1,37 +1,42 @@
+"use client";
+
 import { ChevronRight, FileText, ShieldCheck, Truck } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 
-import { ProductBuy } from "@/components/product-buy";
-import { ProductCard } from "@/components/product-card";
-import { ProductGallery } from "@/components/product-gallery";
-import { getCatalogue, getProduct } from "@/lib/catalogue";
+import { useCatalogue } from "@/lib/catalogue-context";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string | string[] }> };
+import { ProductBuy } from "./product-buy";
+import { ProductCard } from "./product-card";
+import { ProductGallery } from "./product-gallery";
 
-const find = async (params: Props["params"]) => {
-  const { slug } = await params;
-  return (await getProduct(slug)) ?? notFound();
-};
+const never = () => () => {};
+/** Which product: the last part of the address. One built page serves them all. Nothing while it is being built. */
+const useSlug = () => useSyncExternalStore(never, () => decodeURIComponent(window.location.pathname.split("/")[2] ?? ""), () => null);
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  // Without the website API the layout shows its own page, so the title can wait.
-  const up = await getCatalogue().catch(() => null);
-  if (!up) return {};
-  const p = await find(params);
-  return { title: p.brand && !p.name.toLowerCase().startsWith(p.brand.toLowerCase()) ? `${p.brand} ${p.name}` : p.name, description: p.text || p.line };
-}
+export function ProductView() {
+  const slug = useSlug();
+  const { page, categories, products, ready } = useCatalogue();
+  const p = slug === null ? undefined : page(slug);
+  const title = p && `${p.brand && !p.name.toLowerCase().startsWith(p.brand.toLowerCase()) ? `${p.brand} ` : ""}${p.name} | Siddhi Vinayak Power Solutions`;
+  // PHP has set it already, but Next.js puts back the one of the built page once it has loaded.
+  useEffect(() => {
+    if (!title) return;
+    const keep = () => {
+      if (document.title !== title) document.title = title;
+    };
+    keep();
+    const watch = new MutationObserver(keep);
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, [title]);
 
-export default async function ProductPage({ params, searchParams }: Props) {
-  const p = await find(params);
-  const { categories, products } = await getCatalogue();
-  const { v } = await searchParams;
-  const category = categories.find((c) => c.slug === p.category)!;
+  if (!ready || slug === null) return <ToCome />;
+  const category = p && categories.find((c) => c.slug === p.category);
+  if (!p || !category) return <Gone />;
+  const picked = new URLSearchParams(window.location.search).get("v") ?? undefined;
   const specs: [string, string][] = [...(p.brand ? [["Brand", p.brand] as [string, string]] : []), ...(p.model ? [["Model", p.model] as [string, string]] : []), ...p.specs];
   const related = products.filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4);
-  // No offers in here until the client's real prices are in the CRM: search engines would show the sample ones.
-  const jsonLd = { "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.text, category: category.name, ...(p.brand && { brand: { "@type": "Brand", name: p.brand } }), ...(p.model && { model: p.model }) };
   const crumb = "inline-flex min-h-11 items-center hover:text-ink hover:underline hover:underline-offset-4";
   const next = <ChevronRight size={14} strokeWidth={2} aria-hidden className="mx-1.5 text-ink-3" />;
 
@@ -79,7 +84,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
 
             <div className="border-t border-line pt-6">
-              <ProductBuy key={p.id} product={p} picked={typeof v === "string" ? v : undefined} />
+              <ProductBuy key={p.id} product={p} picked={picked} />
             </div>
 
             <ul className="grid gap-3 rounded-card bg-panel p-5 text-[14.5px] text-ink-2 *:flex *:items-center *:gap-3 [&_svg]:flex-none [&_svg]:text-ink">
@@ -157,8 +162,31 @@ export default async function ProductPage({ params, searchParams }: Props) {
           </div>
         </section>
       )}
-
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     </>
+  );
+}
+
+function ToCome() {
+  return (
+    <div role="status" className="wrap grid gap-8 pt-40 pb-20 min-[960px]:grid-cols-[1.05fr_1fr] lg:gap-16">
+      <span className="sr-only">Loading the product</span>
+      <div aria-hidden className="aspect-square rounded-band bg-raised motion-safe:animate-pulse" />
+      <div aria-hidden className="grid content-start gap-4">
+        <div className="h-4 w-1/4 rounded bg-raised" />
+        <div className="h-10 w-4/5 rounded bg-raised" />
+        <div className="h-4 w-full rounded bg-raised" />
+      </div>
+    </div>
+  );
+}
+
+function Gone() {
+  return (
+    <div className="wrap grid min-h-[80svh] content-center justify-items-start gap-5 pt-32">
+      <h1 className="h-section">This product isn&apos;t here any more</h1>
+      <Link href="/products" className="btn btn-red">
+        See our products
+      </Link>
+    </div>
   );
 }

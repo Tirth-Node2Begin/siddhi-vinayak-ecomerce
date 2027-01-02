@@ -17,6 +17,7 @@ import { AccountMenu, type MenuUser } from "./account-menu";
 import { Avatar } from "./avatar";
 import { Dialog } from "./dialog";
 import { Logo } from "./logo";
+import { ProductLink } from "./product-link";
 
 const MENUS = [
   { id: "products", href: "/products", label: "Products", width: 880 },
@@ -39,7 +40,8 @@ const linkCls = `${textCls} hover:bg-raised`;
 /** The current page is red, on a plate of its own. */
 const plate = (here: boolean) => (here ? "bg-raised text-red-600" : "text-ink-2 hover:text-ink");
 
-export function Navbar({ user }: { user: User }) {
+/** `known` is false until it is clear whether someone is logged in. Until then the place for it stays empty. */
+export function Navbar({ user, known }: { user: User; known: boolean }) {
   const path = usePathname();
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
@@ -133,7 +135,7 @@ export function Navbar({ user }: { user: User }) {
                   </form>
                 </>
               ) : (
-                <Link href="/login" aria-current={current("/login")} className={linkCls}>
+                <Link href="/login" aria-current={current("/login")} className={`${linkCls} ${known ? "" : "invisible"}`}>
                   Log in
                 </Link>
               )}
@@ -205,10 +207,10 @@ function MegaMenu({ menu, close }: { menu: MegaId; close: () => void }) {
 }
 
 function ProductsMenu({ close }: { close: () => void }) {
-  const { categories, products } = useCatalogue();
+  const { categories, products, ready } = useCatalogue();
   const [slug, setSlug] = useState("");
   const active = categories.find((c) => c.slug === slug) ?? categories[0];
-  if (!active) return <p className="p-4 text-[15px] text-ink-2">No products to show yet.</p>;
+  if (!active) return <p className="p-4 text-[15px] text-ink-2">{ready ? "No products to show yet." : "One moment"}</p>;
   const inside = products.filter((p) => p.category === active.slug);
   return (
     <div className="grid grid-cols-[250px_1fr_270px] gap-3">
@@ -230,9 +232,9 @@ function ProductsMenu({ close }: { close: () => void }) {
       <ul className="py-2 pl-3">
         {inside.slice(0, MENU_ROWS).map((x) => (
           <li key={x.id}>
-            <Link href={`/product/${x.id}`} prefetch={false} onClick={close} className="flex min-h-11 items-center rounded-control px-3 text-[15px] text-ink-2 transition-colors hover:bg-raised hover:text-ink">
+            <ProductLink slug={x.id} onClick={close} className="flex min-h-11 items-center rounded-control px-3 text-[15px] text-ink-2 transition-colors hover:bg-raised hover:text-ink">
               {x.name}
-            </Link>
+            </ProductLink>
           </li>
         ))}
         {inside.length > MENU_ROWS && (
@@ -288,9 +290,9 @@ function PhoneMenu({ user, open, onClose }: { user: User; open: boolean; onClose
             </summary>
             <div className="px-4 pb-3">
               {products.filter((p) => p.category === c.slug).map((x) => (
-                <Link key={x.id} href={`/product/${x.id}`} prefetch={false} onClick={onClose} className="flex min-h-11 items-center text-ink-2">
+                <ProductLink key={x.id} slug={x.id} onClick={onClose} className="flex min-h-11 items-center text-ink-2">
                   {x.name}
-                </Link>
+                </ProductLink>
               ))}
             </div>
           </details>

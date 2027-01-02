@@ -6,17 +6,17 @@
 //   node scripts/local.mjs grants            give the website's database user its rights; after every migration
 //   node scripts/local.mjs php <file> …      run PHP with our php.ini and the owner password for migrate and seed
 //   node scripts/local.mjs composer <…>      Composer in backend/ (downloaded on first use)
-//   node scripts/local.mjs site              put frontend/out and backend/public together, as on the server
+//   node scripts/local.mjs site              put the built CRM and the built website together with their PHP, as on the server
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
 
 const slash = (p) => p.replaceAll("\\", "/");
 const ROOT = slash(path.resolve(import.meta.dirname, ".."));
 const LOCAL = `${ROOT}/.local`;
-const PORTS = { dev: 8083, website: 8084, site: 8081, test: 8082, db: 3307 };
+const PORTS = { dev: 8083, website: 8084, site: 8081, shop: 8085, test: 8082, db: 3307 };
 
 function fail(message) {
   console.error(message);
@@ -63,7 +63,7 @@ function detached(exe, args) {
 // ---- settings files, written on every start so they follow this script ----
 
 function writeSettings() {
-  for (const dir of ["logs", "tmp", "site/public_html"]) mkdirSync(`${LOCAL}/${dir}`, { recursive: true });
+  for (const dir of ["logs", "tmp", "site/public_html", "site/website"]) mkdirSync(`${LOCAL}/${dir}`, { recursive: true });
   // limits as on the server (backend.md §4.12)
   writeFileSync(
     `${LOCAL}/php.ini`,
@@ -163,6 +163,8 @@ ${site(
 )}
 # the built site as it is on the server
 ${site(PORTS.site, `${LOCAL}/site/public_html`)}
+# the built website as it is on the server
+${site(PORTS.shop, `${LOCAL}/site/website`)}
 # the API on the test database, for PHPUnit
 ${site(PORTS.test, `${ROOT}/backend/public`, "\n  SetEnv SV_DB_NAME sv_test")}
 `,
@@ -397,6 +399,18 @@ function site() {
   cpSync(`${ROOT}/backend/public`, `${target}/public_html`, { recursive: true });
   if (!existsSync(`${target}/public_html-app`)) symlinkSync(`${ROOT}/backend`, `${target}/public_html-app`, "junction");
   console.log(`  Built site: http://localhost:${PORTS.site}/`);
+
+  if (!existsSync(`${ROOT}/storefront/out/index.html`)) return console.log("  The website isn't built yet: npm run build in storefront/.");
+  const shop = `${target}/website`;
+  // links first: what they point to must never be deleted with the folder
+  for (const link of ["backend", "media"]) if (existsSync(`${shop}/${link}`)) unlinkSync(`${shop}/${link}`);
+  rmSync(shop, { recursive: true, force: true });
+  cpSync(`${ROOT}/storefront/out`, shop, { recursive: true });
+  cpSync(`${ROOT}/backend/public-website`, shop, { recursive: true });
+  cpSync(`${ROOT}/scripts/live/website.htaccess`, `${shop}/.htaccess`);
+  symlinkSync(`${ROOT}/backend`, `${shop}/backend`, "junction");
+  symlinkSync(`${ROOT}/backend/public/media`, `${shop}/media`, "junction");
+  console.log(`  Built website: http://localhost:${PORTS.shop}/`);
 }
 
 const [command, ...args] = process.argv.slice(2);

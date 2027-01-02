@@ -1,14 +1,16 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 
-import { getCatalogue } from "@/lib/catalogue";
+import { useCatalogue } from "@/lib/catalogue-context";
 
 import { Reveal } from "./reveal";
 import { SectionHead } from "./section-head";
 
 /** One row of low tiles on desktop. Two per row on phones, where the first is wide when their number is odd. */
-export async function Categories() {
-  const { categories } = await getCatalogue();
+export function Categories() {
+  const { categories } = useCatalogue();
   if (!categories.length) return null;
   const wide = (i: number) => i === 0 && categories.length % 2 === 1;
   return (

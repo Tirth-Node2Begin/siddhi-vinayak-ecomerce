@@ -1,19 +1,13 @@
 import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { Suspense } from "react";
 
-import { AuthTabs } from "@/components/auth-form";
+import { AuthTabs, LeaveIfLoggedIn } from "@/components/auth-form";
 import { Logo } from "@/components/logo";
-import { getUser } from "@/lib/auth";
 
 /** Log in and Register share this frame, so switching between them only changes the form. The tabs sit at a fixed height: the two forms differ in length and centring them would make the tabs jump. */
-export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Outside the catch below: who is logged in is only known when somebody visits.
-  await connection();
-  // Without an answer the form still shows, and says so when it is sent.
-  if (await getUser().catch(() => null)) redirect("/account");
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main id="main" className="grid min-h-svh content-start gap-3 p-2 min-[960px]:grid-cols-[1.1fr_1fr] min-[960px]:p-3">
       <div className="on-red relative flex min-h-[190px] flex-col justify-between overflow-clip rounded-band bg-red-900 p-6 min-[960px]:sticky min-[960px]:top-3 min-[960px]:h-[calc(100svh-24px)] min-[960px]:p-10">
@@ -31,8 +25,12 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           Back to site
         </Link>
         <div className="mx-auto w-full max-w-[500px] pt-4 min-[960px]:pt-[clamp(16px,9svh,110px)]">
-          <AuthTabs />
-          {children}
+          <LeaveIfLoggedIn />
+          {/* Where to go afterwards is in the address, which a built page doesn't know. */}
+          <Suspense>
+            <AuthTabs />
+            {children}
+          </Suspense>
         </div>
       </div>
     </main>

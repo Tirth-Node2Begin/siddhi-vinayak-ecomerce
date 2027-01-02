@@ -1,18 +1,19 @@
 // Builds the two folders that go to the server (docs/backend.md §16). Everything in them is generated:
 // change the source and run this again. Never edit a file in them by hand, except .env.
 //
-//   crm-live/        the CRM and the staff API
+//   crm-live/        the CRM: the web root of crm-siddhi-vinayak.node2begin.com
 //     crm/ _next/      the built pages (frontend/)
-//     api/ backend/    the API; backend/ is closed to the web
-//   website-live/    the website and its own API
-//     app.js server/   the website (storefront/) as a Node.js program; server/ is closed to the web
-//     api/ backend/    the API; backend/ is closed to the web
+//     api/ backend/    the staff API; backend/ is closed to the web
+//   website-live/    the website: the web root of siddhi-vinayak.node2begin.com
+//     *.html _next/    the built pages (storefront/)
+//     api/ page.php backend/    the website API and the product pages; backend/ is closed to the web
 //
-// Each has its own .htaccess, and an .env that is made once and never changed again.
+// The two share nothing but the database. Each has its own .htaccess, and an .env that is made once and never changed
+// again. .env.example is the same list without values, and goes into git.
 //
 //   node scripts/build-live.mjs          build, check, then replace both folders
 //   node scripts/build-live.mjs --dry    stop before replacing them, and leave the result in crm-live.new/ and website-live.new/
-import { execFileSync, execSync, spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -31,9 +32,8 @@ const MUST_EXIST = {
     ...[".htaccess", "config.php", "src/api.php", "vendor/autoload.php", "database/migrate.php", "version.txt", "storage"].map((f) => `backend/${f}`),
   ],
   [WEBSITE]: [
-    ...[".htaccess", "app.js", "api/index.php", "api/.htaccess"],
+    ...[".htaccess", "index.html", "products.html", "product.html", "404.html", "_next/static", "images", "page.php", "api/index.php", "api/.htaccess"],
     ...[".htaccess", "config.website.php", "src/website.php", "vendor/autoload.php", "version.txt", "storage"].map((f) => `backend/${f}`),
-    ...[".htaccess", "server.js", ".next/BUILD_ID", ".next/static", "public/images", "node_modules/@img/sharp-linux-x64"].map((f) => `server/${f}`),
   ],
 };
 
@@ -44,8 +44,8 @@ const template = (name) => from("scripts/live", name);
 const copy = (source, target) => cpSync(source, target, { recursive: true });
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1e8 });
 
-// storefront/ brings its own Node.js. The one on this PC can be too old for both builds.
-const env = { ...process.env, NEXT_OUTPUT: "standalone" };
+// storefront/ brings its own Node.js. The one on this PC can be too old for both builds. The server needs none.
+const env = { ...process.env };
 const PATH = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
 env[PATH] = [from("storefront/node_modules/node/bin"), env[PATH]].join(path.delimiter);
 
@@ -62,6 +62,7 @@ for (const folder of [CRM, WEBSITE]) rmSync(next(folder), { recursive: true, for
 copy(from("frontend/out"), next(CRM));
 // The start page of the exported site is a placeholder. .htaccess opens the CRM there.
 for (const name of readdirSync(next(CRM))) if (/^(index\.|__next\.)/.test(name)) rmSync(next(CRM, name));
+copy(from("storefront/out"), next(WEBSITE));
 
 // Only files that git doesn't ignore, so settings, uploads and logs stay on this PC
 for (const file of git("ls-files", "-co", "--exclude-standard", "-z", "--", "backend").split("\0")) {
@@ -71,7 +72,8 @@ for (const file of git("ls-files", "-co", "--exclude-standard", "-z", "--", "bac
     // product pages for shoppers: the website has its own
     if (rest !== "page.php") copy(from(file), next(CRM, rest));
   } else if (top === "public-website") {
-    if (rest.startsWith("api/")) copy(from(file), next(WEBSITE, rest));
+    // its .htaccess is for a PC only
+    if (rest !== ".htaccess") copy(from(file), next(WEBSITE, rest));
   } else if (!["tests", "phpunit.xml", "config.example.php"].includes(top)) {
     copy(from(file), next(CRM, file));
   }
@@ -89,24 +91,9 @@ cpSync(next(CRM, "backend"), next(WEBSITE, "backend"), { recursive: true, filter
 copy(template("config.php"), next(CRM, "backend/config.php"));
 copy(template("config.php"), next(WEBSITE, "backend/config.website.php"));
 
-// Real copies instead of links: on Windows a link would point to this PC
-const server = next(WEBSITE, "server");
-cpSync(from("storefront/.next/standalone"), server, { recursive: true, dereference: true });
-copy(from("storefront/.next/static"), path.join(server, ".next/static"));
-copy(from("storefront/public"), path.join(server, "public"));
-// Next.js copies these along. The server has its own.
-for (const name of readdirSync(server)) if (name.startsWith(".env") || name === "data") rmSync(path.join(server, name), { recursive: true });
-// It shrinks photos with sharp, which needs a program for the system it runs on: Linux on the server
-const sharp = JSON.parse(readFileSync(from("storefront/node_modules/sharp/package.json"), "utf8")).version;
-const linux = next(WEBSITE, "sharp");
-mkdirSync(linux);
-writeFileSync(path.join(linux, "package.json"), "{}");
-execSync(`npm install --no-audit --no-fund --no-package-lock --os=linux --cpu=x64 --libc=glibc sharp@${sharp}`, { cwd: linux, stdio: "inherit", env });
-copy(path.join(linux, "node_modules/@img"), path.join(server, "node_modules/@img"));
-rmSync(linux, { recursive: true, force: true, maxRetries: 5 });
-copy(template("app.js"), next(WEBSITE, "app.js"));
 copy(template("website.htaccess"), next(WEBSITE, ".htaccess"));
-copy(template("closed.htaccess"), next(WEBSITE, "server/.htaccess"));
+copy(template("crm.env"), next(CRM, ".env.example"));
+copy(template("website.env"), next(WEBSITE, ".env.example"));
 
 console.log("> Checking both folders");
 const problems = [];
@@ -151,8 +138,7 @@ function settings(folder, name) {
   const sample = readFileSync(template(name), "utf8").replaceAll("\r\n", "\n");
   if (!existsSync(file)) writeFileSync(file, sample.replace(/^(\w+_SECRET)=$/gm, (_, key) => `${key}=${randomBytes(32).toString("base64url")}`));
   const mine = readFileSync(file, "utf8");
-  const optional = ["MEDIA_DIR"];
-  return [...sample.matchAll(/^(\w+)=/gm)].map((match) => match[1]).filter((key) => !optional.includes(key) && !new RegExp(`^\\s*${key}\\s*=[ \\t]*[^\\s#]`, "m").test(mine));
+  return [...sample.matchAll(/^(\w+)=/gm)].map((match) => match[1]).filter((key) => !new RegExp(`^\\s*${key}\\s*=[ \\t]*[^\\s#]`, "m").test(mine));
 }
 
 console.log("> Replacing both folders");

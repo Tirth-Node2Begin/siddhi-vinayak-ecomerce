@@ -1,13 +1,10 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-
 import { stateCode } from "@/data/states";
 
 import { api, Refused } from "./api";
-import { requireUser } from "./auth";
+import { clearNotes } from "./cart";
+import { dropOrderKey } from "./order-key";
 import { CANCEL_REASONS } from "./order-status";
+import { loadAccount, noteLogin } from "./shop";
 import { cleanMobile, RULES } from "./validate";
 
 /** `errors` is keyed by field name; "form" is for errors that belong to no single field. `ok` is set when it worked. */
@@ -36,6 +33,8 @@ function mistakes(e: unknown, boxes: string[], noAnswer = NO_ANSWER): Record<str
     console.error("The website API did not answer:", e);
     return { form: noAnswer };
   }
+  // The login has ended. The page notices, and asks to log in again.
+  if (e.status === 401) void loadAccount();
   const errors: Record<string, string> = {};
   for (const [key, message] of Object.entries(e.fields)) {
     const box = BOXES[key] ?? key;
@@ -47,6 +46,12 @@ function mistakes(e: unknown, boxes: string[], noAnswer = NO_ANSWER): Record<str
 /** Only paths on this site, so a crafted link can't send someone elsewhere after login. */
 const nextPath = (form: FormData) => (/^\/(?![/\\])[\w\-./?=&]*$/.test(text(form, "next")) ? text(form, "next") : "/");
 
+/** Opens the page as someone else: everything that was read before is gone. Never answers, so the button stays busy. */
+function leave(to: string): Promise<never> {
+  window.location.assign(to);
+  return new Promise(() => {});
+}
+
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email");
   const password = String(form.get("password") ?? "");
@@ -56,7 +61,8 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   } catch (e) {
     return { errors: mistakes(e, ["email"], "We can't log you in right now. Try again in a minute."), values: { email } };
   }
-  redirect(nextPath(form));
+  noteLogin(true);
+  return leave(nextPath(form));
 }
 
 export async function register(_: FormState, form: FormData): Promise<FormState> {
@@ -72,16 +78,25 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   } catch (e) {
     return { errors: mistakes(e, ["name", "mobile", "email", "password"], "We can't make your account right now. Try again in a minute."), values: { name, mobile, email } };
   }
-  redirect(nextPath(form));
+  noteLogin(true);
+  return leave(nextPath(form));
 }
 
 export async function logout() {
-  await api("POST", "/auth/logout");
-  redirect("/");
+  try {
+    await api("POST", "/auth/logout");
+  } catch (e) {
+    // Without an answer the login may still count, so the page doesn't pretend otherwise.
+    console.error("The website API did not answer:", e);
+    return;
+  }
+  noteLogin(false);
+  clearNotes();
+  dropOrderKey();
+  await leave("/");
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser();
   const values = { name: text(form, "name"), mobile: cleanMobile(text(form, "mobile")), business: text(form, "business").slice(0, 120), gstin: text(form, "gstin").toUpperCase() };
   const errors = check(values);
   if (Object.keys(errors).length) return { errors, values };
@@ -90,12 +105,11 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   } catch (e) {
     return { errors: mistakes(e, Object.keys(values)), values };
   }
-  revalidatePath("/", "layout");
+  await loadAccount();
   return done("Profile saved.");
 }
 
 export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser("/account/security");
   const password = String(form.get("password") ?? "");
   const errors = check({ password });
   if (password !== form.get("again")) errors.again = "The two passwords don't match.";
@@ -111,7 +125,6 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
 }
 
 export async function saveAddress(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser("/account/addresses");
   const values = {
     label: text(form, "label").slice(0, 30) || "Address",
     name: text(form, "name"),
@@ -133,21 +146,19 @@ export async function saveAddress(_: FormState, form: FormData): Promise<FormSta
   } catch (e) {
     return { errors: mistakes(e, ["label", "name", "mobile", "line", "city", "pincode"]), values };
   }
-  revalidatePath("/account", "layout");
-  revalidatePath("/checkout");
+  await loadAccount();
   return done(saved.id);
 }
 
 /** For the buttons on an address. Gives back what went wrong, or nothing. One that is already gone only needs a fresh list. */
 async function changeAddress(method: "POST" | "DELETE", path: string): Promise<string | undefined> {
-  await requireUser("/account/addresses");
   let problem: string | undefined;
   try {
     await api(method, path);
   } catch (e) {
     if (!(e instanceof Refused && e.status === 404)) problem = mistakes(e, []).form;
   }
-  revalidatePath("/account", "layout");
+  await loadAccount();
   return problem;
 }
 export const setDefaultAddress = async (id: string) => changeAddress("POST", `/account/addresses/${encodeURIComponent(id)}/default`);
@@ -165,7 +176,6 @@ function cartLines(json: string) {
 
 /** The API checks prices and stock, and takes all of the order or none of it. */
 export async function placeOrder(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser("/checkout");
   const wantsGst = form.get("gst") === "on";
   const values = { note: text(form, "note").slice(0, 500), business: text(form, "business").slice(0, 120), gstin: text(form, "gstin").toUpperCase(), gst: wantsGst ? "on" : "" };
   const errors: Record<string, string> = {};
@@ -193,12 +203,11 @@ export async function placeOrder(_: FormState, form: FormData): Promise<FormStat
     } else Object.assign(errors, mistakes(e, ["business", "gstin", "address"], "We can't tell if your order was saved. Press Place order again: you won't get it twice."));
     return { errors, values };
   }
-  revalidatePath("/account", "layout");
+  await loadAccount();
   return done(order.orderNumber);
 }
 
 export async function cancelOrder(_: FormState, form: FormData): Promise<FormState> {
-  await requireUser("/account/orders");
   const reason = text(form, "reason");
   if (!CANCEL_REASONS.includes(reason)) return { errors: { form: "Pick a reason." }, values: {} };
   let result = done("cancelled");
@@ -207,6 +216,6 @@ export async function cancelOrder(_: FormState, form: FormData): Promise<FormSta
   } catch (e) {
     result = { errors: mistakes(e, []), values: {} };
   }
-  revalidatePath("/account", "layout");
+  await loadAccount();
   return result;
 }

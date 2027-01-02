@@ -10,15 +10,17 @@ import { useSearchParams } from "next/navigation";
 import type { Product } from "@/data/store";
 import { useCatalogue } from "@/lib/catalogue-context";
 
+import { CardsToCome } from "./cards-to-come";
 import { Dialog } from "./dialog";
 import { ProductBuy } from "./product-buy";
 import { ProductCard } from "./product-card";
+import { ProductLink } from "./product-link";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Filters live in the URL, so a menu link, a refresh or a shared link opens the same view. */
 export function Catalogue() {
-  const { categories, products } = useCatalogue();
+  const { categories, products, ready } = useCatalogue();
   const tabs = [{ slug: "", name: "All products" }, ...categories];
   const brands = [...new Set(products.flatMap((p) => p.brand ?? []))].sort();
   const params = useSearchParams();
@@ -44,6 +46,7 @@ export function Catalogue() {
   const clear = () => set({ category: "", brand: "", custom: "", sort: "" });
   const dirty = Boolean(category || brand || custom || sort);
 
+  if (!ready) return <CardsToCome className="lg:grid-cols-4" />;
   return (
     <>
       <div role="region" aria-label="Filter products" className="mb-3 flex flex-wrap items-center gap-2.5 rounded-[30px] border border-line bg-panel p-2 min-[1400px]:rounded-full">
@@ -147,9 +150,9 @@ function Tile({ product: p, onOpen }: { product: Product; onOpen: () => void }) 
           {sizes.values.slice(0, 4).map((v) => (
             <li key={v} className="relative flex-none">
               {/* The part before it makes the chip easier to hit with a thumb. */}
-              <Link href={`/product/${p.id}?v=${encodeURIComponent(v)}`} prefetch={false} aria-label={`${p.name}, ${v}`} className="flex h-9 items-center rounded-control border border-line-strong px-2.5 text-[13px] font-semibold text-ink-2 transition-colors before:absolute before:-inset-y-1 before:inset-x-0 hover:border-ink hover:text-ink">
+              <ProductLink slug={p.id} pick={v} aria-label={`${p.name}, ${v}`} className="flex h-9 items-center rounded-control border border-line-strong px-2.5 text-[13px] font-semibold text-ink-2 transition-colors before:absolute before:-inset-y-1 before:inset-x-0 hover:border-ink hover:text-ink">
                 {v}
-              </Link>
+              </ProductLink>
             </li>
           ))}
         </ul>
@@ -178,9 +181,9 @@ function Details({ product, onClose }: { product?: Product; onClose: () => void 
             </dl>
             <ProductBuy key={product.id} product={product} onAdded={onClose} />
             <div className="mt-3 flex flex-wrap justify-center gap-x-6 text-[15px] text-ink-2 *:inline-flex *:min-h-11 *:items-center *:underline *:underline-offset-4 *:hover:text-ink">
-              <Link href={`/product/${product.id}`} prefetch={false}>
+              <ProductLink slug={product.id}>
                 See full details
-              </Link>
+              </ProductLink>
               <Link href="/contact">Ask us about this product</Link>
             </div>
           </div>

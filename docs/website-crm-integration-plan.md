@@ -29,7 +29,7 @@ flowchart LR
 | Database user | `sv_store`: buyers, their addresses and orders, and the stock number. No access to cost prices, staff, roles, purchases, payments or the activity log | `sv_app` |
 | Login | Buyer sessions (`sv_session`) | Staff sessions (`sv_staff`) |
 
-A saved change is visible on the website on the next page load, two seconds later at most. Nothing is copied between the two sides, so there is nothing to synchronise.
+A saved change is visible on the website on the next page load, because the browser asks the website API for the catalogue on every visit. Nothing is copied between the two sides, so there is nothing to synchronise.
 
 ## 2. What staff change, and where it shows
 
@@ -131,7 +131,7 @@ sequenceDiagram
 1. **Payment.** Razorpay, cash on delivery, or "we confirm first, then you pay"? Today the website takes no payment: staff confirm first (`ON_CONFIRMATION`). The CRM settings have online payment on and cash on delivery off, but there are no Razorpay keys.
 2. **Checking mobile numbers.** Which SMS provider sends the code? The website registers people without checking the number, and the database marks it as not verified.
 3. **Delivery.** What does delivery cost, and to which pincodes? The settings now say free, everywhere.
-4. **Where the website runs.** `storefront/` makes its pages on a Node.js server at each visit. Bluehost shared hosting has no Node.js. Either the website gets a host that has it, or its pages are changed to load the catalogue in the browser.
+4. **Where the website runs.** Decided: on the same kind of shared hosting as the CRM, at an address of its own. Its pages are plain files, and the browser loads the catalogue and the account from the website API ([backend.md §16](backend.md)).
 5. **Real catalogue.** The products in the database are demo data. Prices, stock and most specifications have to come from the client.
 
 ## 6. Going live and going back

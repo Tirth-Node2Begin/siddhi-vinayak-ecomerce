@@ -198,7 +198,7 @@ The store's home, listing and product pages and the cart drawer are designed and
 
 ### 4.2 When a change shows up
 
-- **Products, prices, stock and settings** come from the API, so a change in the CRM shows on the next page load or refetch (on the website within two seconds). There is no page cache to clear.
+- **Products, prices, stock and settings** come from the API, so a change in the CRM shows on the next page load or refetch. There is no page cache to clear. The website keeps its last catalogue in the browser tab, so the next page opens at once, and replaces it as soon as the fresh one is there.
 - **Fixed text** (About, policies, button labels) is part of the build. Changing it needs a new build and upload.
 - **Caching** is set in `.htaccess`: HTML is always re-checked (`no-cache`), and `/_next/static/` files are kept for a year because their names change with every build. The previous build's `/_next/static/` files stay on the server for a while, so open tabs keep working.
 

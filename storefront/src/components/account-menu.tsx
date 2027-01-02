@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { logout } from "@/lib/actions";
 import { type Status, stepOf, STEPS } from "@/lib/order-status";
+import { orderPage } from "@/lib/orders";
 
 import { TABS, useTabCounts } from "./account-nav";
 import { StatusBadge } from "./account-parts";
@@ -45,7 +46,7 @@ export function AccountMenu({ user, close }: { user: MenuUser; close: () => void
         </div>
 
         {user.order && (
-          <Link href={`/account/orders/${user.order.number}`} onClick={close} className="mt-2 block rounded-card border border-line p-4 transition-colors hover:bg-raised">
+          <Link href={orderPage(user.order.number)} onClick={close} className="mt-2 block rounded-card border border-line p-4 transition-colors hover:bg-raised">
             <span className="flex items-center justify-between gap-3">
               <span className="font-semibold">{user.order.number}</span>
               <StatusBadge status={user.order.status} />

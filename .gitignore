@@ -5,6 +5,7 @@ node_modules/
 # built files
 .next/
 /frontend/out/
+/storefront/out/
 next-env.d.ts
 *.tsbuildinfo
 coverage/
@@ -18,6 +19,7 @@ coverage/
 /backend/public/media/*
 !/backend/public/media/.htaccess
 .env*
+!.env.example
 
 # crm-live/ is committed, except what belongs to the server (scripts/build-live.mjs)
 /crm-live.new/
@@ -25,10 +27,8 @@ coverage/
 !/crm-live/media/.htaccess
 /crm-live/backend/storage/*
 !/crm-live/backend/storage/.gitkeep
-# website-live/ is committed with the packages and build it runs on, except what belongs to the server
+# website-live/ is committed too, except what belongs to the server
 /website-live.new/
-!/website-live/**
-/website-live/**/.env*
 /website-live/data/*
 !/website-live/data/.htaccess
 /website-live/media/*

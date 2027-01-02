@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ContactForm } from "@/components/contact-form";
+import { ContactCard, ContactCardByLink } from "@/components/contact-card";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -12,17 +13,13 @@ const PREPARE = [
   { title: "Need site work?", items: ["What has to be done", "Transformer or panel rating, if you know it", "Site location and a few photos"] },
 ];
 
-/** "Request a site quote" links here with ?for=site: the same form, asking for what we need to price the work. */
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ for?: string | string[] }> }) {
-  const site = (await searchParams).for === "site";
+export default function ContactPage() {
   return (
     <div className="p-2 pt-28 min-[960px]:p-3 min-[960px]:pt-32">
       <div className="grid gap-2 min-[960px]:grid-cols-2 min-[960px]:gap-3">
-        <div className="flex flex-col rounded-band border border-line bg-panel p-6 min-[960px]:min-h-[680px] min-[960px]:p-14">
-          <h1 className="text-[clamp(2.5rem,1.6rem+3.6vw,5rem)] leading-none font-bold tracking-[-0.05em]">{site ? "Request a site quote" : "Talk to us"}</h1>
-          <p className="mt-5 max-w-[38ch] text-lg text-ink-2">{site ? "Tell us where your site is and what has to be done. We'll get back to you about the price." : "Tell us what you need and we'll get back to you."}</p>
-          <ContactForm {...(site && { message: "Where is the site, and what work is needed?", send: "Request a quote" })} />
-        </div>
+        <Suspense fallback={<ContactCard site={false} />}>
+          <ContactCardByLink />
+        </Suspense>
 
         {/* Grey first, then red on top with "screen": what was black turns deep red, and white stays white. */}
         <div className="relative isolate min-h-[420px] overflow-clip rounded-band bg-white">

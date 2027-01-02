@@ -3,21 +3,23 @@
 import { ArrowRight, BadgeIndianRupee, Building2, Plus } from "lucide-react";
 import * as m from "motion/react-m";
 import Link from "next/link";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 
 import { type FormState, placeOrder } from "@/lib/actions";
 import { clearCart, useStore } from "@/lib/cart";
-import type { Address } from "@/lib/orders";
+import { dropOrderKey, orderKey } from "@/lib/order-key";
+import { orderPage } from "@/lib/orders";
 
 import { AddressDialog, AddressLines, type Person } from "./address-form";
 import { Slip } from "./cart-parts";
 import { Field, Mistake, submitWith } from "./field";
+import { useAccount } from "./logged-in";
 
-/** Of the order that is being placed, until it is in: after a lost answer and a reload the same order must not be made twice. */
-const PENDING = "sv_order_key";
-
-export function Checkout({ addresses, business, gstin, person, orderKey }: { addresses: Address[]; business: string; gstin: string; person: Person; orderKey: string }) {
+export function Checkout() {
+  const { user, addresses } = useAccount();
+  const { business, gstin } = user;
+  const person: Person = { name: user.name, mobile: user.mobile };
   const { cart, ready } = useStore();
   const router = useRouter();
   const [picked, setPicked] = useState<string | null>(null);
@@ -25,23 +27,15 @@ export function Checkout({ addresses, business, gstin, person, orderKey }: { add
   const [gst, setGst] = useState(Boolean(gstin));
   const [placed, setPlaced] = useState(false);
   const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
-    const key = sessionStorage.getItem(PENDING) ?? orderKey;
-    sessionStorage.setItem(PENDING, key);
-    form.set("key", key);
-    let result: FormState;
-    try {
-      result = await placeOrder(prev, form);
-    } catch (e) {
-      unstable_rethrow(e);
-      return { errors: { form: "The connection dropped. Press Place order again: you won't get it twice." }, values: Object.fromEntries(["note", "business", "gstin", "gst"].map((name) => [name, String(form.get(name) ?? "")])) };
-    }
+    form.set("key", orderKey());
+    const result = await placeOrder(prev, form);
     // Used up. After an earlier try that did go through, the next press is a new order on purpose.
-    if (result?.ok || result?.values.key === "used") sessionStorage.removeItem(PENDING);
+    if (result?.ok || result?.values.key === "used") dropOrderKey();
     if (result?.ok) {
       setPlaced(true);
       clearCart();
       scrollTo({ top: 0, behavior: "instant" });
-      router.push(`/account/orders/${result.ok}?placed=1`);
+      router.push(`${orderPage(result.ok)}&placed=1`);
     }
     return result;
   }, null);

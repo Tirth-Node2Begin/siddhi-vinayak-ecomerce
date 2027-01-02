@@ -3,10 +3,11 @@
 import { ArrowRight, Mail, Phone, UserRound } from "lucide-react";
 import * as m from "motion/react-m";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useActionState, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useActionState, useEffect, useState } from "react";
 
 import { type FormState, login, register } from "@/lib/actions";
+import { loadAccount, useShop } from "@/lib/shop";
 
 import { Field, Mistake, Password } from "./field";
 
@@ -14,6 +15,17 @@ const TABS = [
   { href: "/login", label: "Log in" },
   { href: "/register", label: "Register" },
 ];
+
+/** Without an answer from the API the form still shows, and says so when it is sent. */
+export function LeaveIfLoggedIn() {
+  const router = useRouter();
+  const { user } = useShop();
+  useEffect(() => void loadAccount(), []);
+  useEffect(() => {
+    if (user) router.replace("/account");
+  }, [user, router]);
+  return null;
+}
 
 export function AuthTabs() {
   const path = usePathname();

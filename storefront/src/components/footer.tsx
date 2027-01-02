@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 
-import { type Category, type Company, LINKS, SERVICES } from "@/data/store";
+import { LINKS, SERVICES } from "@/data/store";
+import { useCatalogue } from "@/lib/catalogue-context";
 
 import { Logo } from "./logo";
 
@@ -17,8 +20,9 @@ const COLUMNS = [
   },
 ];
 
-/** `company` is missing while the website API is down. */
-export function Footer({ company, categories = [] }: { company?: Company; categories?: Category[] }) {
+/** The phone number and the categories come from the CRM. */
+export function Footer() {
+  const { company, categories } = useCatalogue();
   const products = { title: "Products", links: categories.length ? categories.map((c) => [`/products?category=${c.slug}`, c.name]) : [["/products", "All products"]] };
   return (
     <footer className="p-2 pt-8 min-[960px]:p-3 min-[960px]:pt-10">
@@ -53,7 +57,7 @@ export function Footer({ company, categories = [] }: { company?: Company; catego
           </nav>
         </div>
         <p className="wrap flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line py-6 text-sm text-ink-3">
-          <span>© {new Date().getFullYear()} Siddhi Vinayak Power Solutions Pvt. Ltd.</span>
+          <span suppressHydrationWarning>© {new Date().getFullYear()} Siddhi Vinayak Power Solutions Pvt. Ltd.</span>
           <span>24/7 Industrial Power Solutions</span>
         </p>
       </div>

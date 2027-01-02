@@ -1,4 +1,4 @@
-# The web root of the website API. The website itself is a separate program (storefront/).
+# The web root of the website API on a PC, where `next dev` serves the pages. On the server: scripts/live/website.htaccess.
 Options -Indexes
 <IfModule mod_headers.c>
   Header onsuccess unset X-Content-Type-Options

@@ -56,13 +56,14 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * `ready` is false until the browser's copy is read, so pages can hold back "Your cart is empty".
+ * `ready` is false until the browser's copy and the catalogue are read, so pages can hold back "Your cart is empty".
  * `gone` holds the lines whose product or size has left the shop, or is now sold by quote only.
  */
 export function useStore() {
   const s = useSyncExternalStore(subscribe, read, () => EMPTY);
-  const { product: find } = useCatalogue();
+  const { product: find, ready } = useCatalogue();
   return useMemo(() => {
+    if (!ready) return { cart: [], gone: [], saved: [], drawer: s.drawer, ready: false, count: 0 };
     const cart: CartLine[] = [];
     const gone: Line[] = [];
     for (const line of s.cart) {
@@ -72,7 +73,7 @@ export function useStore() {
       else gone.push(line);
     }
     return { cart, gone, saved: s.saved.filter(find), drawer: s.drawer, ready: s !== EMPTY, count: cart.length };
-  }, [s, find]);
+  }, [s, find, ready]);
 }
 
 const clamp = (n: number) => Math.min(MAX_QTY, Math.max(1, Math.floor(n) || 1));
@@ -92,6 +93,8 @@ export const updateLine = (key: string, patch: { qty?: number; note?: string }) 
 export const removeLine = (key: string) => write({ cart: read().cart.filter((l) => l.key !== key) });
 export const removeLines = (lines: Line[]) => write({ cart: read().cart.filter((l) => !lines.some((x) => x.key === l.key)) });
 export const clearCart = () => write({ cart: [], drawer: false });
+/** What someone wrote for their own order is not for whoever uses this browser next. */
+export const clearNotes = () => write({ cart: read().cart.map((l) => ({ ...l, note: "" })) });
 export const setDrawer = (drawer: boolean) => write({ drawer });
 /** Undo for a removed product: puts it back where it was in the list. */
 export const restoreSaved = (id: string, at: number) => write({ saved: read().saved.includes(id) ? read().saved : read().saved.toSpliced(at, 0, id) });

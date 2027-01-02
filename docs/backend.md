@@ -238,7 +238,7 @@ How it works:
 | `POST /store/enquiries` | 5 per hour per mobile; 20 per hour per IP | mobile, IP |
 | Everything else | 300 per min per session (600 for staff) | session or IP |
 
-- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front. With `next dev` or `next start` forwarding `/api`, every visitor has the address of that server and shares one limit, so on the live site the web server must send `/api` to PHP itself. The website's own program also calls the API for each page: visitors without a login share the limit of its address, so it asks for the catalogue at most once every two seconds. A buyer who is logged in has a limit of their own.
+- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front. With `next dev` forwarding `/api`, every visitor has the address of this PC and shares one limit. On the server, browsers call the API themselves, so every visitor has their own. A buyer who is logged in has a limit of their own.
 - **Counters are saved on their own** (rate limits, failed logins, wrong OTP tries), outside the business transaction, so a rollback can't undo them.
 
 **Account lockout:** after 5 failed logins in a row, the account is locked for 15 minutes. Successful login resets the counter. For a staff account the transaction that locks it also puts one `account.locked` email per address into the outbox (7.12).
@@ -1319,7 +1319,7 @@ On the server the settings are in a file `.env` in each of the two folders, and 
 | `SEED_OWNER_EMAIL`, `SEED_OWNER_NAME` | First Owner (starting data only) |
 | `LOG_LEVEL` | `info` in production |
 
-- **The website has its own settings**, in `website-live/.env` and on a PC in `config.website.php`, with the same keys: `APP_ORIGIN` is the website's address, and `DB_USER` is `sv_store` ([database.md §7.1](database.md)). Its Node.js program reads the same `.env`, which adds `PORT`. `SESSION_SECRET` and the `LOGIN_…` lines of an older `.env` do nothing any more and can be deleted.
+- **The website has its own settings**, in `website-live/.env` and on a PC in `config.website.php`, with the same keys: `APP_ORIGIN` is the website's address, and `DB_USER` is `sv_store` ([database.md §7.1](database.md)). `PORT`, `MEDIA_DIR`, `SESSION_SECRET` and the `LOGIN_…` lines of an older `.env` do nothing any more and can be deleted.
 - The file is checked when it loads. If a value is missing or wrong, the API answers `500` and the log names the key.
 - The `sv_owner` password is not stored on the server. `migrate.php` and `seed.php` ask for it, or read it from the environment variable `DB_OWNER_PASSWORD`.
 - The frontend has no secrets and no configuration of its own: it calls `/api/v1` on the same domain.
@@ -1344,9 +1344,14 @@ Before each commit: lint, type-check, Vitest, PHPUnit and the frontend build. Be
 
 ## 16. Deployment
 
-**Target:** Bluehost shared web hosting, managed in cPanel, for the CRM and the PHP APIs. They need no Node.js or Docker. The website (`storefront/`) does need a Node.js server, which shared hosting doesn't have. Where it will run is still open ([website-crm-integration-plan.md §5](website-crm-integration-plan.md)).
+**Target:** shared web hosting with Apache, PHP and MySQL, managed in cPanel. No Node.js or Docker runs there. The CRM and the website are both built into plain files on our computer.
 
-`node scripts/build-live.mjs` makes two folders. Each is the whole web root (Document Root) of its own address:
+`node scripts/build-live.mjs` makes two folders. Each is the whole web root (Document Root) of its own address. They share nothing but the database:
+
+| Folder | Address |
+|---|---|
+| `website-live/` | `https://siddhi-vinayak.node2begin.com` |
+| `crm-live/` | `https://crm-siddhi-vinayak.node2begin.com` |
 
 ```mermaid
 flowchart LR
@@ -1358,31 +1363,30 @@ flowchart LR
     c1 --> c5["media/<br/>photos"]
   end
   subgraph web["website-live/"]
-    w1[".htaccess"] --> w2["app.js, server/<br/>Node.js, closed"]
+    w1[".htaccess"] --> w2["*.html, _next/<br/>built pages"]
+    w1 --> w6["page.php<br/>product pages"] --> w4
     w1 --> w3["api/"] --> w4["backend/<br/>closed"]
-    w1 --> w5["media<br/>link"]
   end
-  w2 --> w3
-  w5 -.-> c5
+  w1 -.->|/media| c5
   c4 --> db[("One MySQL database")]
   w4 --> db
 ```
 
 | In the folder | `crm-live/` | `website-live/` |
 |---|---|---|
-| `.env` | The settings (§14). Made once, with fresh secrets; a rebuild never changes it | The same, for PHP and Node.js together |
+| `.env` | The settings (§14). Made once, with fresh secrets; a rebuild never changes it | The same |
 | `.htaccess` | `backend/public/.htaccess` | `scripts/live/website.htaccess` |
-| Pages | `crm/`, `_next/`: plain files. The start page opens `/crm/` | `app.js` starts the program in `server/`, which runs without `npm install` and holds the photo tools for Linux (x64) |
+| Pages | `crm/`, `_next/`: plain files. The start page opens `/crm/` | Plain files: `/products` is `products.html`. `page.php` answers `/product/<slug>` with one built page and puts in the product's title, description and facts for search engines |
 | `api/`, `backend/` | The staff API | The website API. Without `database/`: migrations run from the CRM's folder |
-| `media/` | Uploaded photos and datasheets | A link to the CRM's `media/`, made by `app.js` |
+| `media/` | Uploaded photos and datasheets | None. `.htaccess` sends `/media/…` on to the CRM's address |
+| `.env.example` | The same lines as `.env`, without values. In git | The same |
 | Made on the server | `media/*`, `backend/storage/*` | `backend/storage/*` |
 
-- **`.env`, `backend/` and `server/` are inside the web root, so `.htaccess` has to work.** The rules of the main folder refuse them, and `backend/` and `server/` each have an `.htaccess` of their own that refuses every visit. A `data/` folder from an older version held customer accounts: nothing uses it any more, a rebuild leaves it alone, and it stays closed. Apache and LiteSpeed follow these files. **Nginx ignores them: never put the folders on a server like that.** After every upload, check that `/.env` and `/backend/version.txt` answer `403` or `404`.
-- **Put both folders next to each other on the same server.** Otherwise set `MEDIA_DIR` in `website-live/.env` to the CRM's photo folder.
-- **How visitors reach the website's program:** `.htaccess` passes them on to `http://127.0.0.1:3000`, which needs Apache's `mod_proxy`. With "Setup Node.js App" in cPanel, choose Node.js 24, `website-live` as the folder and `app.js` as the startup file; cPanel then connects it and adds lines of its own to `.htaccess`. Keep those lines at the next upload. This second way hasn't been tested yet.
-- `PORT` in `.env` and the port in `.htaccess` have to be the same.
-- **The addresses** are `https://siddhivinayak.cloud` for the website and `https://crm.siddhivinayak.cloud` for the CRM, until the owner decides otherwise. To change one, change `APP_ORIGIN` in its `.env`. For another domain, also change the rules for https and `www` in both `.htaccess` sources.
-- `crm-live/` can be committed, without `.env`, uploads, private files and logs. `website-live/` is committed the same way, with the packages it runs on (about 57 MB). Change the source and rebuild; never edit the folders by hand.
+- **`.env` and `backend/` are inside the web root, so `.htaccess` has to work.** The rules of the main folder refuse them, and `backend/` has an `.htaccess` of its own that refuses every visit. A `data/` folder from an older version held customer accounts: nothing uses it any more, a rebuild leaves it alone, and it stays closed. Apache and LiteSpeed follow these files. **Nginx ignores them: never put the folders on a server like that.** After every upload, check that `/.env` and `/backend/version.txt` answer `403` or `404`.
+- **The folders can be on different servers,** as long as both reach the same database. The website only needs the CRM's address for photos.
+- **To change an address,** change `APP_ORIGIN` in its `.env`. For another domain, also change the rules for https and `www` in both `.htaccess` sources, and the CRM's address in `scripts/live/website.htaccess` (the photos, and `img-src`).
+- **What the browser loads by itself:** the built pages hold no catalogue and no account. They ask the website API for both, so a change in the CRM shows without a new build. The login is a cookie that scripts can't read, and the API decides on every call what someone may see. When someone logs in or out, other open tabs start again, so no tab keeps showing the account from before. Logging out also removes the notes in the cart.
+- `crm-live/` can be committed, without `.env`, uploads, private files and logs. `website-live/` is committed the same way. Change the source and rebuild; never edit the folders by hand.
 - **Without its own `backend/` a site answers `500`.** It never falls back to another site's.
 
 **cPanel tools used:** MultiPHP Manager (PHP version), MultiPHP INI Editor (limits), MySQL Databases and phpMyAdmin, Cron Jobs, SSL/TLS Status (free certificate), File Manager or SSH for uploads.
@@ -1397,7 +1401,7 @@ flowchart LR
 2. Back up the database.
 3. Upload `crm-live/backend/database/` and run `php migrate.php` there (or the new `.sql` files in phpMyAdmin). Then give `sv_store` the rights that the release needs ([database.md §7.1](database.md)).
 4. Upload the rest of `crm-live/`: the new `_next/` files first. Keep the previous ones for open tabs. Then run `php seed.php` for new permissions.
-5. Upload `website-live/` and restart its program.
+5. Upload `website-live/`.
 6. On both addresses, check `/api/v1/health` and that `/.env` doesn't open. Then open one product page with a photo.
 7. Keep the previous version for a fast rollback.
 

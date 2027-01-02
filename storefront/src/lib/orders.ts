@@ -1,9 +1,7 @@
-import { cache } from "react";
-
 import { STATES } from "@/data/states";
 import type { Unit } from "@/data/store";
 
-import { api, Refused } from "./api";
+import { api } from "./api";
 import type { Status } from "./order-status";
 
 export type Address = { id: string; label: string; name: string; mobile: string; line: string; city: string; state: string; pincode: string; isDefault: boolean };
@@ -38,11 +36,10 @@ const oneLine = (...parts: (string | null)[]) => parts.filter(Boolean).join(", "
 const stateName = (code: string) => STATES[code] ?? code;
 
 /** The default one first. */
-export const getAddresses = cache(async () =>
+export const getAddresses = async () =>
   (await api<RawAddress[]>("GET", "/account/addresses")).map(
     (a): Address => ({ id: a.id, label: a.label ?? "Address", name: a.contactName, mobile: a.mobile, line: oneLine(a.line1, a.line2, a.landmark), city: a.city, state: stateName(a.stateCode), pincode: a.pincode, isDefault: a.isDefault }),
-  ),
-);
+  );
 
 /** The website shows five steps; the CRM has two more. */
 const toStatus = (status: string): Status => {
@@ -67,14 +64,10 @@ function toOrder(o: RawOrder): Order {
 }
 
 /** The newest first. */
-export const getOrders = cache(async () => (await api<RawOrder[]>("GET", "/account/orders")).map(toOrder));
+export const getOrders = async () => (await api<RawOrder[]>("GET", "/account/orders")).map(toOrder);
 
-export async function getOrder(number: string): Promise<Order | undefined> {
-  if (!/^SV-\d{4,9}$/.test(number)) return undefined;
-  try {
-    return toOrder(await api<RawOrder>("GET", `/account/orders/${number}`));
-  } catch (e) {
-    if (e instanceof Refused && e.status === 404) return undefined;
-    throw e;
-  }
-}
+/** One that isn't in that list: it holds the latest 200. */
+export const getOrder = async (number: string) => toOrder(await api<RawOrder>("GET", `/account/orders/${encodeURIComponent(number)}`));
+
+/** The page of one order. */
+export const orderPage = (number: string) => `/account/orders/view?number=${encodeURIComponent(number)}`;

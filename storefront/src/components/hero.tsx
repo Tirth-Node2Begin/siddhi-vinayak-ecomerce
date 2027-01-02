@@ -1,11 +1,14 @@
+"use client";
+
 import { ArrowRight, ArrowUpRight, Sparkles, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { cheapest, type HeroPick, isSoldOut } from "@/data/store";
-import { getCatalogue } from "@/lib/catalogue";
+import { useCatalogue } from "@/lib/catalogue-context";
 
 import { Stock, rupees } from "./price";
 import { Photo } from "./product-card";
+import { ProductLink } from "./product-link";
 
 const REASONS: Record<HeroPick["reason"], string> = {
   NEWEST: "New in",
@@ -20,31 +23,33 @@ const NOTES = ["min-[1180px]:top-[13%]", "min-[1180px]:top-[39%]", "min-[1180px]
 /**
  * The top of the home page: one product on red, and the two ways to start.
  * Which product it is comes from the CRM: Settings, Website. Without any product only the words are left.
+ * Until the catalogue is there, the product's place is kept free, so nothing jumps.
  */
-export async function Hero() {
-  const { hero, products, categories } = await getCatalogue();
+export function Hero() {
+  const { hero, products, categories, ready } = useCatalogue();
   const p = hero && products.find((x) => x.id === hero.slug);
   const category = p && categories.find((c) => c.slug === p.category);
   return (
     <div className="p-3">
       <section aria-label="Introduction" className="grid overflow-clip rounded-band bg-raised min-[768px]:min-h-[clamp(520px,100svh-150px,640px)] min-[1180px]:min-h-[clamp(520px,100svh-150px,720px)] min-[768px]:grid-cols-2">
         <div className="flex flex-col justify-center px-5 pt-24 pb-6 min-[768px]:pt-28 min-[768px]:pb-12 min-[768px]:pl-[max(28px,calc(50vw-672px))] short:min-[768px]:pb-6">
+          {!ready && <span className="h-11" />}
           {p && (
-            <Link href={`/product/${p.id}`} prefetch={false} className="group flex min-h-11 items-center gap-2.5 self-start text-[15px] font-semibold">
+            <ProductLink slug={p.id} className="group flex min-h-11 items-center gap-2.5 self-start text-[15px] font-semibold">
               <span className="grid size-8 flex-none place-items-center rounded-chip bg-red-600 text-white">{hero.reason === "NEWEST" ? <Sparkles size={17} aria-hidden /> : <TrendingUp size={17} aria-hidden />}</span>
               <span className="leading-snug">
                 <span className="text-red-600">{REASONS[hero.reason]}</span>
                 <span aria-hidden> · </span>
                 <span className="underline-offset-4 group-hover:underline">{p.name}</span>
               </span>
-            </Link>
+            </ProductLink>
           )}
           <h1 className="mt-4 text-[clamp(2rem,1.05rem+4.4vw,5rem)] leading-none font-bold tracking-[-0.05em] text-balance short:min-[768px]:text-[clamp(2.5rem,4.4vw,3.75rem)]">
             Powering industries <span className="block text-red-600">efficiently.</span>
           </h1>
-          <p className="mt-5 line-clamp-3 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">{p?.text || "Cable, lights, fans and panels for factories, contractors and shops, and the site work around them."}</p>
+          <p className={`mt-5 line-clamp-3 max-w-[46ch] text-[17px] leading-relaxed text-ink-2 ${ready ? "" : "invisible"}`}>{p?.text || "Cable, lights, fans and panels for factories, contractors and shops, and the site work around them."}</p>
           <div className="mt-7 flex flex-wrap items-center gap-2.5">
-            {p ? <Buy product={p} /> : <Link href="/products" className="btn btn-red">Browse products</Link>}
+            {p ? <Buy product={p} /> : <Link href="/products" className={`btn btn-red ${ready ? "" : "invisible"}`}>Browse products</Link>}
             <Link href="/contact?for=site" className="btn border border-line-strong hover:bg-card">
               Request a site quote
               <ArrowRight size={18} strokeWidth={1.75} />
@@ -58,6 +63,12 @@ export async function Hero() {
           )}
         </div>
 
+        {!ready && (
+          <div aria-hidden className="relative flex flex-col items-center justify-center bg-red-600 px-5 pt-6 pb-5 min-[768px]:rounded-l-band min-[768px]:px-6 min-[768px]:pt-28 min-[768px]:pb-10 min-[1180px]:items-start min-[1180px]:pl-[8%]">
+            <span className="absolute inset-x-0 bottom-0 h-[30%] bg-red-700" />
+            <div className="relative aspect-square w-full max-w-[240px] rounded-band bg-white/90 min-[768px]:max-w-[min(400px,100svh-320px)] min-[1180px]:max-w-[min(440px,100svh-320px,62%)]" />
+          </div>
+        )}
         {p && (
           <div className="relative flex flex-col items-center justify-center bg-red-600 px-5 pt-6 pb-5 min-[768px]:rounded-l-band min-[768px]:px-6 min-[768px]:pt-28 min-[768px]:pb-10 min-[1180px]:items-start min-[1180px]:pl-[8%]">
             {/* The floor the product stands on. */}
@@ -104,9 +115,9 @@ export async function Hero() {
 function Buy({ product: p }: { product: Parameters<typeof cheapest>[0] }) {
   const { variant, varies } = cheapest(p);
   return (
-    <Link href={`/product/${p.id}`} prefetch={false} className={`btn btn-red ${variant.price === undefined ? "" : "pr-2"}`}>
+    <ProductLink slug={p.id} className={`btn btn-red ${variant.price === undefined ? "" : "pr-2"}`}>
       {p.quote ? "Ask for a price" : isSoldOut(p) ? "See details" : "Buy now"}
       {variant.price !== undefined && <span className="rounded-chip bg-white px-2.5 py-1 font-bold text-red-700 tabular-nums">{varies && "From "}{rupees(variant.price)}</span>}
-    </Link>
+    </ProductLink>
   );
 }

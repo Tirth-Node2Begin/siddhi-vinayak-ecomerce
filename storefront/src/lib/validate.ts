@@ -5,7 +5,7 @@ export const cleanMobile = (raw: string) => raw.replace(/\D/g, "").replace(/^(?:
 
 /**
  * One rule per field name, returning what to tell the person, or nothing when the value is fine.
- * The form runs them while someone types and the server runs them again, so the two can't disagree.
+ * The form runs them while someone types and again when it is sent. The API checks everything once more.
  */
 export const RULES: Record<string, (value: string) => string | undefined> = {
   name: (v) => (/\p{L}.*\p{L}/u.test(v) && v.length <= 80 ? undefined : "Enter your full name."),

@@ -1,26 +1,31 @@
+"use client";
+
 import { MapPin, ReceiptText, Truck } from "lucide-react";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
-import { Facts, Panel, StatusBadge } from "@/components/account-parts";
-import { AddressLines } from "@/components/address-form";
-import { Thumb } from "@/components/cart-parts";
-import { CopyButton } from "@/components/copy-button";
-import { CancelOrder, OrderAgain, PlacedBanner } from "@/components/order-actions";
-import { OrderTrack } from "@/components/order-track";
 import { amount } from "@/data/store";
-import { requireUser } from "@/lib/auth";
+import { Refused } from "@/lib/api";
 import { atTime, onDay } from "@/lib/dates";
-import { getOrder } from "@/lib/orders";
+import { getOrder, type Order } from "@/lib/orders";
 
-export const metadata: Metadata = { title: "Your order", robots: { index: false } };
+import { Empty, Facts, Panel, StatusBadge } from "./account-parts";
+import { AddressLines } from "./address-form";
+import { Thumb } from "./cart-parts";
+import { CopyButton } from "./copy-button";
+import { useAccount } from "./logged-in";
+import { CancelOrder, OrderAgain, PlacedBanner } from "./order-actions";
+import { OrderTrack } from "./order-track";
 
-export default async function OrderPage({ params, searchParams }: PageProps<"/account/orders/[number]">) {
-  const { number } = await params;
-  await requireUser(`/account/orders/${number}`);
-  const order = await getOrder(number);
-  if (!order) notFound();
-  const fresh = (await searchParams).placed === "1" && order.status === "placed";
+/** One order: /account/orders/view?number=SV-000123, and ?placed=1 right after ordering. */
+export function OrderView() {
+  const query = useSearchParams();
+  const { order, failed, retry } = useOrder(query.get("number") ?? "");
+  if (failed) return <NoAnswer retry={retry} />;
+  if (order === undefined) return <div className="min-h-96" aria-busy />;
+  if (!order) return <NoOrder />;
+  const fresh = query.get("placed") === "1" && order.status === "placed";
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -87,5 +92,60 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** From the account's list, or from the API when it isn't there. `null`: there is no such order. */
+function useOrder(number: string) {
+  const { orders } = useAccount();
+  const listed = orders.find((o) => o.number === number);
+  const [other, setOther] = useState<{ number: string; order: Order | null; failed?: boolean }>();
+  const [tries, setTries] = useState(0);
+  const missing = !listed && number !== "";
+  // `orders` is new after every change, such as a cancellation.
+  useEffect(() => {
+    if (!missing) return;
+    let gone = false;
+    getOrder(number)
+      .then((order) => ({ number, order }))
+      .catch((e) => {
+        const refused = e instanceof Refused && e.status >= 400 && e.status < 500 && e.status !== 429;
+        if (!refused) console.error("The website API did not answer:", e);
+        return { number, order: null, failed: !refused };
+      })
+      .then((answer) => !gone && setOther(answer));
+    return () => void (gone = true);
+  }, [missing, number, orders, tries]);
+
+  const retry = () => {
+    setOther(undefined);
+    setTries(tries + 1);
+  };
+  if (listed || !missing) return { order: listed ?? null, failed: false, retry };
+  const answer = other?.number === number ? other : undefined;
+  return { order: answer?.order, failed: answer?.failed ?? false, retry };
+}
+
+function NoAnswer({ retry }: { retry: () => void }) {
+  return (
+    <Panel title="This order can't be opened right now" icon={ReceiptText}>
+      <Empty title="Try again in a minute.">
+        <button type="button" onClick={retry} className="btn btn-red rounded-full">
+          Try again
+        </button>
+      </Empty>
+    </Panel>
+  );
+}
+
+function NoOrder() {
+  return (
+    <Panel title="Order not found" icon={ReceiptText}>
+      <Empty title="This order isn't in your account.">
+        <Link href="/account/orders" className="btn btn-red rounded-full">
+          Your orders
+        </Link>
+      </Empty>
+    </Panel>
   );
 }

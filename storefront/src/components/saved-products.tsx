@@ -12,6 +12,7 @@ import { useCatalogue } from "@/lib/catalogue-context";
 
 import { Empty, Panel } from "./account-parts";
 import { Thumb } from "./cart-parts";
+import { ProductLink } from "./product-link";
 
 export function SavedProducts() {
   const { saved, ready } = useStore();
@@ -59,18 +60,18 @@ export function SavedProducts() {
               const only = p.variants[0]!;
               return (
                 <m.li key={id} layout="position" exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4">
-                  <Link href={`/product/${id}`} prefetch={false} className="group flex min-w-0 flex-1 basis-[240px] items-center gap-4">
+                  <ProductLink slug={id} className="group flex min-w-0 flex-1 basis-[240px] items-center gap-4">
                     <Thumb id={id} className="size-20 rounded-[14px]" />
                     <span className="min-w-0">
                       <span className="block text-lg leading-snug font-bold tracking-tight underline-offset-4 group-hover:underline">{p.name}</span>
                       <span className="mt-0.5 block text-[15px] text-ink-2">{p.line}</span>
                     </span>
-                  </Link>
+                  </ProductLink>
                   <div className="flex items-center gap-2 max-sm:w-full">
                     {hasChoices(p) || only.stock <= 0 ? (
-                      <Link href={`/product/${id}`} prefetch={false} className="pill max-sm:flex-1">
+                      <ProductLink slug={id} className="pill max-sm:flex-1">
                         {p.quote ? "Ask for a price" : hasChoices(p) ? "Choose options" : "Out of stock"}
-                      </Link>
+                      </ProductLink>
                     ) : (
                       <button type="button" onClick={() => addToCart([{ id, variantId: only.id }])} className="pill max-sm:flex-1">
                         <ShoppingCart size={16} strokeWidth={2} />

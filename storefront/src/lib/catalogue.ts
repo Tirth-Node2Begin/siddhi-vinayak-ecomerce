@@ -1,15 +1,9 @@
-import "server-only";
-
-import { cache } from "react";
-
 import type { Catalogue, Category, HeroPick, Option, Product, ProductPage, Unit, Variant } from "@/data/store";
-
-import { API } from "./api";
 
 const NO_PHOTO = "/images/no-photo.svg";
 
 /** What GET /store/catalogue answers: backend/src/Services/StoreCatalogue.php. */
-type Raw = {
+export type Raw = {
   categories: { slug: string; name: string; blurb: string; parentSlug: string | null; storageKey: string | null }[];
   brands: { slug: string; name: string }[];
   products: {
@@ -110,29 +104,10 @@ function toProduct(p: Raw["products"][number], raw: Raw, top: (slug: string) => 
   return { product, page };
 }
 
-/** The latest answer, for every visitor of the next two seconds. The API counts this server as one caller, and many visits at once would reach its limit. */
-let latest: { until: number; raw: Promise<Raw> } | undefined;
+/** The catalogue as the pages use it, and what only a product's own page shows, by slug. */
+export type Shelves = { catalogue: Catalogue; pages: Map<string, ProductPage> };
 
-function read(): Promise<Raw> {
-  if (!latest || latest.until < Date.now()) {
-    const fresh = { until: Date.now() + 2000, raw: ask() };
-    latest = fresh;
-    // A failure isn't kept: the next visit asks again.
-    fresh.raw.catch(() => latest === fresh && (latest = undefined));
-  }
-  return latest.raw;
-}
-
-async function ask(): Promise<Raw> {
-  const response = await fetch(`${API}/api/v1/store/catalogue`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error(`The catalogue answered ${response.status}.`);
-  return response.json();
-}
-
-/** A change in the CRM shows on the next page load, two seconds later at most. Throws when the API can't answer. */
-const load = cache(async () => {
-  const raw = await read();
-
+export function toShelves(raw: Raw): Shelves {
   const parents = new Map(raw.categories.map((c) => [c.slug, c.parentSlug]));
   const top = (slug: string): string => {
     const parent = parents.get(slug);
@@ -149,17 +124,9 @@ const load = cache(async () => {
     return [{ slug: c.slug, name: c.name, blurb: c.blurb || inside.join(", "), image: c.storageKey ? `/media/${c.storageKey}` : first.product.image }];
   });
 
-  return { pages, categories, hero: raw.hero, company: { ...raw.company, phone: raw.company.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2") } };
-});
-
-export const getCatalogue = cache(async (): Promise<Catalogue> => {
-  const { pages, ...rest } = await load();
+  const phone = raw.company.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2");
   return {
-    ...rest,
-    products: pages.map((p) => p.product),
+    catalogue: { products: pages.map((p) => p.product), categories, hero: raw.hero, company: { ...raw.company, phone } },
+    pages: new Map(pages.map(({ product, page }) => [product.id, { ...product, ...page }])),
   };
-});
-export async function getProduct(slug: string): Promise<ProductPage | undefined> {
-  const found = (await load()).pages.find((p) => p.product.id === slug);
-  return found && { ...found.product, ...found.page };
 }

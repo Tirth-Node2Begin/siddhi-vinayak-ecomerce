@@ -13,6 +13,7 @@ import { MAX_QTY } from "@/lib/order-status";
 import { Gone, Short } from "./cart-notes";
 import { SaveButton, Slip, Stepper, Thumb } from "./cart-parts";
 import { Price } from "./price";
+import { ProductLink } from "./product-link";
 
 const h1 = "text-[clamp(2.5rem,1.6rem+3.6vw,5rem)] leading-none font-bold tracking-[-0.05em]";
 
@@ -34,9 +35,9 @@ export function CartView() {
               const p = l.product;
               return (
                 <m.li key={l.key} layout exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className="grid grid-cols-[92px_1fr] gap-x-4 gap-y-4 rounded-band border border-line bg-panel p-3 sm:grid-cols-[168px_1fr] sm:gap-x-6">
-                  <Link href={`/product/${l.id}`} prefetch={false} aria-label={`Details of ${p.name}`} className="sm:row-span-2">
+                  <ProductLink slug={l.id} aria-label={`Details of ${p.name}`} className="sm:row-span-2">
                     <Thumb id={l.id} className="size-[92px] rounded-card sm:size-[168px]" />
-                  </Link>
+                  </ProductLink>
                   <div className="flex min-w-0 items-start gap-2 pt-1 sm:pt-2">
                     <div className="min-w-0 flex-1">
                       <h2 className="text-lg leading-snug font-bold tracking-tight sm:text-xl">{p.name}</h2>

@@ -3,7 +3,6 @@
 import { ShoppingBag } from "lucide-react";
 import { useMotionValueEvent, useScroll } from "motion/react";
 import * as m from "motion/react-m";
-import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { amount, isLow, LENGTHS, type Option, type Product, type Variant, variantLabel } from "@/data/store";
@@ -13,6 +12,7 @@ import { MAX_QTY } from "@/lib/order-status";
 import { SaveButton, Stepper } from "./cart-parts";
 import { ContactForm } from "./contact-form";
 import { Price, rupees, Stock } from "./price";
+import { ProductLink } from "./product-link";
 
 /** Opens on what the address asks for: a SKU, or an option's value such as "20 W". Otherwise on the first one in stock. */
 function opening(p: Product, picked: string) {
@@ -62,9 +62,9 @@ export function ProductBuy({ product: p, picked = "", onAdded }: { product: Prod
   if (p.quote) {
     if (onAdded)
       return (
-        <Link href={`/product/${p.id}`} prefetch={false} className="btn btn-red mt-auto min-h-[46px]">
+        <ProductLink slug={p.id} className="btn btn-red mt-auto min-h-[46px]">
           Ask for a price
-        </Link>
+        </ProductLink>
       );
     return (
       <div className="grid gap-6">

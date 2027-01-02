@@ -13,6 +13,7 @@ import { Badge, Panel } from "./account-parts";
 import { AddressDialog, AddressLines, type Person } from "./address-form";
 import { Dialog } from "./dialog";
 import { Mistake } from "./field";
+import { useAccount } from "./logged-in";
 
 function AddressCard({ a, children }: { a: Address; children?: React.ReactNode }) {
   return (
@@ -77,7 +78,9 @@ export function DefaultAddress({ address, total, person }: { address?: Address; 
   );
 }
 
-export function AddressBook({ addresses, person }: { addresses: Address[]; person: Person }) {
+export function AddressBook() {
+  const { user, addresses } = useAccount();
+  const person: Person = { name: user.name, mobile: user.mobile };
   const [editing, setEditing] = useState<Address | "new" | null>(null);
   const [removing, setRemoving] = useState<Address | null>(null);
   const [pending, start] = useTransition();

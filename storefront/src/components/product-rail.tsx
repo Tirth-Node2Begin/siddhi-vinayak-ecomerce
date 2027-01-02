@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 
 import { isSoldOut, type Product } from "@/data/store";
-import { getCatalogue } from "@/lib/catalogue";
+import { useCatalogue } from "@/lib/catalogue-context";
 
+import { CardsToCome } from "./cards-to-come";
 import { ProductCard } from "./product-card";
 
 /** Twelve fill every row of two, three and four. Phones stop at eight, and five across at ten. */
@@ -13,8 +16,9 @@ const hide = (i: number) => (i >= 10 ? "max-md:hidden xl:hidden" : i >= 8 ? "max
 const rank = (p: Product) => (isSoldOut(p) ? 2 : p.featured ? 0 : 1);
 
 /** The products at the top of the home page. Not in a Reveal: that hides them until the JavaScript runs. */
-export async function ProductRail() {
-  const { products } = await getCatalogue();
+export function ProductRail() {
+  const { products, ready } = useCatalogue();
+  if (!ready) return <div className="wrap pt-14 pb-12 min-[960px]:pb-16"><CardsToCome className="lg:grid-cols-4 xl:grid-cols-5" /></div>;
   const all = products.length === 1 ? "See all products" : `See all ${products.length} products`;
   const shown = products.toSorted((a, b) => rank(a) - rank(b) || b.publishedAt.localeCompare(a.publishedAt)).slice(0, SHOWN);
   return (

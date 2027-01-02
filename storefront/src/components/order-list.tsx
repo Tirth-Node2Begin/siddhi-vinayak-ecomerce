@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { isOpen, type Status } from "@/lib/order-status";
+import { orderPage } from "@/lib/orders";
 
 import { Empty, Panel, StatusBadge } from "./account-parts";
 import { Thumb } from "./cart-parts";
@@ -84,7 +85,7 @@ const COLUMNS = "grid items-center gap-x-5 px-4 min-[768px]:grid-cols-[100px_1fr
 function OrderRow({ order: o }: { order: OrderCard }) {
   const names = o.items.map((i) => i.name);
   return (
-    <Link href={`/account/orders/${o.number}`} className={`group grid-cols-[1fr_auto] gap-y-3.5 py-4 transition-colors hover:bg-raised focus-visible:-outline-offset-2 ${COLUMNS}`}>
+    <Link href={orderPage(o.number)} className={`group grid-cols-[1fr_auto] gap-y-3.5 py-4 transition-colors hover:bg-raised focus-visible:-outline-offset-2 ${COLUMNS}`}>
       <span>
         <span className="block font-bold tracking-tight">{o.number}</span>
         <span className="block text-sm text-ink-2">{o.day}</span>

@@ -5,7 +5,7 @@ The store is at `/` and the CRM at `/crm/`. The [website integration prompt](doc
 | Folder | What is in it |
 |---|---|
 | `frontend/` | The CRM and its store pages: Next.js, exported as static pages |
-| `storefront/` | The Next.js website. Everything it shows and saves goes through the website API into the shared MySQL database |
+| `storefront/` | The website: Next.js, built into plain files. Everything it shows and saves goes through the website API into the shared MySQL database |
 | `backend/` | The staff API and the website API in core PHP, the MySQL tables and the starting data |
 | `shared-tests/` | Example values that both sides test against |
 | `scripts/` | The local Apache and database, the phone address, and the build of the two server folders |
@@ -20,7 +20,7 @@ You need Windows, Node.js 22.12 or newer, and [XAMPP](https://www.apachefriends.
 
 Double-click `start.bat`. It installs the packages, starts the storefront on port 3100, creates the database with demo data, starts the CRM on port 3200 and opens both. It also prints the CRM's address and a QR code for a phone on the same Wi-Fi. The first time, Windows asks for administrator rights to let phones in. Running it again while the website is on only shows the links.
 
-To run only the storefront: start the local API and database, `npm ci` once in `storefront/`, then `npm run dev` there. Without the API it shows "We'll be right back". Its packages include the Node.js 24 that the server build uses.
+To run only the storefront: start the local API and database, `npm ci` once in `storefront/`, then `npm run dev` there. Without the API it shows "We'll be right back". Its packages include the Node.js 24 that the build uses.
 
 With the local API and database running, use `npm run dev` in `frontend/` to open the CRM at `http://localhost:3200/crm/`. The root of that port shows sample store pages unless you set `CRM_ONLY=1` as `start.bat` does.
 
@@ -57,8 +57,8 @@ node scripts/build-live.mjs --dry    # leaves the result in crm-live.new/ and we
 
 | Folder | What it is | Needs |
 |---|---|---|
-| `crm-live/` | The CRM and the staff API | PHP 8.2+ and MySQL, for example Bluehost |
-| `website-live/` | The website and its own API | PHP 8.2+, the same MySQL database **and Node.js 24**. Shared hosting without Node.js can't run it |
+| `crm-live/` | The CRM and the staff API, for `crm-siddhi-vinayak.node2begin.com` | PHP 8.2+ and MySQL |
+| `website-live/` | The website and its own API, for `siddhi-vinayak.node2begin.com` | PHP 8.2+ and the same MySQL database. No Node.js |
 
 Each folder is the whole web root of its own address, with its own `.env` and `.htaccess`. The first build makes the `.env` with fresh secrets; fill in the empty lines. Later builds never change `.env`, uploaded photos, private files or customer data, and git ignores them. The settings and upload steps are in [backend.md §16](docs/backend.md).
 
