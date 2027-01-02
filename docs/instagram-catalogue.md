@@ -56,6 +56,16 @@ On 2 January 2027 the sheet has 11 rows and every one is waiting. Two of them, `
 
 The link to the post, the day and the staff member are kept in `product_sources` ([database.md §4](database.md)). The website's database user can't read that table, and a test watches over it. **Still to be done in the CRM:** show this link on the product editor. Until then it is only in the database.
 
+## Local CRM review of 2 January 2027
+
+The 22 supplied screenshots included five repeats, two views of the HRC fuse range and one service advert for transformer maintenance, testing and breaker servicing. The 3M cable kit and motion sensor already had photos. The Finolex FR house wire listing now uses the supplied wire photo in place of its grey placeholder.
+
+In [Products → Drafts](http://localhost:3200/crm/products/?state=draft), 13 new local drafts have 14 photos. Both fuse photos belong to one listing. The batch also added the Pumps and CCTV Storage categories. These changes belong to the local database and media folder. The photo counts below describe the original demo seed.
+
+**Before publication**, open each draft marked `TAX REVIEW REQUIRED`. Replace the demo GST rate of 0% and any `0000` HSN code. Check the two codes printed on the changeover switch and energy meter posts against supplier records too. Confirm ratings, packaging, photo rights, SKUs, stock and current prices. The prices printed on posters are for reference only.
+
+Six leads already have local drafts. Search Products for the recessed light, distribution panel, surveillance drive, submersible pump, solar street light and house wire before importing the sheet again. These manually created drafts have no `product_sources` confirmation, so the CSV importer cannot detect them by source key.
+
 ## Photos for products we already have
 
 Checked on 2 January 2027: the 24 newest posts and 7 reels, which is all that Instagram shows without an account. Older posts stay behind its sign-up page. Of the 30 products in the demo shop, 29 had no real photo: 28 showed a grey square with their name and one had nothing. A post was used only when it shows **the same product**, by its name, its model or its figures.
