@@ -409,6 +409,15 @@ final class DemoDataTest extends TestCase
         self::assertSame($expected, iterator_count($all));
     }
 
+    /** A photo whose name is no product's slug would be left out without a word. */
+    public function testEveryRealPhotoIsUsed(): void
+    {
+        foreach (glob(dirname(__DIR__, 2) . '/database/demo/photos/*') as $photo) {
+            $width = self::$db->value('SELECT u.width FROM uploads u JOIN product_images i ON i.uploadId = u.id JOIN products p ON p.id = i.productId WHERE p.slug = ?', [basename($photo, '.webp')]);
+            self::assertSame(getimagesize($photo)[0], $width, $photo);
+        }
+    }
+
     public function testNothingIsStillToCome(): void
     {
         $columns = self::$db->all("

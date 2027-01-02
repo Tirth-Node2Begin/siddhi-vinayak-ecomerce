@@ -216,9 +216,10 @@ final class DemoData
             $published = $product['published'] === null ? null : $this->when($product['published'], 720 + $i);
             $archived = $product['archived'] === null ? null : $this->when($product['archived'], 1020 + $i);
             $labels = array_map(fn (array $variant): string => implode(' · ', $variant[0]) ?: 'Standard', $product['variants']);
+            $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($product['name'])), '-');
             $id = $this->add('products', $created, [
                 'name' => $product['name'],
-                'slug' => trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($product['name'])), '-'),
+                'slug' => $slug,
                 'brandId' => $brand['id'], 'categoryId' => $category['id'], 'modelNumber' => $product['model'],
                 'shortDescription' => $product['short'], 'description' => $product['text'],
                 'hsnCode' => $product['hsn'], 'gstRateBp' => $product['gst'], 'unit' => $product['unit'], 'isFeatured' => $product['featured'],
@@ -241,8 +242,10 @@ final class DemoData
             }
             if ($product['photo']) {
                 $large = self::picture($product['name'], self::PICTURE, 'webp');
+                $photo = __DIR__ . "/photos/$slug.webp"; // a real one, where there is one (docs/instagram-catalogue.md)
                 // the four files of UploadService; a picture is never enlarged, so three of them are the same
-                $files = ['-320' => self::picture($product['name'], 320, 'webp'), '-640' => $large, '-960' => $large, '-1600' => $large];
+                $files = is_file($photo) ? self::photo($photo)
+                    : ['-320' => self::picture($product['name'], 320, 'webp'), '-640' => $large, '-960' => $large, '-1600' => $large];
                 $this->add('product_images', $created, [
                     'productId' => $id, 'uploadId' => $this->upload($created, 'PRODUCT_IMAGE', 'photo.webp', $files, 'uploadedByStaffId', $this->staff['store']),
                     'alt' => $product['name'], 'sortOrder' => 0,
@@ -952,16 +955,30 @@ final class DemoData
             file_put_contents($file, $content);
         }
         $last = end($contents);
-        $size = $extension === 'pdf' ? null : self::PICTURE;
+        [$width, $height] = $extension === 'pdf' ? [null, null] : getimagesizefromstring($last);
         $this->rows['uploads'][] = [
             'id' => $id, 'purpose' => $purpose, 'status' => 'ATTACHED', 'isPrivate' => $isPrivate, 'storageKey' => "$key.$extension", 'originalName' => $name,
             'mimeType' => ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'][$extension],
-            'sizeBytes' => strlen($last), 'sha256' => hash('sha256', $last), 'width' => $size, 'height' => $size,
+            'sizeBytes' => strlen($last), 'sha256' => hash('sha256', $last), 'width' => $width, 'height' => $height,
             ...['uploadedByStaffId' => null, 'uploadedByUserId' => null], ...[$byColumn => $by],
             'createdAt' => $at,
         ];
 
         return $id;
+    }
+
+    /** @return array<string, string> the sizes of UploadService for a photo from photos/ */
+    private static function photo(string $file): array
+    {
+        $image = imagecreatefromwebp($file);
+        $files = [];
+        foreach ([320, 640, 960, 1600] as $width) {
+            ob_start();
+            imagewebp(imagesx($image) <= $width ? $image : imagescale($image, $width, -1, IMG_BICUBIC), null, 82);
+            $files["-$width"] = (string) ob_get_clean();
+        }
+
+        return $files;
     }
 
     /** A light grey square with the text in dark letters. GD's own font is tiny, so it is drawn small and enlarged. */

@@ -52,9 +52,48 @@ A file with the wrong columns, with letters that are not UTF-8, or with a `"` th
 | `specs` | `Name=Value; Name=Value` |
 | `toConfirm` | A note for staff. It isn't imported |
 
-On 1 January 2027 the sheet has 11 rows and every one is waiting. Two posts have no row: [one](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhhWxl8iLy2/) shows the same surveillance drives again, the [other](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhZpGKdAdz7/) is advice on cooling. The categories `pumps` and `cctv-storage` have to be added in the CRM first.
+On 2 January 2027 the sheet has 11 rows and every one is waiting. Two of them, `ip66-led-flood-light` and `industrial-pedestal-fan`, show products that the demo shop already has; their `toConfirm` says so. Two posts have no row: [one](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhhWxl8iLy2/) shows the same surveillance drives again, the [other](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhZpGKdAdz7/) is advice on cooling. The categories `pumps` and `cctv-storage` have to be added in the CRM first.
 
 The link to the post, the day and the staff member are kept in `product_sources` ([database.md §4](database.md)). The website's database user can't read that table, and a test watches over it. **Still to be done in the CRM:** show this link on the product editor. Until then it is only in the database.
+
+## Photos for products we already have
+
+Checked on 2 January 2027: the 24 newest posts and 7 reels, which is all that Instagram shows without an account. Older posts stay behind its sign-up page. Of the 30 products in the demo shop, 29 had no real photo: 28 showed a grey square with their name and one had nothing. A post was used only when it shows **the same product**, by its name, its model or its figures.
+
+| Product | Post | Why it is the same |
+|---|---|---|
+| AGNI CRF60/A LED Flood Light | [DhewcDSgSUT](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhewcDSgSUT/) | Names the model. IP66 and 120° |
+| Almonard Pedestal Air Circulator | [DhPUMb5Ab2f](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhPUMb5Ab2f/) | Names it, with the same table of sweep, watts and speed. The air delivery came from this table |
+| RAW CRS70 LED Street Light | [DhR4f-nCE8S](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhR4f-nCE8S/), left pair | The text names both models, and the right pair is labelled DESIRE |
+| DESIRE CRS100 LED Street Light | [DhR4f-nCE8S](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhR4f-nCE8S/), right pair | Labelled DESIRE |
+| Crompton Microwave Motion Sensor | [DhpE0UkAYbd](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhpE0UkAYbd/) | The same range, time and light level. The post names no brand |
+| 3M Cable Jointing Kit | [Dhrqx3zgeiL](https://www.instagram.com/siddhi_vinayak_power_solutions/p/Dhrqx3zgeiL/) | The 3M Scotchcast splicing kit. The post is about a range for 5 to 46 kV; our kit is for 1.1 kV |
+| Siddhi Vinayak Industrial Air Cooler | [DhZpGKdAdz7](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhZpGKdAdz7/) | The only industrial cooler in the posts, on wheels like ours. The post doesn't name it, so staff should check |
+
+The product was cut out of each post and put on white. Headlines, logos and pointer lines are gone; the product itself wasn't changed. The files are in `backend/database/demo/photos/`, named after the product's slug, and `seed-demo.php` uses them. To add one, save a square WebP there under the slug. A shop that already has data, the live one included, gets its photos in the CRM's product editor.
+
+**To confirm with the client:**
+
+- **Brand.** The label in the flood light post reads "Crescent", and the one on the DESIRE street light looks like "Cranus". The catalogue has Crompton for the flood light and both street lights.
+- **Watts.** The flood light in the photo is marked 50 W. The catalogue sells it with 60 W.
+- **Air delivery.** The post prints "M/min". It is entered as m³/min, the usual unit for a fan.
+
+**Looked alike, but not used:**
+
+- The exhaust fans ([one](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhXCEFTgZnb/), [two](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhMvVPbgdVZ/)) are large belt-driven shutter fans without a brand. Ours are 230 to 450 mm Almonard and Crompton fans.
+- The [starter cabinet](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhQbpO-gZ05/) stands on the floor. Our starter panel hangs on the wall, for 5 and 10 HP.
+- The [distribution panel](https://www.instagram.com/siddhi_vinayak_power_solutions/p/DhhXA1GAUSz/) has another company's name plate.
+
+**Still without a photo (22):**
+
+| Category | Products |
+|---|---|
+| Wires & Cables | Finolex FR House Wire; Finolex FR-LSH Panel Wire; Finolex Flexible Cable, 3 Core; Polycab HFFR Wire; Polycab Solar DC Cable; Polycab Armoured Cable, 3.5 Core; Polycab Welding Cable (draft); 3M Vinyl Electrical Tape, Pack of 10 |
+| Lighting | Crompton Solar LED Street Light; Philips LED Street Light; Crompton LED Flood Light; Philips LED High Bay Light (draft); Philips CFL Flood Light (archived) |
+| Fans & Ventilation | Almonard Wall-mounted Air Circulator; Almonard Industrial Exhaust Fan; Crompton Industrial Exhaust Fan |
+| Panels & Distribution | Siddhi Vinayak Three-phase Distribution Board; Siddhi Vinayak DOL Motor Starter Panel; Schneider Electric MCB, C Curve; Secure Three-phase Energy Meter; Yaskawa Variable Speed Drive; Bharat Bijlee Induction Motor |
+
+The Schneider Electric Isolator (draft) isn't counted: on this PC it has a screenshot of 265 × 148 pixels that was added by hand, which is too small for the product page. A new demo shop has none for it.
 
 ## What buyers need to compare
 

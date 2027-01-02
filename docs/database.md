@@ -1359,7 +1359,7 @@ It must be safe to run again: permission labels are updated and Owner gets new p
 
 | What | How much |
 |---|---|
-| Products | 30 with 71 variants and photos: 26 on the website, 3 not yet, 1 archived. Some are low or out of stock. |
+| Products | 30 with 71 variants: 26 on the website, 3 not yet, 1 archived. Some are low or out of stock. 7 have a real photo from `demo/photos/` ([where they come from](instagram-catalogue.md)), 21 a grey square with their name, 2 none. |
 | Purchases | 15 from 6 vendors: received, one draft, one cancelled |
 | Buyers | 17, 9 of them retailers: approved, waiting, rejected and suspended |
 | Orders | 312 in every status, with payments, refunds, returns and invoices; the newest are from today |
