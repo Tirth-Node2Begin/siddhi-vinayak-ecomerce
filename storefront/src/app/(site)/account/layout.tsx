@@ -11,8 +11,7 @@ import { getAddresses, getOrders } from "@/lib/orders";
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const orders = getOrders(user.id);
-  const { company } = await getCatalogue();
+  const [orders, addresses, { company }] = await Promise.all([getOrders(), getAddresses(), getCatalogue()]);
 
   return (
     <>
@@ -24,13 +23,13 @@ export default async function AccountLayout({ children }: { children: React.Reac
               <Avatar name={user.name} photo={user.photo} className="size-12 text-base" />
               <div className="min-w-0">
                 <p className="truncate font-bold tracking-tight">{user.name}</p>
-                <p className="text-sm text-ink-2">Joined {onDay(`${user.created_at.replace(" ", "T")}Z`)}</p>
+                <p className="text-sm text-ink-2">Joined {onDay(user.createdAt)}</p>
               </div>
             </div>
             <Facts
               rows={[
                 ["Last order", orders[0] ? statusLabel(orders[0].status) : "None yet"],
-                ["Delivers to", getAddresses(user.id)[0]?.label ?? "Not set"],
+                ["Delivers to", addresses[0]?.label ?? "Not set"],
               ]}
             />
           </div>

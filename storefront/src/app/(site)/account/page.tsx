@@ -17,10 +17,9 @@ export const metadata: Metadata = { title: "Your profile", robots: { index: fals
 
 export default async function AccountPage() {
   const user = await requireUser();
-  const orders = getOrders(user.id);
+  const [orders, addresses] = await Promise.all([getOrders(), getAddresses()]);
   const open = orders.filter((o) => isOpen(o.status));
   const current = open[0];
-  const addresses = getAddresses(user.id);
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -56,7 +55,7 @@ export default async function AccountPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2 [&>section]:flex [&>section]:flex-col">
-        <DefaultAddress address={addresses[0]} total={addresses.length} person={{ name: user.name, mobile: user.mobile ?? "" }} />
+        <DefaultAddress address={addresses[0]} total={addresses.length} person={{ name: user.name, mobile: user.mobile }} />
         <Panel title="Quick actions" icon={LayoutGrid}>
           <QuickTiles active={open.length} orders={orders.length} />
         </Panel>

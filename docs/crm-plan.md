@@ -14,6 +14,8 @@ Status, 29 Dec 2026: Categories and Brands are built from the screens to MySQL, 
 
 Status, 1 Jan 2027: the Brands pages and Settings → Notifications are removed at the client's request, with the brand endpoints of the staff API ([backend.md](backend.md) §8.8). A product keeps its brand, but staff can't change it. The saved notification settings still apply, but staff can't change who gets the alerts. The code is in git before that day.
 
+Status, 2 Jan 2027: the order list, the status steps, dispatch with the invoice number, and cancelling (step 6) work on MySQL, and orders from the website arrive there. The order counts of the dashboard are live; its sales chart is still sample data. Open in step 6: payments, refunds, returns, and the invoice and packing slip PDFs.
+
 Status, 29 Dec 2026: Admin (step 3) is built from the screens to MySQL: staff, roles, settings and the activity log. Step 2 is complete with it: changing a password, the forced change after a temporary one, and the message to the owner when an account is locked. That message waits in the outbox; sending is step 8. Payments, delivery, order and message settings are saved and checked, and start to work with the steps that use them.
 
 ---

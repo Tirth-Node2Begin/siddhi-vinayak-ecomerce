@@ -18,6 +18,9 @@ use App\Validators\EnquiryUpdateValidator;
 use App\Validators\FileQueryValidator;
 use App\Validators\InventoryListQueryValidator;
 use App\Validators\MovementListQueryValidator;
+use App\Validators\OrderCancelValidator;
+use App\Validators\OrderListQueryValidator;
+use App\Validators\OrderStepValidator;
 use App\Validators\PasswordChangeValidator;
 use App\Validators\ProductCreateValidator;
 use App\Validators\ProductImagesValidator;
@@ -274,6 +277,23 @@ return fn (App $app): array => [
 
     // ---- CRM: orders ----
 
+    'GET /crm/orders' => [
+        'access' => ['staff' => 'orders.view'],
+        'query' => OrderListQueryValidator::class,
+        'handler' => fn (Request $r) => $app->orderQueries()->list($r->actor, $r->query),
+    ],
+    'POST /crm/orders/{id}/status' => [
+        'access' => ['staff' => 'orders.update_status'],
+        'params' => ['id' => 'uuid'],
+        'body' => OrderStepValidator::class,
+        'handler' => fn (Request $r) => $app->orders()->move($r->actor, $r->params['id'], $r->body),
+    ],
+    'POST /crm/orders/{id}/cancel' => [
+        'access' => ['staff' => 'orders.cancel'],
+        'params' => ['id' => 'uuid'],
+        'body' => OrderCancelValidator::class,
+        'handler' => fn (Request $r) => $app->orders()->cancelByStaff($r->actor, $r->ctx, $r->params['id'], $r->body),
+    ],
     'GET /crm/orders/{id}' => [
         'access' => ['staff' => 'orders.view'],
         'params' => ['id' => 'uuid'],

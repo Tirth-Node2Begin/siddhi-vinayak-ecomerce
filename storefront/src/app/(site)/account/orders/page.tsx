@@ -11,8 +11,9 @@ import { getOrders } from "@/lib/orders";
 export const metadata: Metadata = { title: "Your orders", robots: { index: false } };
 
 export default async function OrdersPage() {
-  const orders = getOrders((await requireUser("/account/orders")).id);
-  if (orders.length) return <OrderList orders={orders.map((o) => ({ number: o.number, status: o.status, items: o.items, to: o.address.label, day: onDay(o.log[0]!.at) }))} />;
+  await requireUser("/account/orders");
+  const orders = await getOrders();
+  if (orders.length) return <OrderList orders={orders.map((o) => ({ number: o.number, status: o.status, items: o.items, to: o.address.city, day: onDay(o.placedAt) }))} />;
   return (
     <Panel title="No orders yet" icon={Package}>
       <Empty title="Orders you place will show here, with each step on the way.">

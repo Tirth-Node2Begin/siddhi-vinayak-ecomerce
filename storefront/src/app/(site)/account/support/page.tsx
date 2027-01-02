@@ -22,8 +22,9 @@ const QUESTIONS = [
 ];
 
 export default async function SupportPage() {
+  await requireUser("/account/support");
   const { company } = await getCatalogue();
-  const order = getOrders((await requireUser("/account/support")).id).find((o) => isOpen(o.status));
+  const order = (await getOrders()).find((o) => isOpen(o.status));
   return (
     <div className="grid items-start gap-4 min-[1240px]:grid-cols-[1.3fr_1fr]">
       <Panel title="Common questions" icon={CircleQuestionMark}>

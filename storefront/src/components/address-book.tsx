@@ -12,6 +12,7 @@ import type { Address } from "@/lib/orders";
 import { Badge, Panel } from "./account-parts";
 import { AddressDialog, AddressLines, type Person } from "./address-form";
 import { Dialog } from "./dialog";
+import { Mistake } from "./field";
 
 function AddressCard({ a, children }: { a: Address; children?: React.ReactNode }) {
   return (
@@ -21,7 +22,7 @@ function AddressCard({ a, children }: { a: Address; children?: React.ReactNode }
           <MapPin size={17} strokeWidth={1.75} aria-hidden className="flex-none text-ink-3" />
           <span className="truncate">{a.label}</span>
         </h3>
-        {a.is_default ? <Badge tone="good">Default</Badge> : null}
+        {a.isDefault ? <Badge tone="good">Default</Badge> : null}
       </div>
       <AddressLines a={a} />
       {children && <div className="mt-auto flex flex-wrap gap-2 pt-5">{children}</div>}
@@ -80,6 +81,7 @@ export function AddressBook({ addresses, person }: { addresses: Address[]; perso
   const [editing, setEditing] = useState<Address | "new" | null>(null);
   const [removing, setRemoving] = useState<Address | null>(null);
   const [pending, start] = useTransition();
+  const [problem, setProblem] = useState<string>();
 
   return (
     <>
@@ -94,6 +96,7 @@ export function AddressBook({ addresses, person }: { addresses: Address[]; perso
           </button>
         }
       >
+        <Mistake role="alert" box text={problem} className="mb-4" />
         <ul className="grid gap-3 sm:grid-cols-2 min-[1240px]:grid-cols-3">
           <AnimatePresence initial={false} mode="popLayout">
             {addresses.map((a) => (
@@ -102,8 +105,8 @@ export function AddressBook({ addresses, person }: { addresses: Address[]; perso
                   <button type="button" aria-label={`Edit ${a.label}`} onClick={() => setEditing(a)} className="pill px-4">
                     Edit
                   </button>
-                  {!a.is_default && (
-                    <button type="button" disabled={pending} onClick={() => start(() => setDefaultAddress(a.id))} className="pill px-4 disabled:opacity-50">
+                  {!a.isDefault && (
+                    <button type="button" disabled={pending} onClick={() => start(async () => setProblem(await setDefaultAddress(a.id)))} className="pill px-4 disabled:opacity-50">
                       Make default
                     </button>
                   )}
@@ -133,7 +136,7 @@ export function AddressBook({ addresses, person }: { addresses: Address[]; perso
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  await removeAddress(removing!.id);
+                  setProblem(await removeAddress(removing!.id));
                   setRemoving(null);
                 })
               }

@@ -210,7 +210,7 @@ function strength(v: string) {
   return v.length < 8 ? 0 : 1 + Number(v.length >= 12) + Number(kinds >= 2) + Number(kinds >= 3);
 }
 
-export function PasswordForm({ fixed }: { fixed: boolean }) {
+export function PasswordForm() {
   const [next, setNext] = useState("");
   const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
     const result = await changePassword(prev, form);
@@ -219,7 +219,6 @@ export function PasswordForm({ fixed }: { fixed: boolean }) {
   }, null);
   const score = strength(next);
 
-  if (fixed) return <Panel title="Password" icon={KeyRound} note="This account's password is set in the server's .env file. Change it there and restart the site." />;
   return (
     <Panel title="Password" icon={KeyRound} note="Changing it logs out every other phone and computer.">
       <form action={action} onInput={(e) => setNext(String(new FormData(e.currentTarget).get("password")))} className="grid gap-3.5 sm:grid-cols-2">

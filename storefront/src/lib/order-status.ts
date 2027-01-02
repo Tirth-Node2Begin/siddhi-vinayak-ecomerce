@@ -12,8 +12,6 @@ export const stepOf = (status: Status) => STEPS.findIndex((s) => s.id === status
 export const statusLabel = (status: Status) => STEPS.find((s) => s.id === status)?.label ?? "Cancelled";
 /** Still on its way: not delivered and not cancelled. */
 export const isOpen = (status: Status) => status !== "delivered" && status !== "cancelled";
-/** The buyer can cancel until packing starts (info.md 5.5). */
-export const canCancel = (status: Status) => status === "placed" || status === "confirmed";
 
 export const CANCEL_REASONS = ["Ordered by mistake", "Need different products or sizes", "Found it elsewhere", "No longer needed"];
 export const MAX_QTY = 9999;

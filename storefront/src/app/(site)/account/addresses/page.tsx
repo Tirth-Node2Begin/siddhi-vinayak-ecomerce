@@ -8,5 +8,5 @@ export const metadata: Metadata = { title: "Your addresses", robots: { index: fa
 
 export default async function AddressesPage() {
   const user = await requireUser("/account/addresses");
-  return <AddressBook addresses={getAddresses(user.id)} person={{ name: user.name, mobile: user.mobile ?? "" }} />;
+  return <AddressBook addresses={await getAddresses()} person={{ name: user.name, mobile: user.mobile }} />;
 }

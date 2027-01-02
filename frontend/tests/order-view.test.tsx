@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { OrderView } from "@/app/crm/(app)/orders/view/order-view";
 import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/crm-api";
-import sample from "@/lib/sample-data.json";
 import type { PermissionKey } from "@/shared/permissions";
+import { ORDER as order } from "./order-example";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("next/navigation", () => ({
@@ -20,10 +20,9 @@ vi.mock("@/lib/crm-api", async (original) => ({
   ...(await original<typeof api>()),
   getMe: vi.fn(),
   getOrder: vi.fn(),
-  getCustomers: vi.fn(),
+  moveOrder: vi.fn(),
+  cancelOrder: vi.fn(),
 }));
-
-const order = (sample as unknown as { orders: api.OrderDetail[] }).orders.find(({ status }) => status === "PLACED")!;
 
 const show = (permissions: PermissionKey[] = ["orders.view", "orders.update_status"]) => {
   vi.mocked(api.getMe).mockResolvedValue({
@@ -62,49 +61,61 @@ test("Buyer details links to the customer's account when the clerk can view cust
   expect(screen.queryByRole("link", { name: "Customer profile" })).toBeNull();
 });
 
-test("a sample order opens its matching demo account only with customer access", async () => {
-  const buyer = {
-    id: "50000000-0000-4000-8000-000000000010",
-    name: order.contactName,
-    businessName: order.buyerType === "RETAILER" ? order.buyerName : null,
-    mobile: order.mobile,
-    email: "buyer.sample@example.com",
-    type: order.buyerType,
-    city: order.city,
-    accountStatus: "ACTIVE" as const,
-    retailerStatus: null,
-    createdAt: order.createdAt,
-    orderCount: 1,
-  };
-  vi.mocked(api.getOrder).mockResolvedValue({ ...order, isSample: true });
-  vi.mocked(api.getCustomers).mockResolvedValue({
-    items: [buyer],
-    page: 1,
-    pageSize: 25,
-    total: 1,
-    cities: [],
-    maxOrderCount: 1,
-  });
+test("the order moves with the status that was on the screen, and needs the right to", async () => {
+  vi.mocked(api.getOrder).mockResolvedValue(order);
   show(["orders.view"]);
-  await screen.findByText("Buyer details");
-  expect(api.getCustomers).not.toHaveBeenCalled();
+  const off = await screen.findByRole("button", { name: "Confirm order" });
+  expect(off.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
   cleanup();
 
-  show(["orders.view", "customers.view"]);
-  const profile = await screen.findByRole("link", { name: "Customer profile" });
-  expect(api.getCustomers).toHaveBeenCalledWith({ q: order.mobile, type: order.buyerType });
-  expect(profile.getAttribute("href")).toBe(`/crm/customers/view/?id=${buyer.id}`);
+  vi.mocked(api.moveOrder).mockResolvedValue({});
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm order" }));
+  await waitFor(() =>
+    expect(api.moveOrder).toHaveBeenCalledWith(order.id, expect.objectContaining({ from: "PLACED", to: "CONFIRMED" })),
+  );
 });
 
-test("a real order doesn't pretend that its steps work; a sample order can still be tried", async () => {
-  vi.mocked(api.getOrder).mockResolvedValue({ ...order, isSample: undefined });
+test("what the server finds wrong with a step shows in the dialog, which stays open", async () => {
+  vi.mocked(api.getOrder).mockResolvedValue(order);
+  vi.mocked(api.moveOrder).mockRejectedValue(
+    new ApiError(422, { code: "VALIDATION_FAILED", fields: { note: "Too long." } }),
+  );
   show();
-  expect((await screen.findByRole("button", { name: /confirm/i })).getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm order" }));
+  await dialog.findByText("Too long.");
+});
+
+test("an order is cancelled only with a reason, and not once it has left", async () => {
+  vi.mocked(api.getOrder).mockResolvedValue(order);
+  vi.mocked(api.cancelOrder).mockResolvedValue({});
+  show(["orders.view", "orders.cancel"]);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel order" }));
+  await waitFor(() => expect(dialog.getByLabelText("Reason").getAttribute("aria-invalid")).toBe("true"));
+  expect(api.cancelOrder).not.toHaveBeenCalled();
+  fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Not available" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel order" }));
+  await waitFor(() =>
+    expect(api.cancelOrder).toHaveBeenCalledWith(order.id, { from: "PLACED", reason: "Not available" }),
+  );
   cleanup();
 
-  vi.mocked(api.getOrder).mockResolvedValue({ ...order, isSample: true });
+  vi.mocked(api.getOrder).mockResolvedValue({ ...order, status: "DISPATCHED" });
+  show(["orders.view", "orders.cancel"]);
+  await screen.findByText("Buyer details");
+  expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+});
+
+test("staff see what the buyer wrote next to an item", async () => {
+  vi.mocked(api.getOrder).mockResolvedValue(order);
   show();
-  expect((await screen.findByRole("button", { name: /confirm/i })).getAttribute("aria-disabled")).not.toBe("true");
+  expect(await screen.findAllByText(/In three pieces of 50 m/)).not.toHaveLength(0);
 });
 
 test("without the right to see orders nothing is asked, and a refusal shows the same page", async () => {

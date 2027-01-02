@@ -4,8 +4,8 @@ import { cache } from "react";
 
 import type { Catalogue, Category, HeroPick, Option, Product, ProductPage, Unit, Variant } from "@/data/store";
 
-/** The website's PHP API. next.config.ts sends the browser's /api and /media calls to the same place. */
-const API = process.env.API_ORIGIN ?? "http://127.0.0.1:8084";
+import { API } from "./api";
+
 const NO_PHOTO = "/images/no-photo.svg";
 
 /** What GET /store/catalogue answers: backend/src/Services/StoreCatalogue.php. */
@@ -110,11 +110,28 @@ function toProduct(p: Raw["products"][number], raw: Raw, top: (slug: string) => 
   return { product, page };
 }
 
-/** Read once per page view, and never kept: a change in the CRM shows on the next page load. Throws when the API can't answer. */
-const load = cache(async () => {
+/** The latest answer, for every visitor of the next two seconds. The API counts this server as one caller, and many visits at once would reach its limit. */
+let latest: { until: number; raw: Promise<Raw> } | undefined;
+
+function read(): Promise<Raw> {
+  if (!latest || latest.until < Date.now()) {
+    const fresh = { until: Date.now() + 2000, raw: ask() };
+    latest = fresh;
+    // A failure isn't kept: the next visit asks again.
+    fresh.raw.catch(() => latest === fresh && (latest = undefined));
+  }
+  return latest.raw;
+}
+
+async function ask(): Promise<Raw> {
   const response = await fetch(`${API}/api/v1/store/catalogue`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`The catalogue answered ${response.status}.`);
-  const raw = (await response.json()) as Raw;
+  return response.json();
+}
+
+/** A change in the CRM shows on the next page load, two seconds later at most. Throws when the API can't answer. */
+const load = cache(async () => {
+  const raw = await read();
 
   const parents = new Map(raw.categories.map((c) => [c.slug, c.parentSlug]));
   const top = (slug: string): string => {

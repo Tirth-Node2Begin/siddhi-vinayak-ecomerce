@@ -3,7 +3,7 @@
 import { ArrowRight, BadgeIndianRupee, Building2, Plus } from "lucide-react";
 import * as m from "motion/react-m";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 
 import { type FormState, placeOrder } from "@/lib/actions";
@@ -14,15 +14,29 @@ import { AddressDialog, AddressLines, type Person } from "./address-form";
 import { Slip } from "./cart-parts";
 import { Field, Mistake, submitWith } from "./field";
 
+/** Of the order that is being placed, until it is in: after a lost answer and a reload the same order must not be made twice. */
+const PENDING = "sv_order_key";
+
 export function Checkout({ addresses, business, gstin, person, orderKey }: { addresses: Address[]; business: string; gstin: string; person: Person; orderKey: string }) {
   const { cart, ready } = useStore();
   const router = useRouter();
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [gst, setGst] = useState(Boolean(gstin));
   const [placed, setPlaced] = useState(false);
   const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
-    const result = await placeOrder(prev, form);
+    const key = sessionStorage.getItem(PENDING) ?? orderKey;
+    sessionStorage.setItem(PENDING, key);
+    form.set("key", key);
+    let result: FormState;
+    try {
+      result = await placeOrder(prev, form);
+    } catch (e) {
+      unstable_rethrow(e);
+      return { errors: { form: "The connection dropped. Press Place order again: you won't get it twice." }, values: Object.fromEntries(["note", "business", "gstin", "gst"].map((name) => [name, String(form.get(name) ?? "")])) };
+    }
+    // Used up. After an earlier try that did go through, the next press is a new order on purpose.
+    if (result?.ok || result?.values.key === "used") sessionStorage.removeItem(PENDING);
     if (result?.ok) {
       setPlaced(true);
       clearCart();
@@ -49,7 +63,6 @@ export function Checkout({ addresses, business, gstin, person, orderKey }: { add
     <div className="wrap pt-32 pb-20 min-[960px]:pt-40 min-[960px]:pb-28">
       <h1 className="text-[clamp(2.25rem,1.6rem+2.6vw,4rem)] leading-none font-bold tracking-[-0.045em]">Checkout</h1>
       <form onSubmit={submitWith(action)} className="mt-8 grid items-start gap-6 min-[1060px]:grid-cols-[1fr_390px] min-[1060px]:gap-10">
-        <input type="hidden" name="key" value={orderKey} />
         <input type="hidden" name="items" value={JSON.stringify(cart.map(({ id, variantId, qty, note }) => ({ id, variantId, qty, note })))} />
 
         <div className="divide-y divide-line rounded-band border border-line bg-panel">
@@ -73,7 +86,7 @@ export function Checkout({ addresses, business, gstin, person, orderKey }: { add
                 {addresses.length ? "Another address" : "Add a delivery address"}
               </button>
             </div>
-            <Mistake role="alert" text={address ? undefined : state?.errors.address} className="mt-3" />
+            <Mistake role="alert" text={state?.errors.address} className="mt-3" />
           </fieldset>
 
           <div className="p-5 min-[960px]:p-8">

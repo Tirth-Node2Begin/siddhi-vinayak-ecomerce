@@ -11,15 +11,14 @@ import { OrderTrack } from "@/components/order-track";
 import { amount } from "@/data/store";
 import { requireUser } from "@/lib/auth";
 import { atTime, onDay } from "@/lib/dates";
-import { canCancel } from "@/lib/order-status";
 import { getOrder } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false } };
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/account/orders/[number]">) {
   const { number } = await params;
-  const user = await requireUser(`/account/orders/${number}`);
-  const order = getOrder(user.id, number);
+  await requireUser(`/account/orders/${number}`);
+  const order = await getOrder(number);
   if (!order) notFound();
   const fresh = (await searchParams).placed === "1" && order.status === "placed";
 
@@ -35,11 +34,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
             <CopyButton text={order.number} label="order number" />
           </div>
           <p className="mt-3 text-[15px] text-ink-2">
-            Placed {onDay(order.log[0]!.at)}, {order.items.length} {order.items.length === 1 ? "product" : "products"}
+            Placed {onDay(order.placedAt)}, {order.items.length} {order.items.length === 1 ? "product" : "products"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canCancel(order.status) && <CancelOrder number={order.number} />}
+          {order.canCancel && <CancelOrder number={order.number} />}
           <OrderAgain items={order.items} />
         </div>
       </section>
@@ -67,7 +66,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
         <Panel title={order.gstin ? "Delivery and billing" : "Delivery"} icon={MapPin}>
           <div className="grid gap-3">
             <div className="rounded-card border border-line bg-card p-5">
-              <h3 className="mb-2 font-bold tracking-tight">{order.address.label}</h3>
+              <h3 className="mb-2 font-bold tracking-tight">Deliver to</h3>
               <AddressLines a={order.address} />
             </div>
             {order.gstin && (

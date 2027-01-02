@@ -3,18 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { STATES } from "@/data/states";
+import { stateCode } from "@/data/states";
 
-import * as auth from "./auth";
+import { api, Refused } from "./api";
+import { requireUser } from "./auth";
 import { CANCEL_REASONS } from "./order-status";
-import * as orders from "./orders";
 import { cleanMobile, RULES } from "./validate";
 
 /** `errors` is keyed by field name; "form" is for errors that belong to no single field. `ok` is set when it worked. */
 export type FormState = { errors: Record<string, string>; values: Record<string, string>; ok?: string } | null;
 
-const UNAVAILABLE = "Accounts aren't set up on this server yet.";
-const LOCKED = "Too many attempts. Try again in 15 minutes.";
+const NO_ANSWER = "We couldn't save this right now. Try again in a minute.";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const done = (ok: string): FormState => ({ errors: {}, values: {}, ok });
 
@@ -27,14 +26,37 @@ function check(values: Record<string, string>) {
   }
   return errors;
 }
+
+/** What the API calls a box that has another name in our forms. */
+const BOXES: Record<string, string> = { contactName: "name", line1: "line", businessName: "business", invoiceBusinessName: "business", invoiceGstin: "gstin", currentPassword: "current", newPassword: "password", addressId: "address" };
+
+/** Turns what the API answered into mistakes on the form. `boxes` are the ones this form has; the rest goes above the button. */
+function mistakes(e: unknown, boxes: string[], noAnswer = NO_ANSWER): Record<string, string> {
+  if (!(e instanceof Refused)) {
+    console.error("The website API did not answer:", e);
+    return { form: noAnswer };
+  }
+  const errors: Record<string, string> = {};
+  for (const [key, message] of Object.entries(e.fields)) {
+    const box = BOXES[key] ?? key;
+    errors[boxes.includes(box) ? box : "form"] = message;
+  }
+  return Object.keys(errors).length ? errors : { form: e.message || noAnswer };
+}
+
 /** Only paths on this site, so a crafted link can't send someone elsewhere after login. */
 const nextPath = (form: FormData) => (/^\/(?![/\\])[\w\-./?=&]*$/.test(text(form, "next")) ? text(form, "next") : "/");
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email");
-  const result = await auth.login(email, String(form.get("password") ?? ""));
-  if (result === "ok") redirect(nextPath(form));
-  return { errors: { form: { wrong: "Email or password is wrong.", locked: LOCKED, unavailable: UNAVAILABLE }[result] }, values: { email } };
+  const password = String(form.get("password") ?? "");
+  if (!email || !password) return { errors: { form: "Enter your email and password." }, values: { email } };
+  try {
+    await api("POST", "/auth/login", { email, password });
+  } catch (e) {
+    return { errors: mistakes(e, ["email"], "We can't log you in right now. Try again in a minute."), values: { email } };
+  }
+  redirect(nextPath(form));
 }
 
 export async function register(_: FormState, form: FormData): Promise<FormState> {
@@ -44,50 +66,52 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   const password = String(form.get("password") ?? "");
 
   const errors = check({ name, mobile, email, password });
-  if (!Object.keys(errors).length) {
-    const result = await auth.register(name, `+91${mobile}`, email, password);
-    if (result === "ok") redirect(nextPath(form));
-    if (result === "taken") errors.email = "This email already has an account. Log in instead.";
-    else errors.form = UNAVAILABLE;
+  if (Object.keys(errors).length) return { errors, values: { name, mobile, email } };
+  try {
+    await api("POST", "/auth/signup/customer", { name, mobile, email, password });
+  } catch (e) {
+    return { errors: mistakes(e, ["name", "mobile", "email", "password"], "We can't make your account right now. Try again in a minute."), values: { name, mobile, email } };
   }
-  return { errors, values: { name, mobile, email } };
+  redirect(nextPath(form));
 }
 
 export async function logout() {
-  await auth.endSession();
+  await api("POST", "/auth/logout");
   redirect("/");
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
-  const user = await auth.requireUser();
+  await requireUser();
   const values = { name: text(form, "name"), mobile: cleanMobile(text(form, "mobile")), business: text(form, "business").slice(0, 120), gstin: text(form, "gstin").toUpperCase() };
   const errors = check(values);
-  const photo = text(form, "photo");
-  // The browser shrinks the picture to a small square JPEG before sending it.
-  if (photo && (photo.length > 80_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo))) errors.form = "That photo couldn't be used. Try another one.";
   if (Object.keys(errors).length) return { errors, values };
-  auth.updateProfile(user.id, { ...values, mobile: `+91${values.mobile}`, photo });
+  try {
+    await api("PATCH", "/account/profile", { name: values.name, mobile: values.mobile, businessName: values.business || null, gstin: values.gstin || null, photo: text(form, "photo") || null });
+  } catch (e) {
+    return { errors: mistakes(e, Object.keys(values)), values };
+  }
   revalidatePath("/", "layout");
   return done("Profile saved.");
 }
 
 export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
-  const user = await auth.requireUser("/account/security");
-  if (auth.passwordInEnv(user.email)) return { errors: { form: "This account's password is set in the server's .env file." }, values: {} };
+  await requireUser("/account/security");
   const password = String(form.get("password") ?? "");
   const errors = check({ password });
   if (password !== form.get("again")) errors.again = "The two passwords don't match.";
-  if (!Object.keys(errors).length) {
-    const result = await auth.changePassword(user, String(form.get("current") ?? ""), password);
-    if (result === "ok") return done("Password changed. Other devices have been logged out.");
-    if (result === "locked") errors.form = LOCKED;
-    else errors.current = "This isn't your current password.";
+  const current = String(form.get("current") ?? "");
+  if (!current) errors.current = "Enter your current password.";
+  if (Object.keys(errors).length) return { errors, values: {} };
+  try {
+    await api("POST", "/auth/password/change", { currentPassword: current, newPassword: password });
+  } catch (e) {
+    return { errors: mistakes(e, ["current", "password"]), values: {} };
   }
-  return { errors, values: {} };
+  return done("Password changed. Other devices have been logged out.");
 }
 
 export async function saveAddress(_: FormState, form: FormData): Promise<FormState> {
-  const user = await auth.requireUser("/account/addresses");
+  await requireUser("/account/addresses");
   const values = {
     label: text(form, "label").slice(0, 30) || "Address",
     name: text(form, "name"),
@@ -98,58 +122,91 @@ export async function saveAddress(_: FormState, form: FormData): Promise<FormSta
     pincode: text(form, "pincode").replace(/\s/g, ""),
   };
   const errors = check(values);
-  if (!STATES.includes(values.state)) errors.state = "Pick a state.";
+  const state = stateCode(values.state);
+  if (!state) errors.form = "Pick a state.";
   if (Object.keys(errors).length) return { errors, values };
-  const id = orders.saveAddress(user.id, Number(form.get("id")) || 0, { ...values, mobile: `+91${values.mobile}` }, form.get("default") === "on");
+  const id = text(form, "id");
+  const fields = { label: values.label, contactName: values.name, mobile: values.mobile, line1: values.line, city: values.city, stateCode: state, pincode: values.pincode, isDefault: form.get("default") === "on" };
+  let saved: { id: string };
+  try {
+    saved = id ? await api("PATCH", `/account/addresses/${encodeURIComponent(id)}`, fields) : await api("POST", "/account/addresses", fields);
+  } catch (e) {
+    return { errors: mistakes(e, ["label", "name", "mobile", "line", "city", "pincode"]), values };
+  }
   revalidatePath("/account", "layout");
   revalidatePath("/checkout");
-  return done(String(id));
+  return done(saved.id);
 }
 
-export async function setDefaultAddress(id: number) {
-  orders.setDefaultAddress((await auth.requireUser()).id, Number(id));
+/** For the buttons on an address. Gives back what went wrong, or nothing. One that is already gone only needs a fresh list. */
+async function changeAddress(method: "POST" | "DELETE", path: string): Promise<string | undefined> {
+  await requireUser("/account/addresses");
+  let problem: string | undefined;
+  try {
+    await api(method, path);
+  } catch (e) {
+    if (!(e instanceof Refused && e.status === 404)) problem = mistakes(e, []).form;
+  }
   revalidatePath("/account", "layout");
+  return problem;
+}
+export const setDefaultAddress = async (id: string) => changeAddress("POST", `/account/addresses/${encodeURIComponent(id)}/default`);
+export const removeAddress = async (id: string) => changeAddress("DELETE", `/account/addresses/${encodeURIComponent(id)}`);
+
+/** The browser only sends ids, quantities and notes. */
+function cartLines(json: string) {
+  try {
+    const lines: unknown = JSON.parse(json);
+    return Array.isArray(lines) ? lines.map((l) => ({ variantId: String(l?.variantId), quantity: Number(l?.qty), note: String(l?.note ?? "").trim().slice(0, 200) || null })) : [];
+  } catch {
+    return [];
+  }
 }
 
-export async function removeAddress(id: number) {
-  orders.removeAddress((await auth.requireUser()).id, Number(id));
-  revalidatePath("/account", "layout");
-}
-
+/** The API checks prices and stock, and takes all of the order or none of it. */
 export async function placeOrder(_: FormState, form: FormData): Promise<FormState> {
-  const user = await auth.requireUser("/checkout");
+  await requireUser("/checkout");
   const wantsGst = form.get("gst") === "on";
   const values = { note: text(form, "note").slice(0, 500), business: text(form, "business").slice(0, 120), gstin: text(form, "gstin").toUpperCase(), gst: wantsGst ? "on" : "" };
   const errors: Record<string, string> = {};
-  const items = await orders.cleanItems(text(form, "items")).catch(() => undefined);
-  const chosen = orders.getAddresses(user.id).find((a) => a.id === Number(form.get("address")));
-  if (items === undefined) errors.form = "We can't check your order right now. Try again in a minute.";
-  else if (!items) errors.form = "Something in your cart has changed or run short. Open your cart, check it and try again.";
-  else if (!items.length) errors.form = "Your cart is empty.";
-  if (!chosen) errors.address = "Choose where to deliver.";
+  const items = cartLines(text(form, "items"));
+  const addressId = text(form, "address");
+  if (!items.length) errors.form = "Your cart is empty.";
+  else if (items.length > 50) errors.form = "One order can have 50 different products. Place the rest as a second order.";
+  if (!addressId) errors.address = "Choose where to deliver.";
   const badGstin = wantsGst && RULES.gstin!(values.gstin);
   if (badGstin) errors.gstin = badGstin;
   const badBusiness = wantsGst && RULES.business!(values.business);
   if (badBusiness) errors.business = badBusiness;
-  if (!chosen || !items || Object.keys(errors).length) return { errors, values };
+  if (Object.keys(errors).length) return { errors, values };
 
-  const { label, name, mobile, line, city, state, pincode } = chosen;
-  const number = orders.createOrder(user.id, `${user.id}:${text(form, "key").slice(0, 60)}`, {
-    items,
-    address: { label, name, mobile, line, city, state, pincode },
-    business: wantsGst ? values.business : "",
-    gstin: wantsGst ? values.gstin : "",
-    note: values.note,
-  });
+  let order: { orderNumber: string };
+  try {
+    // The browser keeps `key` until the order is in, so trying again still gives one order.
+    order = await api("POST", "/store/orders", { addressId, items, invoiceBusinessName: wantsGst ? values.business : null, invoiceGstin: wantsGst ? values.gstin : null, customerNote: values.note || null }, text(form, "key"));
+  } catch (e) {
+    if (e instanceof Refused && (e.code === "OUT_OF_STOCK" || Object.keys(e.fields).some((f) => f.startsWith("items")))) errors.form = "Something in your cart has changed or run short. Open your cart, check it and try again.";
+    // An earlier try got no clear answer and was then changed: it may well have been saved.
+    else if (e instanceof Refused && e.code === "IDEMPOTENCY_KEY_REUSED") {
+      errors.form = "Your first try has gone through. Look under Orders in your account before you order again.";
+      return { errors, values: { ...values, key: "used" } };
+    } else Object.assign(errors, mistakes(e, ["business", "gstin", "address"], "We can't tell if your order was saved. Press Place order again: you won't get it twice."));
+    return { errors, values };
+  }
   revalidatePath("/account", "layout");
-  return number ? done(number) : { errors: { form: "The order couldn't be saved. Try again." }, values };
+  return done(order.orderNumber);
 }
 
 export async function cancelOrder(_: FormState, form: FormData): Promise<FormState> {
-  const user = await auth.requireUser("/account/orders");
+  await requireUser("/account/orders");
   const reason = text(form, "reason");
   if (!CANCEL_REASONS.includes(reason)) return { errors: { form: "Pick a reason." }, values: {} };
-  const worked = orders.cancelOrder(user.id, text(form, "number"), reason);
+  let result = done("cancelled");
+  try {
+    await api("POST", `/account/orders/${encodeURIComponent(text(form, "number"))}/cancel`, { reason });
+  } catch (e) {
+    result = { errors: mistakes(e, []), values: {} };
+  }
   revalidatePath("/account", "layout");
-  return worked ? done("cancelled") : { errors: { form: "This order can't be cancelled any more. Contact us instead." }, values: {} };
+  return result;
 }

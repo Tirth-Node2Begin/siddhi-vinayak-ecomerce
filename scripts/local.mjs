@@ -106,7 +106,7 @@ $cfg['TempDir'] = '${LOCAL}/tmp';
     );
   }
   const modules = "alias authz_core authz_host deflate dir env expires filter headers log_config mime rewrite setenvif";
-  const dlls = ["php8ts", "libpq", "libsqlite3", "brotlidec"].filter((d) => existsSync(`${xampp}/php/${d}.dll`));
+  const dlls = ["php8ts", "libpq", "brotlidec"].filter((d) => existsSync(`${xampp}/php/${d}.dll`));
   const site = (port, root, extra = "") => `
 Listen 127.0.0.1:${port}
 <VirtualHost 127.0.0.1:${port}>
@@ -249,8 +249,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO sv_app@localhost IDENTIFIED B
 }
 
 /**
- * All that the website API may do (database.md §7.1). Without cost and retailer prices, staff and buyers. Of an order it
- * sees only when it was placed and which variants are in it, to find the best seller for the home page.
+ * All that the website API may do (database.md §7.1). Without cost and retailer prices, staff, purchases, payments and the
+ * activity log. Of a retailer it sees only whether the account is approved, and of a variant it changes only the stock.
  * MySQL accepts these only when the tables exist, so they come after the migrations.
  */
 const STORE_RIGHTS = {
@@ -258,13 +258,19 @@ const STORE_RIGHTS = {
   brands: "SELECT",
   products: "SELECT",
   product_variants:
-    "SELECT (id, productId, sku, label, options, mrpPaise, customerPricePaise, stockOnHand, lowStockLevel, sortOrder, isActive)",
+    "SELECT (id, productId, sku, label, options, mrpPaise, customerPricePaise, stockOnHand, lowStockLevel, sortOrder, isActive), UPDATE (stockOnHand)",
   product_images: "SELECT",
   product_specs: "SELECT",
   uploads: "SELECT (id, storageKey)",
   settings: "SELECT",
-  orders: "SELECT (id, status, placedAt)",
-  order_items: "SELECT (orderId, variantId, quantity, returnedQuantity)",
+  users: "SELECT, INSERT, UPDATE",
+  retailer_profiles: "SELECT (userId, status)",
+  user_sessions: "SELECT, INSERT, UPDATE",
+  addresses: "SELECT, INSERT, UPDATE, DELETE",
+  orders: "SELECT, INSERT, UPDATE",
+  order_items: "SELECT, INSERT",
+  order_events: "SELECT, INSERT",
+  stock_movements: "INSERT",
   document_sequences: "SELECT, UPDATE",
   enquiries: "INSERT",
   rate_limits: "SELECT, INSERT, UPDATE",

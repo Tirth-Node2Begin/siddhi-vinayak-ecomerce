@@ -1,8 +1,6 @@
 // What the CRM screens ask the API for, in the shapes of backend.md §8.7 to §8.10.
-// The login, products, customers, retailers, stock, vendors, purchases and single orders come from the API. The rest of the
-// dashboard, the order list and order steps come in later steps (docs/crm-plan.md): until then their answers come from
-// sample-data.json, a copy of the demo database, and changes last until the page is reloaded. When an endpoint is ready,
-// only its function here changes.
+// Everything comes from the API but the dashboard's sales chart: until its endpoint exists (docs/crm-plan.md) its numbers
+// come from sample-data.json, a copy of the demo database.
 import { api, ApiError, sendFile } from "@/lib/api-client";
 import type { Unit } from "@/lib/format";
 import type {
@@ -73,14 +71,14 @@ export type OrderListItem = {
   paymentStatus: PaymentStatus;
   itemCount: number;
   totalPaise: number;
+  /** Since when it has the status it has */
+  statusSince: string;
 };
 
 /** GET /crm/orders/{id} */
-export type OrderDetail = OrderListItem & {
-  /** The customer's account, when the staff member can view it. Older sample orders omit it. */
+export type OrderDetail = Omit<OrderListItem, "statusSince"> & {
+  /** The customer's account, when the staff member can view it */
   userId?: string | null;
-  /** Only on an order of sample-data.json. The steps work on those alone until POST /crm/orders/{id}/status exists. */
-  isSample?: true;
   version: number;
   contactName: string;
   mobile: string;
@@ -93,6 +91,7 @@ export type OrderDetail = OrderListItem & {
     pincode: string;
   };
   invoiceGstin: string | null;
+  invoiceBusinessName: string | null;
   customerNote: string | null;
   items: {
     id: string;
@@ -102,6 +101,8 @@ export type OrderDetail = OrderListItem & {
     unit: Unit;
     quantity: number;
     returnedQuantity: number;
+    /** What the buyer wrote next to it */
+    note: string | null;
     unitPricePaise: number;
     gstRateBp: number;
     taxablePaise: number;
@@ -153,46 +154,24 @@ export type OrderQuery = {
   /** Dates in India, both included: "2026-12-26" */
   from?: string | null;
   to?: string | null;
-  sort?: `${OrderSort}:${"asc" | "desc"}`;
+  sort?: `${OrderSort}:${"asc" | "desc"}` | "statusSince:asc";
   page?: number;
   /** 25 when left out, at most 100 */
   pageSize?: number;
 };
 
 type Sample = {
-  exportedAt: string;
-  me: Me;
   sales: Record<
     Period,
     { previousTotalPaise: number; points: Pick<SalesPoint, "amountPaise" | "customerOrders" | "retailerOrders">[] }
   >;
-  orders: OrderDetail[];
 };
 
-const PAGE_SIZE = 25;
 const DAY = 86_400_000;
 const istDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }); // 2026-12-26
 
-let loading: Promise<Sample> | undefined;
-
-/** Moves every date by whole days, so the day of the export is always today. */
-function sample(): Promise<Sample> {
-  // getMe: without a login these screens stay empty too
-  loading ??= getMe()
-    .then(() => import("./sample-data.json"))
-    .then(({ default: data }) => {
-      const { exportedAt } = data;
-      const today = Date.parse(istDate.format(new Date()));
-      const move = today - Date.parse(istDate.format(new Date(exportedAt)));
-      return JSON.parse(JSON.stringify(data), (_, value) => {
-        if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d(T|$)/.test(value)) return value;
-        return new Date(Date.parse(value) + move).toISOString().slice(0, value.length);
-      });
-    });
-  // so that "Try again" does try again
-  loading.catch(() => (loading = undefined));
-  return loading;
-}
+/** The numbers have no dates of their own: the last one is always today. */
+const sample = (): Promise<Sample> => import("./sample-data.json").then(({ default: data }) => data);
 
 export const getMe = () => api<Me>("GET", "/crm/auth/me");
 
@@ -213,20 +192,37 @@ const WAITING: Partial<Record<OrderStatus, AttentionKind>> = {
 
 export async function getDashboard(period: Period): Promise<Dashboard> {
   const { permissions } = await getMe();
-  const [{ sales, orders }, retailers, inventory] = await Promise.all([
+  const today = istDate.format(new Date());
+  const seesOrders = permissions.includes("orders.view");
+  const waiting = (status: OrderStatus) => getOrders({ status: [status], sort: "statusSince:asc", pageSize: 5 });
+  const [{ sales }, orders, retailers, inventory] = await Promise.all([
     sample(),
-    // the queue itself, so the tile, the menu and the bell always agree with it
+    // the lists that the tiles open, so the numbers always agree with them
+    seesOrders
+      ? Promise.all([
+          waiting("PLACED"),
+          waiting("CONFIRMED"),
+          waiting("PACKED"),
+          getOrders({ paymentStatus: "REFUND_PENDING", sort: "statusSince:asc", pageSize: 5 }),
+          getOrders({ status: ["DISPATCHED", "OUT_FOR_DELIVERY"], pageSize: 1 }),
+          getOrders({ from: today, to: today, pageSize: 1 }),
+          getOrders({ pageSize: 8 }),
+        ])
+      : undefined,
     permissions.includes("customers.view") ? getRetailers({ status: "PENDING", pageSize: 5 }) : undefined,
     permissions.includes("catalog.view") ? getInventory({ stock: "low", pageSize: 1 }) : undefined,
   ]);
-  const today = istDate.format(new Date());
-  const count = (...statuses: OrderStatus[]) => orders.filter((order) => statuses.includes(order.status)).length;
+  const [toConfirm, toPack, toDispatch, toRefund, onTheWay, placedToday, recent] = orders ?? [];
+  const queues = [toConfirm, toPack, toDispatch, toRefund].filter((list) => list !== undefined);
   const attention = [
-    ...orders.flatMap((order) => {
-      const kind = order.paymentStatus === "REFUND_PENDING" ? "REFUND_ORDER" : WAITING[order.status];
-      const since = order.events.findLast((event) => event.toStatus === order.status)?.createdAt ?? order.createdAt;
-      return kind ? [{ kind, id: order.id, title: order.orderNumber, since }] : [];
-    }),
+    ...queues.flatMap((list) =>
+      list.items.flatMap((order) => {
+        // a refund that waits on an open order is in two of the lists
+        const kind =
+          list === toRefund ? "REFUND_ORDER" : order.paymentStatus !== "REFUND_PENDING" && WAITING[order.status];
+        return kind ? [{ kind, id: order.id, title: order.orderNumber, since: order.statusSince }] : [];
+      }),
+    ),
     ...(retailers?.items ?? []).map((retailer) => ({
       kind: "REVIEW_RETAILER" as const,
       id: retailer.id,
@@ -243,27 +239,21 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
     return new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 10);
   });
   return {
-    newOrders: {
-      today: orders.filter((order) => istDate.format(new Date(order.createdAt)) === today).length,
-      toConfirm: count("PLACED"),
-    },
-    toDispatch: {
-      count: count("PACKED"),
-      oldestPackedAt: attention.find((item) => item.kind === "DISPATCH_ORDER")?.since ?? null,
-    },
+    newOrders: orders && { today: placedToday!.total, toConfirm: toConfirm!.total },
+    toDispatch: orders && { count: toDispatch!.total, oldestPackedAt: toDispatch!.items[0]?.statusSince ?? null },
     retailersWaiting: retailers && {
       count: retailers.total,
       oldestSubmittedAt: retailers.items[0]?.submittedAt ?? null,
     },
     lowStock: inventory?.counts,
-    openOrders: {
-      toConfirm: count("PLACED"),
-      toPack: count("CONFIRMED"),
-      toDispatch: count("PACKED"),
-      onTheWay: count("DISPATCHED", "OUT_FOR_DELIVERY"),
+    openOrders: orders && {
+      toConfirm: toConfirm!.total,
+      toPack: toPack!.total,
+      toDispatch: toDispatch!.total,
+      onTheWay: onTheWay!.total,
     },
     attention: attention.slice(0, 5),
-    attentionTotal: attention.length + (retailers ? retailers.total - retailers.items.length : 0),
+    attentionTotal: queues.reduce((sum, list) => sum + list.total, retailers?.total ?? 0),
     sales: {
       from: dates[0],
       to: today,
@@ -271,77 +261,25 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
       previousTotalPaise,
       points: points.map((point, i) => ({ ...point, from: dates[i], unfinished: i === points.length - 1 })),
     },
-    recentOrders: orders.slice(0, 8),
+    recentOrders: recent?.items,
   };
 }
 
-export async function getOrders(query: OrderQuery): Promise<Page<OrderListItem>> {
-  const { orders } = await sample();
-  const words = (query.q ?? "").toLowerCase().trim();
-  const found = orders.filter((order) => {
-    const day = istDate.format(new Date(order.createdAt));
-    return (
-      (!query.status?.length || query.status.includes(order.status)) &&
-      (!query.buyerType || query.buyerType === order.buyerType) &&
-      (!query.paymentStatus || query.paymentStatus === order.paymentStatus) &&
-      (!query.from || day >= query.from) &&
-      (!query.to || day <= query.to) &&
-      [order.orderNumber, order.buyerName, order.mobile].some((text) => text.toLowerCase().includes(words))
-    );
-  });
-  const [field, direction] = (query.sort ?? "createdAt:desc").split(":") as [OrderSort, string];
-  found.sort((a, b) => (a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : 0) * (direction === "asc" ? 1 : -1));
-  const { page = 1, pageSize = PAGE_SIZE } = query;
-  return { items: found.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: found.length };
-}
+export const getOrders = ({ status, ...query }: OrderQuery) =>
+  api<Page<OrderListItem>>("GET", "/crm/orders", { query: { ...query, status: status?.join(",") } });
 
 /** null when there is no such order */
-export async function getOrder(id: string): Promise<OrderDetail | null> {
-  const order = await orNull(api<OrderDetail>("GET", `/crm/orders/${encodeURIComponent(id)}`));
-  if (order) return order;
-  const found = (await sample()).orders.find((one) => one.id === id);
-  return found ? { ...found, isSample: true } : null;
-}
+export const getOrder = (id: string) => orNull(api<OrderDetail>("GET", `/crm/orders/${encodeURIComponent(id)}`));
 
-/** Dispatch takes the next invoice number (backend.md §7.8): SV/26-27/00240 → SV/26-27/00241 */
-function nextInvoice(orders: OrderDetail[]) {
-  const last = orders.map((order) => order.invoice?.invoiceNumber ?? "").sort()[orders.length - 1];
-  return {
-    invoiceNumber: last.slice(0, -5) + String(Number(last.slice(-5)) + 1).padStart(5, "0"),
-    invoiceDate: istDate.format(new Date()),
-  };
-}
-
-/** POST /crm/orders/{id}/status */
-export async function moveOrder(
+/** `from` is the status that the staff member saw: when it has changed since, the API refuses. Dispatch takes the invoice number. */
+export const moveOrder = (
   id: string,
   change: { from: OrderStatus; to: OrderStatus; note?: string; delivery?: Delivery; receiverName?: string },
-) {
-  const [{ orders }, me] = await Promise.all([sample(), getMe()]);
-  const index = orders.findIndex((order) => order.id === id);
-  const order = orders[index];
-  if (order.status !== change.from) throw new Error("This order was already changed. Reload to see the latest.");
-  const createdAt = new Date().toISOString();
-  orders[index] = {
-    ...order,
-    status: change.to,
-    delivery: change.delivery ?? order.delivery,
-    receiverName: change.receiverName ?? order.receiverName,
-    invoice: change.to === "DISPATCHED" ? nextInvoice(orders) : order.invoice,
-    events: [
-      ...order.events,
-      {
-        id: createdAt,
-        kind: "STATUS_CHANGE",
-        fromStatus: change.from,
-        toStatus: change.to,
-        note: change.note ?? null,
-        actorName: me.name,
-        createdAt,
-      },
-    ],
-  };
-}
+) => api("POST", `/crm/orders/${encodeURIComponent(id)}/status`, { body: change });
+
+/** Puts the goods back into stock. */
+export const cancelOrder = (id: string, change: { from: OrderStatus; reason: string }) =>
+  api("POST", `/crm/orders/${encodeURIComponent(id)}/cancel`, { body: change });
 
 // ---- products (backend.md §8.8) ----
 

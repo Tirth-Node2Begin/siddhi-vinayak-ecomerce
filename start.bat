@@ -21,7 +21,7 @@ set "NODE_FLAG=--experimental-require-module"
 echo NOTE: this Node.js is older than 22.12. Starting anyway, but please update it: https://nodejs.org/
 :nodeok
 
-rem ---- 2. Storefront: has its own SQLite file, so it doesn't wait for the database ----
+rem ---- 2. Storefront: shows "We'll be right back" until the API and the database of step 4 answer ----
 call :portstate %STORE_PORT% / "%APP_NAME%"
 if "%STATE%"=="busy" (echo Port %STORE_PORT% is used by another program. Close it and run start.bat again. & goto :fail)
 if "%STATE%"=="ours" (echo The storefront is already running. & goto :crm)

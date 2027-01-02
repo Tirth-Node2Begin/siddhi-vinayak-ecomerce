@@ -10,7 +10,6 @@ process.loadEnvFile(here(".env"));
 delete env.DB_PASSWORD;
 delete env.OTP_SECRET;
 env.HOSTNAME = "127.0.0.1";
-env.DATA_DIR ||= here("data");
 env.API_ORIGIN ||= env.APP_ORIGIN;
 
 // Product photos belong to the CRM. The website shows the same files through a link.

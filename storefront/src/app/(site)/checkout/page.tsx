@@ -10,5 +10,5 @@ export const metadata: Metadata = { title: "Checkout", robots: { index: false } 
 
 export default async function CheckoutPage() {
   const user = await requireUser("/checkout");
-  return <Checkout addresses={getAddresses(user.id)} business={user.business} gstin={user.gstin} person={{ name: user.name, mobile: user.mobile ?? "" }} orderKey={randomUUID()} />;
+  return <Checkout addresses={await getAddresses()} business={user.business} gstin={user.gstin} person={{ name: user.name, mobile: user.mobile }} orderKey={randomUUID()} />;
 }

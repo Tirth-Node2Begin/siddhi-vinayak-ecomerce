@@ -112,7 +112,7 @@ frontend/src/
   hooks/         # useCart, useViewer, useDebounce, usePermissions…
   lib/
     api-client.ts      # fetch wrapper: JSON, errors, Idempotency-Key, request id
-    crm-api.ts         # the CRM's API calls and their types; orders in lists and most dashboard numbers are sample data
+    crm-api.ts         # the CRM's API calls and their types; only the dashboard's sales chart is sample data
     query-keys.ts      # every TanStack Query key in one place
     format.ts          # the CRM: money (₹, en-IN), dates (IST), phone, units
     store-format.ts    # the store: money without ".00" on whole rupees, percent off, phone
@@ -130,7 +130,7 @@ The PHP API lives next to it in `backend/` ([backend.md §3](backend.md)).
 
 Rules:
 - **Every file in the build is public**, including the CRM's JavaScript. Never put a secret, a cost price or a staff-only fact in the code.
-- Data comes only from `/api/v1`, through `api-client.ts`. The CRM login, Products, Customers, Retailers, Inventory, Purchases, Vendors and the page of one order use PHP, and so do the numbers about retailers and low stock on the dashboard, in the sidebar and under the bell. Until the rest of the dashboard and the order list have their endpoints, `crm-api.ts` answers for them from `sample-data.json`, a copy of the demo database, once somebody is logged in. A sample order opens from the sample when the database doesn't have it (`isSample`). On sample orders, **Customer profile** opens the demo account matching the buyer?s mobile number, account type and name. Live orders use the account ID from the API.
+- Data comes only from `/api/v1`, through `api-client.ts`. Every CRM screen uses PHP. The order counts on the dashboard, in the sidebar and under the bell are the totals of the lists that they open. Only the sales chart of the dashboard still shows sample numbers, from `sample-data.json`, until `GET /crm/dashboard` exists.
 - The store and the CRM have separate root layouts, so going from one to the other is a full page load. That is wanted: they have separate logins. The 404 page is `global-not-found.tsx`, a complete document of its own.
 - Next.js features that need a server can't be used: route handlers, server actions, `proxy.ts`, `cookies()`, redirects, rewrites and headers in the production build, and the built-in image optimiser.
 
@@ -140,7 +140,7 @@ Rules:
 
 | Address | What |
 |---|---|
-| `http://localhost:3100` | `npm run dev` in `storefront/`: the website. It gets its catalogue from the website API, and keeps accounts and orders in its own SQLite file for now |
+| `http://localhost:3100` | `npm run dev` in `storefront/`: the website. Its catalogue, accounts, addresses and orders come from the website API |
 | `http://localhost:3200/crm/` | `npm run dev` in `frontend/`: the CRM, with changes shown at once |
 | `http://localhost:8084` | Apache: the website API. `storefront/` forwards `/api` and `/media` to it; `API_ORIGIN` changes the address |
 | `http://localhost:8083` | Apache: the staff API, and phpMyAdmin at `/phpmyadmin/` (this PC only). Sign in with the project database credentials described in [README.md](../README.md). |
@@ -198,7 +198,7 @@ The store's home, listing and product pages and the cart drawer are designed and
 
 ### 4.2 When a change shows up
 
-- **Products, prices, stock and settings** come from the API, so a change in the CRM shows on the next page load or refetch. There is no page cache to clear.
+- **Products, prices, stock and settings** come from the API, so a change in the CRM shows on the next page load or refetch (on the website within two seconds). There is no page cache to clear.
 - **Fixed text** (About, policies, button labels) is part of the build. Changing it needs a new build and upload.
 - **Caching** is set in `.htaccess`: HTML is always re-checked (`no-cache`), and `/_next/static/` files are kept for a year because their names change with every build. The previous build's `/_next/static/` files stay on the server for a while, so open tabs keep working.
 

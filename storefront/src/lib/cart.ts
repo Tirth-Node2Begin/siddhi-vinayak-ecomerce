@@ -14,7 +14,7 @@ type Store = { cart: Line[]; saved: string[]; drawer: boolean };
 
 /**
  * Cart and saved products, kept in this browser so visitors can fill a cart before logging in.
- * shortcut: not synced between devices; needs the website API's accounts (docs/website-crm-integration-plan.md, phase 3).
+ * shortcut: not synced between devices; the website API would have to keep carts too (docs/website-crm-integration-plan.md).
  */
 const KEY = "sv_store";
 const EMPTY: Store = { cart: [], saved: [], drawer: false };

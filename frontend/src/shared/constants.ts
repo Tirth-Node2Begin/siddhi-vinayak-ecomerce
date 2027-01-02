@@ -61,7 +61,11 @@ export const PAYMENT_STATUSES = {
 
 export const BUYER_TYPES = { CUSTOMER: "Customer", RETAILER: "Retailer" } as const;
 
-export const PAYMENT_METHODS = { ONLINE: "Online", COD: "Cash on delivery" } as const;
+export const PAYMENT_METHODS = {
+  ONLINE: "Online",
+  COD: "Cash on delivery",
+  ON_CONFIRMATION: "Agreed when confirming",
+} as const;
 
 export const DELIVERY_METHODS = { OWN_VEHICLE: "Own vehicle", COURIER: "Courier", TRANSPORT: "Transport" } as const;
 

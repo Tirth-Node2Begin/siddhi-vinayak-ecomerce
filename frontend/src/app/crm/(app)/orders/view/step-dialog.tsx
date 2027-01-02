@@ -3,13 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, type FieldPath, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { SuccessButton } from "@/components/ui/success-button";
 import { toast } from "@/components/ui/toaster";
+import { ApiError, toastError } from "@/lib/api-client";
 import { moveOrder, type OrderDetail } from "@/lib/crm-api";
 import { dateHint } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
@@ -28,31 +29,31 @@ export const STEPS: Record<StepTo, { action: string; title: string; description:
   CONFIRMED: {
     action: "Confirm order",
     title: "Confirm this order?",
-    description: "The buyer gets an email that the order is confirmed.",
+    description: "The price, stock and delivery are agreed. The buyer sees it on their order page.",
     done: "confirmed",
   },
   PACKED: {
     action: "Mark as packed",
     title: "Is everything packed?",
-    description: "The order moves to “To dispatch”. The buyer gets no message.",
+    description: "The order moves to “To dispatch”. The buyer can’t cancel it any more.",
     done: "marked as packed",
   },
   DISPATCHED: {
     action: "Mark as dispatched",
     title: "Mark as dispatched",
-    description: "The order gets its invoice number, and the buyer gets an email with these details.",
+    description: "The order gets its invoice number. The buyer sees it on their order page.",
     done: "marked as dispatched",
   },
   OUT_FOR_DELIVERY: {
     action: "Out for delivery",
     title: "Is it out for delivery?",
-    description: "The buyer sees it on their order page. No message is sent.",
+    description: "The buyer sees it on their order page.",
     done: "marked as out for delivery",
   },
   DELIVERED: {
     action: "Mark as delivered",
     title: "Was it delivered?",
-    description: "The buyer gets an email that the order has arrived.",
+    description: "The buyer sees it on their order page.",
     done: "marked as delivered",
   },
 };
@@ -74,6 +75,7 @@ export function StepDialog({ order, from, to, open, onClose }: Props) {
     register,
     control,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<OrderStepForm, unknown, OrderStep>({
     resolver: zodResolver(schema),
@@ -103,8 +105,12 @@ export function StepDialog({ order, from, to, open, onClose }: Props) {
       setTimeout(onClose, to === "DELIVERED" ? 900 : 0);
     },
     onError: (error) => {
-      toast.error(error.message);
-      onClose();
+      const fields = Object.entries(error instanceof ApiError ? (error.fields ?? {}) : {});
+      for (const [name, message] of fields) setError(name as FieldPath<OrderStepForm>, { message });
+      if (fields.length) return onInvalid();
+      toastError(error);
+      // someone else was faster: the page shows the latest. After any other answer it can be sent again.
+      if (error instanceof ApiError && error.code === "INVALID_STATUS_TRANSITION") onClose();
     },
     // after an error too: someone else may have moved it
     onSettled: () =>

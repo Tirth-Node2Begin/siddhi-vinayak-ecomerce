@@ -22,6 +22,7 @@ const WEBSITE = "website-live";
 // belongs to the server: a rebuild never moves or deletes it, and git ignores it
 const KEEP = {
   [CRM]: [".env", "media", "backend/storage"],
+  // data/ held accounts before they moved into the database. A server that still has one keeps it, closed by .htaccess.
   [WEBSITE]: [".env", "media", "data", "backend/storage"],
 };
 const MUST_EXIST = {
@@ -30,7 +31,7 @@ const MUST_EXIST = {
     ...[".htaccess", "config.php", "src/api.php", "vendor/autoload.php", "database/migrate.php", "version.txt", "storage"].map((f) => `backend/${f}`),
   ],
   [WEBSITE]: [
-    ...[".htaccess", "app.js", "api/index.php", "api/.htaccess", "data/.htaccess"],
+    ...[".htaccess", "app.js", "api/index.php", "api/.htaccess"],
     ...[".htaccess", "config.website.php", "src/website.php", "vendor/autoload.php", "version.txt", "storage"].map((f) => `backend/${f}`),
     ...[".htaccess", "server.js", ".next/BUILD_ID", ".next/static", "public/images", "node_modules/@img/sharp-linux-x64"].map((f) => `server/${f}`),
   ],
@@ -105,7 +106,7 @@ copy(path.join(linux, "node_modules/@img"), path.join(server, "node_modules/@img
 rmSync(linux, { recursive: true, force: true, maxRetries: 5 });
 copy(template("app.js"), next(WEBSITE, "app.js"));
 copy(template("website.htaccess"), next(WEBSITE, ".htaccess"));
-for (const closed of ["server", "data"]) copy(template("closed.htaccess"), next(WEBSITE, closed, ".htaccess"));
+copy(template("closed.htaccess"), next(WEBSITE, "server/.htaccess"));
 
 console.log("> Checking both folders");
 const problems = [];
@@ -150,7 +151,7 @@ function settings(folder, name) {
   const sample = readFileSync(template(name), "utf8").replaceAll("\r\n", "\n");
   if (!existsSync(file)) writeFileSync(file, sample.replace(/^(\w+_SECRET)=$/gm, (_, key) => `${key}=${randomBytes(32).toString("base64url")}`));
   const mine = readFileSync(file, "utf8");
-  const optional = ["MEDIA_DIR", "LOGIN_EMAIL", "LOGIN_PASSWORD", "LOGIN_NAME"];
+  const optional = ["MEDIA_DIR"];
   return [...sample.matchAll(/^(\w+)=/gm)].map((match) => match[1]).filter((key) => !optional.includes(key) && !new RegExp(`^\\s*${key}\\s*=[ \\t]*[^\\s#]`, "m").test(mine));
 }
 

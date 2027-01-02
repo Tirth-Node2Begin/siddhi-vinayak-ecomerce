@@ -13,12 +13,14 @@ use App\Http\Response;
 use App\Rbac\StaffPolicy;
 use App\Services\ActivityQueryService;
 use App\Services\AuditService;
+use App\Services\BuyerAccountService;
 use App\Services\CategoryService;
 use App\Services\CustomerQueryService;
 use App\Services\EnquiryService;
 use App\Services\InventoryQueryService;
 use App\Services\NotificationService;
 use App\Services\OrderQueryService;
+use App\Services\OrderService;
 use App\Services\ProductQueryService;
 use App\Services\ProductService;
 use App\Services\PurchaseQueryService;
@@ -153,6 +155,16 @@ final class App
     public function orderQueries(): OrderQueryService
     {
         return new OrderQueryService($this->db());
+    }
+
+    public function orders(): OrderService
+    {
+        return new OrderService($this->db(), $this->stock(), $this->notifications(), $this->audit(), $this->rateLimit());
+    }
+
+    public function buyers(): BuyerAccountService
+    {
+        return new BuyerAccountService($this->db(), $this->storeSessions(), $this->rateLimit());
     }
 
     public function customerQueries(): CustomerQueryService

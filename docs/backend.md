@@ -233,12 +233,12 @@ How it works:
 | `POST /auth/login`, `POST /crm/auth/login` | 10 per 15 min per IP + identifier | IP, identifier |
 | `POST /crm/auth/password/change` | 10 per 15 min | staff member |
 | Sign-up / application uploads | 20 per hour | verification token or session |
-| `POST /store/orders` | 10 per 10 min | user |
+| `POST /store/orders` | 30 saved orders per hour; refused tries count only towards the general limit | user |
 | `GET /store/search/suggest` | 60 per min | IP |
 | `POST /store/enquiries` | 5 per hour per mobile; 20 per hour per IP | mobile, IP |
 | Everything else | 300 per min per session (600 for staff) | session or IP |
 
-- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front. With `next dev` or `next start` forwarding `/api`, every visitor has the address of that server and shares one limit, so on the live site the web server must send `/api` to PHP itself.
+- **Caller's IP:** `REMOTE_ADDR`. `X-Forwarded-For` is ignored, because anyone can fake it. This changes only if a known proxy such as Cloudflare is put in front. With `next dev` or `next start` forwarding `/api`, every visitor has the address of that server and shares one limit, so on the live site the web server must send `/api` to PHP itself. The website's own program also calls the API for each page: visitors without a login share the limit of its address, so it asks for the catalogue at most once every two seconds. A buyer who is logged in has a limit of their own.
 - **Counters are saved on their own** (rate limits, failed logins, wrong OTP tries), outside the business transaction, so a rollback can't undo them.
 
 **Account lockout:** after 5 failed logins in a row, the account is locked for 15 minutes. Successful login resets the counter. For a staff account the transaction that locks it also puts one `account.locked` email per address into the outbox (7.12).
@@ -313,6 +313,9 @@ Services check permissions again with `$actor->assertCan('orders.update_status')
 The two cookies are separate: a store session can never open a CRM page or endpoint, and the other way round.
 
 ### 5.2 Store login (`POST /auth/login`)
+
+**Built so far** (`BuyerAccountService.php`): customers register with name, mobile, email and password, and log in with `{ email, password }`. The mobile number isn't checked by SMS, so `mobileVerifiedAt` stays empty. Retailers, approved or not, get `403 FORBIDDEN`: the website shows customer prices only. Steps 1 to 5 describe the full plan.
+
 1. **Find the user.** Look up the user by mobile (normalised to `+91…`) or email (lower-case). If there is no such user, still check against a dummy bcrypt hash (cost 12) so the response time is the same, then answer "Mobile/email or password is wrong".
 2. **Check lockout and password.** If the account is locked, refuse. Check it with `password_verify()`; on failure increase `failedLoginCount` (lock at 5).
 3. **Check the account.** A disabled account gives `ACCOUNT_DISABLED`.
@@ -453,6 +456,9 @@ function divRoundHalfUp(int $a, int $b): int
 
 ### 7.4 Checkout and placing an order (`CheckoutService.php`)
 
+**Built so far** (`OrderService::place`): the website takes no payment. The body is `{ addressId, items: [{ variantId, quantity, note? }], invoiceBusinessName?, invoiceGstin?, customerNote? }`, and the cart stays in the browser. In one transaction it checks the address, takes the stock, copies names, prices and GST from the catalogue, takes the number, and saves the order as `PLACED`, `UNPAID` and `ON_CONFIRMATION`. If one line can't be sold, nothing is saved and the answer is `409 OUT_OF_STOCK`. The answer is `{ orderNumber }`. A retry with the same `Idempotency-Key` gets the same order. The quote, online payment and carts on the server below are not built.
+
+
 **Quote** (`POST /store/checkout/quote`):
 - Takes the address and payment method; returns lines, delivery charge, tax split, round-off, total and the payment methods allowed for that pincode.
 - Returns problems as data instead of errors (out of stock, unavailable, undeliverable pincode).
@@ -554,6 +560,9 @@ Response:
 
 ### 7.6 Order status steps (`OrderService.php`)
 
+**Built:** every step and cancellation until `PACKED`. Messages to the buyer are queued, but nothing sends them yet (7.12). **Not built:** `proofUploadId`, correcting delivery details, "came back undelivered", payments, refunds, returns, and the invoice and packing slip PDFs.
+
+
 `POST /crm/orders/{id}/status` with `{ "from": "PACKED", "to": "DISPATCHED", "note": "…", "delivery": { … } }`.
 
 | From → To | Who | Required in the request | Side effects (same transaction) |
@@ -635,7 +644,7 @@ The numbers are gapless because the sequence row is updated in the dispatch tran
   - Written to the audit log.
   - A discontinued variant can be adjusted too, because what is left of it can still break.
 - **`receive()`** adds what a purchase brought. It must run inside the transaction of `PurchaseService`, sorts the lines by variant ID and leaves the audit entry to its caller. If one line fails, nothing of the receipt is saved. The time of a movement is taken once the variant's row is locked, so the history is in the order of the balances.
-- `cancel`, `return` and order placement come with step 6.
+- **`sell()` and `putBack()`** take and return the goods of an order, inside the transaction of `OrderService`. `return` is not built yet.
 - **Purchases:**
   - **Locks:** always the purchase, the vendor, products, variants (both by ID) and the number, so two staff never wait for each other.
   - **Draft:** fully editable. An edit sends the whole draft, and totals are recomputed on save. Per line: `taxable = quantity × cost`, and the tax is rounded once, half up (`Gst::line` without the split into CGST and SGST, which only the vendor's bill needs). The GST rate comes from the product at each save; the line keeps it.
@@ -821,6 +830,8 @@ Base URL: section 4.1. 🔁 means the endpoint requires an `Idempotency-Key` hea
 
 ### 8.2 Store accounts (`/auth`)
 
+Built: `signup/customer` (public, `{ name, mobile, email, password }`), `login` (`{ email, password }`), `logout` and `password/change`. The rest waits for an SMS provider.
+
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
 | POST | `/auth/otp/send` | public | `{ mobile, purpose: "SIGNUP" \| "PASSWORD_RESET" }` | Sends a 6-digit OTP by SMS |
@@ -863,6 +874,8 @@ Planned, for when the catalogue is too large to send at once:
 
 ### 8.5 Cart and checkout (`/store`)
 
+Built: `POST /store/orders`, as described at the start of 7.4.
+
 | Method | Path | Access | Body | What it does |
 |---|---|---|---|---|
 | GET | `/store/cart` | buyer | — | Lines with viewer prices, notices and totals |
@@ -877,6 +890,8 @@ Planned, for when the catalogue is too large to send at once:
 | POST | `/store/orders/{orderNumber}/payment/retry` | buyer (owner) | — | New checkout parameters while the order is `AWAITING_PAYMENT` and at least 2 minutes of the payment window are left. Uses the existing Razorpay order, so a double click doesn't make two. |
 
 ### 8.6 My account (`/account`)
+
+Built: everything but the invoice and `/account/business`. Differences from the table: `PATCH /account/profile` takes the whole profile, `{ name, mobile, businessName, gstin, photo }`, with the photo as a small JPEG in a `data:` address. An address is also sent whole. `/account/orders` answers with a plain list of the latest 200.
 
 | Method | Path | Access | Body / query | What it does |
 |---|---|---|---|---|
@@ -1024,7 +1039,7 @@ How the purchase endpoints behave (`PurchaseQueryService.php`, `PurchaseService.
 | GET | `/crm/orders/{id}/invoice` | `staff:orders.view` | — | Sends the invoice PDF (made on the first download, 7.8) |
 | GET | `/crm/orders/{id}/packing-slip` | `staff:orders.view` | — | Packing slip PDF (rendered on request, no prices) |
 
-The exact shapes of a list row and of a full order are the types `OrderListItem` and `OrderDetail` in `frontend/src/lib/crm-api.ts`. `GET /crm/orders/{id}` is built (`OrderQueryService.php`); the other endpoints of this table are not. The order list still shows sample data, so the endpoints must answer in these shapes. A list row has the buyer's name (the business name for a retailer), city, number of items and total; it never has the mobile number.
+The exact shapes of a list row and of a full order are the types `OrderListItem` and `OrderDetail` in `frontend/src/lib/crm-api.ts`. The list, one order, `status` and `cancel` are built (`OrderQueryService.php`, `OrderService.php`); the other endpoints of this table are not. `statusSince` in a list row says how long the order has had its status, and `sort=statusSince:asc` puts the longest wait first. A list row has the buyer's name (the business name for a retailer), city, number of items and total; it never has the mobile number.
 
 ### 8.11 CRM: customers and retailers
 
@@ -1304,7 +1319,7 @@ On the server the settings are in a file `.env` in each of the two folders, and 
 | `SEED_OWNER_EMAIL`, `SEED_OWNER_NAME` | First Owner (starting data only) |
 | `LOG_LEVEL` | `info` in production |
 
-- **The website has its own settings**, in `website-live/.env` and on a PC in `config.website.php`, with the same keys: `APP_ORIGIN` is the website's address, and `DB_USER` is `sv_store` ([database.md §7.1](database.md)). Its Node.js program reads the same `.env`, which adds `PORT`, `SESSION_SECRET`, `LOGIN_EMAIL`, `LOGIN_PASSWORD` and `LOGIN_NAME`.
+- **The website has its own settings**, in `website-live/.env` and on a PC in `config.website.php`, with the same keys: `APP_ORIGIN` is the website's address, and `DB_USER` is `sv_store` ([database.md §7.1](database.md)). Its Node.js program reads the same `.env`, which adds `PORT`. `SESSION_SECRET` and the `LOGIN_…` lines of an older `.env` do nothing any more and can be deleted.
 - The file is checked when it loads. If a value is missing or wrong, the API answers `500` and the log names the key.
 - The `sv_owner` password is not stored on the server. `migrate.php` and `seed.php` ask for it, or read it from the environment variable `DB_OWNER_PASSWORD`.
 - The frontend has no secrets and no configuration of its own: it calls `/api/v1` on the same domain.
@@ -1360,9 +1375,9 @@ flowchart LR
 | Pages | `crm/`, `_next/`: plain files. The start page opens `/crm/` | `app.js` starts the program in `server/`, which runs without `npm install` and holds the photo tools for Linux (x64) |
 | `api/`, `backend/` | The staff API | The website API. Without `database/`: migrations run from the CRM's folder |
 | `media/` | Uploaded photos and datasheets | A link to the CRM's `media/`, made by `app.js` |
-| Made on the server | `media/*`, `backend/storage/*` | `data/`, `backend/storage/*` |
+| Made on the server | `media/*`, `backend/storage/*` | `backend/storage/*` |
 
-- **`.env`, `backend/`, `server/` and `data/` are inside the web root, so `.htaccess` has to work.** The rules of the main folder refuse them, and `backend/`, `server/` and `data/` each have an `.htaccess` of their own that refuses every visit. Apache and LiteSpeed follow these files. **Nginx ignores them: never put the folders on a server like that.** After every upload, check that `/.env` and `/backend/version.txt` answer `403` or `404`.
+- **`.env`, `backend/` and `server/` are inside the web root, so `.htaccess` has to work.** The rules of the main folder refuse them, and `backend/` and `server/` each have an `.htaccess` of their own that refuses every visit. A `data/` folder from an older version held customer accounts: nothing uses it any more, a rebuild leaves it alone, and it stays closed. Apache and LiteSpeed follow these files. **Nginx ignores them: never put the folders on a server like that.** After every upload, check that `/.env` and `/backend/version.txt` answer `403` or `404`.
 - **Put both folders next to each other on the same server.** Otherwise set `MEDIA_DIR` in `website-live/.env` to the CRM's photo folder.
 - **How visitors reach the website's program:** `.htaccess` passes them on to `http://127.0.0.1:3000`, which needs Apache's `mod_proxy`. With "Setup Node.js App" in cPanel, choose Node.js 24, `website-live` as the folder and `app.js` as the startup file; cPanel then connects it and adds lines of its own to `.htaccess`. Keep those lines at the next upload. This second way hasn't been tested yet.
 - `PORT` in `.env` and the port in `.htaccess` have to be the same.
@@ -1380,7 +1395,7 @@ flowchart LR
 **Release steps:**
 1. On our computer: run all tests, commit, then `node scripts/build-live.mjs`. It builds the CRM and the website, installs the PHP packages without the development ones, and writes the commit into `version.txt`, which `/health` shows.
 2. Back up the database.
-3. Upload `crm-live/backend/database/` and run `php migrate.php` there (or the new `.sql` files in phpMyAdmin).
+3. Upload `crm-live/backend/database/` and run `php migrate.php` there (or the new `.sql` files in phpMyAdmin). Then give `sv_store` the rights that the release needs ([database.md §7.1](database.md)).
 4. Upload the rest of `crm-live/`: the new `_next/` files first. Keep the previous ones for open tabs. Then run `php seed.php` for new permissions.
 5. Upload `website-live/` and restart its program.
 6. On both addresses, check `/api/v1/health` and that `/.env` doesn't open. Then open one product page with a photo.

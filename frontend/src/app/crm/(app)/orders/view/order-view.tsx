@@ -18,10 +18,11 @@ import { EmptyState, LoadError } from "@/components/ui/empty-state";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMe, usePermissions } from "@/hooks/use-permissions";
 import { ApiError } from "@/lib/api-client";
-import { getCustomers, getOrder, type OrderDetail } from "@/lib/crm-api";
+import { getOrder, type OrderDetail } from "@/lib/crm-api";
 import { formatDateInSentence, formatMoney, formatQuantity } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 import { BUYER_TYPES, DELIVERY_METHODS, PAYMENT_METHODS, STATES, type OrderStatus } from "@/shared/constants";
+import { CancelDialog } from "./cancel-dialog";
 import { lastList } from "../last-list";
 import { OrderSkeleton } from "./order-skeleton";
 import { StepDialog, STEPS, type StepTo } from "./step-dialog";
@@ -34,6 +35,9 @@ const NEXT: Partial<Record<OrderStatus, StepTo[]>> = {
   DISPATCHED: ["DELIVERED", "OUT_FOR_DELIVERY"],
   OUT_FOR_DELIVERY: ["DELIVERED"],
 };
+
+/** Until it has left the shop */
+const CANCELLABLE: OrderStatus[] = ["AWAITING_PAYMENT", "PLACED", "CONFIRMED", "PACKED"];
 
 type Item = OrderDetail["items"][number];
 
@@ -49,6 +53,7 @@ const ITEM_COLUMNS: Column<Item>[] = [
         <span className="block text-xs text-text-secondary">
           {item.variantLabel} · <span className="font-mono">{item.sku}</span>
         </span>
+        {item.note && <span className="block text-sm wrap-anywhere">“{item.note}”</span>}
       </>
     ),
   },
@@ -102,28 +107,13 @@ function Totals({ order }: { order: OrderDetail }) {
 function BuyerCards({ order }: { order: OrderDetail }) {
   const { can } = usePermissions();
   const { address } = order;
-  const canViewCustomer = can("customers.view");
-  // DemoData uses the account mobile for every sample delivery. Live orders use only the API's userId.
-  const search = { q: order.mobile, type: order.buyerType };
-  const { data: customers } = useQuery({
-    queryKey: qk.crm.customers(search),
-    queryFn: () => getCustomers(search),
-    enabled: !!order.isSample && !order.userId && canViewCustomer,
-  });
-  const sampleBuyer = customers?.items.find(
-    (buyer) =>
-      buyer.mobile === order.mobile &&
-      (buyer.businessName ?? buyer.name) === order.buyerName &&
-      /\.(sample|demo)@example\.com$/.test(buyer.email),
-  );
-  const userId = order.userId ?? (order.isSample && sampleBuyer?.id);
   return (
     <>
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Buyer details</CardTitle>
-          {userId && canViewCustomer && (
-            <Link href={`/crm/customers/view/?id=${userId}`} className={buttonClass({ size: "sm" })}>
+          {order.userId && can("customers.view") && (
+            <Link href={`/crm/customers/view/?id=${order.userId}`} className={buttonClass({ size: "sm" })}>
               <User aria-hidden className="size-4" />
               Customer profile
             </Link>
@@ -135,6 +125,7 @@ function BuyerCards({ order }: { order: OrderDetail }) {
             ["Contact", order.contactName !== order.buyerName && order.contactName],
             ["Buys as", BUYER_TYPES[order.buyerType]],
             ["Phone", <PhoneLink key="phone" number={order.mobile} />],
+            ["Bill to", order.invoiceBusinessName !== order.buyerName && order.invoiceBusinessName],
             ["GSTIN", order.invoiceGstin && <span className="font-mono">{order.invoiceGstin}</span>],
           ]}
         />
@@ -229,6 +220,7 @@ export function OrderView() {
     enabled: !!me && can("orders.view"),
   });
   const [step, setStep] = useState<{ from: OrderStatus; to: StepTo; open: boolean }>();
+  const [cancel, setCancel] = useState<{ from: OrderStatus; open: boolean }>();
   const back = { href: lastList(), label: "Orders" };
 
   // several orders are often open side by side
@@ -263,8 +255,7 @@ export function OrderView() {
     );
   }
 
-  // the steps change stock, invoices and messages, which the API doesn't do yet (crm-plan.md step 6)
-  const off = needs("orders.update_status") || (order.isSample ? "" : "Moving orders isn't built yet");
+  const off = needs("orders.update_status");
   const button = (to: StepTo, main: boolean) => (
     <Tooltip label={off}>
       <Button
@@ -278,6 +269,7 @@ export function OrderView() {
   );
   function close() {
     setStep((current) => current && { ...current, open: false });
+    setCancel((current) => current && { ...current, open: false });
     // after the last step the button that opened the dialog is gone, and with it the focus
     setTimeout(() => {
       if (document.activeElement === document.body) document.querySelector("h1")?.focus();
@@ -285,6 +277,7 @@ export function OrderView() {
   }
 
   const [main, other] = NEXT[order.status] ?? [];
+  const canCancel = CANCELLABLE.includes(order.status) && can("orders.cancel");
   return (
     <>
       <PageHeader
@@ -301,10 +294,15 @@ export function OrderView() {
             : (order.cancelReason ?? `Ordered ${formatDateInSentence(order.createdAt)}`)
         }
         actions={
-          main && (
+          (main || canCancel) && (
             <>
+              {canCancel && (
+                <Button variant="ghost" onClick={() => setCancel({ from: order.status, open: true })}>
+                  Cancel order
+                </Button>
+              )}
               {other && button(other, false)}
-              {button(main, true)}
+              {main && button(main, true)}
             </>
           )
         }
@@ -330,6 +328,7 @@ export function OrderView() {
         </div>
       </div>
       {step && <StepDialog key={step.to} {...step} order={order} onClose={close} />}
+      {cancel && <CancelDialog {...cancel} order={order} onClose={close} />}
     </>
   );
 }

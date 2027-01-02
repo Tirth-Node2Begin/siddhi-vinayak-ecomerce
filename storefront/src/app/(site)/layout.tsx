@@ -13,15 +13,15 @@ import { getOrders } from "@/lib/orders";
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   // Outside the catch below: no page may be built ahead of time with yesterday's catalogue, or with none.
   await connection();
-  const catalogue = await getCatalogue().catch((e: unknown) => {
+  const loaded = await Promise.all([getCatalogue(), getUser().then(async (user) => ({ user, orders: user ? await getOrders() : [] }))]).catch((e: unknown) => {
     console.error("The website API did not answer:", e);
     return null;
   });
-  // Every page needs the catalogue, so none is shown without it.
-  if (!catalogue) return <Unavailable />;
+  // Every page needs the catalogue, so none is shown without it. Nor does someone who is logged in get shown as a stranger.
+  if (!loaded) return <Unavailable />;
 
-  const user = await getUser();
-  const open = user ? getOrders(user.id).filter((o) => isOpen(o.status)) : [];
+  const [catalogue, { user, orders }] = loaded;
+  const open = orders.filter((o) => isOpen(o.status));
   return (
     <CatalogueProvider catalogue={catalogue}>
       <Navbar user={user && { name: user.name, email: user.email, photo: user.photo, active: open.length, order: open[0] && { number: open[0].number, status: open[0].status } }} />

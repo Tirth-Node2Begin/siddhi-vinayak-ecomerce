@@ -26,7 +26,7 @@ final class ServerTest extends ApiTestCase
             [$status, , $body] = $this->curl('/api/v1/nothing/here/', [CURLOPT_CUSTOMREQUEST => $method]);
             self::assertSame([404, 'NOT_FOUND'], [$status, json_decode($body, true)['error']['code'] ?? $body], $method);
         }
-        self::assertSame(404, $this->curl('/api/.htaccess')[0]);
+        self::assertSame(403, $this->curl('/api/.htaccess')[0]);
     }
 
     public function testRulesOfTheWebsiteFolder(): void
@@ -43,7 +43,7 @@ final class ServerTest extends ApiTestCase
             self::assertSame(['strict-origin-when-cross-origin'], $headers['referrer-policy']);
             self::assertArrayNotHasKey('strict-transport-security', $headers); // only over https
 
-            self::assertSame(404, $this->curl("/.$name")[0]);
+            self::assertSame(403, $this->curl("/.$name")[0]);
             self::assertSame(403, $this->curl('/media/')[0]); // no list of the files
 
             foreach (['www.siddhivinayak.cloud', 'siddhivinayak.cloud'] as $host) {

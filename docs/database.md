@@ -2,7 +2,7 @@
 
 The data model for the store and the CRM. Built from [info.md](info.md) (business rules) and [frontend.md](frontend.md) (screens and data each screen needs). [backend.md](backend.md) explains how the PHP API reads and writes this data.
 
-Last updated: 1 Jan 2027.
+Last updated: 2 Jan 2027.
 
 ---
 
@@ -12,7 +12,7 @@ The website and CRM PHP backends share one database per environment and one numb
 
 | Topic | Decision |
 |---|---|
-| Database | **MySQL 8.0+ or MariaDB 10.6+**, InnoDB, `utf8mb4`, managed in phpMyAdmin. Bluehost's exact version is not confirmed: run `SELECT VERSION()` there first. MySQL 5.7 won't do, because it ignores CHECK rules. The SQL must run on both, since XAMPP ships MariaDB: the migrations, the demo data and the tests pass on MariaDB 10.11 and on MySQL 8.0.46. |
+| Database | **MySQL 8.0+ or MariaDB 10.6+**, InnoDB, `utf8mb4`, managed in phpMyAdmin. The live server runs **MySQL 5.7.44** (seen 2-1-2027). It ignores every CHECK rule and shows no triggers, so there only the PHP code protects the data: ask the host for MySQL 8 or MariaDB. Migrations 001 to 007 are on it. The SQL must run on both, since XAMPP ships MariaDB: the migrations, the demo data and the tests pass on MariaDB 10.11 and on MySQL 8.0.46. |
 | Access from PHP | PDO with prepared statements; no ORM |
 | Migrations | Numbered `.sql` files in `backend/database/migrations`, tracked in `schema_migrations` (§13) |
 | IDs | UUID v7 in `CHAR(36)`, made in PHP before the insert: sortable by time and not guessable. Human-facing numbers are separate (§2.3). |
@@ -115,7 +115,7 @@ erDiagram
 | `AdjustmentReason` | `DAMAGED`, `COUNT_CORRECTION`, `SAMPLE`, `OTHER` |
 | `PurchaseStatus` | `DRAFT`, `RECEIVED`, `CANCELLED` |
 | `OrderStatus` | `AWAITING_PAYMENT`, `PLACED`, `CONFIRMED`, `PACKED`, `DISPATCHED`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED` |
-| `PaymentMethod` | `ONLINE`, `COD` |
+| `PaymentMethod` | `ONLINE`, `COD`, `ON_CONFIRMATION` (an order of the website: staff agree with the buyer how it is paid) |
 | `OrderPaymentStatus` | `UNPAID`, `PAID`, `REFUND_PENDING`, `REFUNDED` |
 | `PaymentProvider` | `RAZORPAY`, `MANUAL` (COD cash or bank transfer recorded by staff) |
 | `PaymentStatus` | `CREATED`, `CAPTURED`, `FAILED` |
@@ -1229,6 +1229,23 @@ CREATE TABLE product_sources (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+File `backend/database/migrations/007_website_accounts.sql`. It gives the website's accounts and orders the fields they still needed:
+
+```sql
+-- Buyer accounts and orders of the website move into this database. These are the fields that had no place yet.
+ALTER TABLE users
+  ADD COLUMN businessName VARCHAR(160) NULL AFTER email,
+  ADD COLUMN gstin CHAR(15) NULL AFTER businessName,
+  -- a small square JPEG as a data: address, made in the buyer's browser
+  ADD COLUMN photo MEDIUMTEXT NULL AFTER gstin;
+
+-- what the buyer wrote next to one line, such as how to cut a cable
+ALTER TABLE order_items ADD COLUMN note VARCHAR(200) NULL AFTER returnedQuantity;
+
+-- The website takes no payment: staff confirm stock, price and delivery first, and agree there how it is paid.
+ALTER TABLE orders MODIFY paymentMethod ENUM('ONLINE', 'COD', 'ON_CONFIRMATION') NOT NULL;
+```
+
 ### 7.1 Database users
 
 Made in cPanel → MySQL Databases, which adds the account name in front.
@@ -1237,16 +1254,23 @@ Made in cPanel → MySQL Databases, which adds the account name in front.
 |---|---|---|
 | `sv_owner` | All | Migrations and starting data only |
 | `sv_app` | `SELECT, INSERT, UPDATE, DELETE` | The staff API and cron scripts |
-| `sv_store` | Only what the website needs, table by table: `STORE_RIGHTS` in `scripts/local.mjs`. No cost or retailer prices, product sources, staff, buyers, purchases or activity log. Of orders only `id`, `status` and `placedAt`, and of their lines only the variant and the quantities, to find the best seller | The website API |
+| `sv_store` | Only what the website needs, table by table: `STORE_RIGHTS` in `scripts/local.mjs`. It keeps buyers, their sessions, addresses and orders, and changes of a variant only `stockOnHand`. No cost or retailer prices, product sources, staff, purchases, payments or activity log; of a retailer only whether the account is approved | The website API |
 | `sv_readonly` | `SELECT, SHOW VIEW, TRIGGER` | Backups, ad-hoc reports |
 
 On a PC, `node scripts/local.mjs grants` gives `sv_store` its rights after each migration. It can read the whole `settings` table, bank details included; `StoreCatalogue.php` names the few company fields it sends.
 
-**On a server that is already running,** `sv_store` needs two more rights before the home page can show a best seller. Until it has them, the website shows the newest product and writes the error to its log:
+**On a server that is already running,** run migration 007 (done on the live server on 2-1-2027) and then give `sv_store` these rights, as the owner or in phpMyAdmin's SQL tab. cPanel puts the account name in front of the user. Until it has them, nobody can log in or order on the website:
 
 ```sql
-GRANT SELECT (id, status, placedAt) ON orders TO sv_store@localhost;
-GRANT SELECT (orderId, variantId, quantity, returnedQuantity) ON order_items TO sv_store@localhost;
+GRANT UPDATE (stockOnHand) ON product_variants TO sv_store@localhost;
+GRANT SELECT, INSERT, UPDATE ON users TO sv_store@localhost;
+GRANT SELECT (userId, status) ON retailer_profiles TO sv_store@localhost;
+GRANT SELECT, INSERT, UPDATE ON user_sessions TO sv_store@localhost;
+GRANT SELECT, INSERT, UPDATE, DELETE ON addresses TO sv_store@localhost;
+GRANT SELECT, INSERT, UPDATE ON orders TO sv_store@localhost;
+GRANT SELECT, INSERT ON order_items TO sv_store@localhost;
+GRANT SELECT, INSERT ON order_events TO sv_store@localhost;
+GRANT INSERT ON stock_movements TO sv_store@localhost;
 ```
 
 cPanel sets rights for a whole database, not per table, which is why the append-only tables use triggers. For the same reason **Bluehost has to give `sv_store` its table rights by hand**. If they can't, use a second user with the rights of `sv_app`: the website API then protects cost prices only in its PHP code. `sv_app` can't drop tables or triggers. The owner user and phpMyAdmin still can, so few people should have that login.
