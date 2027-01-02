@@ -10,7 +10,7 @@ if (!is_file($env)) {
 }
 $values = [];
 foreach (file($env, FILE_IGNORE_NEW_LINES) as $line) {
-    // NAME="value", NAME='value' or NAME=value # comment: the same rules as Node.js, which reads the website's .env too
+    // NAME="value", NAME='value' or NAME=value # comment: the usual rules of an .env file
     if (preg_match('/^\s*([A-Z_]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^#]*))/', $line, $part, PREG_UNMATCHED_AS_NULL)) {
         $values[$part[1]] = $part[2] ?? $part[3] ?? trim($part[4]);
     }

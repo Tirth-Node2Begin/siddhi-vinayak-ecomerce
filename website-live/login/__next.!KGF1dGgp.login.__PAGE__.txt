@@ -1,0 +1,43 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/3kd0gwfm-w7nu.js"
+3:"/_next/static/chunks/0ug-qtfzu1i9t.js"
+4:"/_next/static/chunks/2mftzr_2dbjj_.js"
+5:I[1661,["$2","$3","$4"],"Providers"]
+6:I[39756,["$2","$3","$4"],"default"]
+7:I[37457,["$2","$3","$4"],"default"]
+8:"/_next/static/chunks/09bxavbv5m2sy.js"
+9:"/_next/static/chunks/3ko6izosf3s-n.js"
+a:"/_next/static/chunks/396pg7pwdtv8d.js"
+b:I[22016,["$2","$3","$4","$8","$9","$a"],""]
+c:I[5500,["$2","$3","$4","$8","$9","$a"],"Image"]
+10:I[5014,["$2","$3","$4","$8","$9","$a"],"default"]
+1a:"ViewportBoundary"
+1b:I[97367,["$2","$3","$4"],"$1a"]
+1c:"MetadataBoundary"
+1d:I[97367,["$2","$3","$4"],"$1c"]
+1e:"$Sreact.suspense"
+1f:I[27201,["$2","$3","$4"],"IconMark"]
+:HL["/_next/static/chunks/1g6zm97-h9v7i.css","style"]
+e:X
+16:X
+16:C
+17:[["children",{"s":"__PAGE__","h":160,"d":{"r":"$L18","p":"$@19","v":null,"s":"$e"}}]]
+13:[["children",{"s":"login","h":96,"d":{"r":"$L14","p":"$@15","v":"$16","s":"$e"},"c":"$Q17"}]]
+f:[["children",{"s":"(auth)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/09bxavbv5m2sy.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/3ko6izosf3s-n.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/396pg7pwdtv8d.js","async":true}]],["$","main",null,{"id":"main","className":"grid min-h-svh content-start gap-3 p-2 min-[960px]:grid-cols-[1.1fr_1fr] min-[960px]:p-3","children":[["$","div",null,{"className":"on-red relative flex min-h-[190px] flex-col justify-between overflow-clip rounded-band bg-red-900 p-6 min-[960px]:sticky min-[960px]:top-3 min-[960px]:h-[calc(100svh-24px)] min-[960px]:p-10","children":[["$","$Lc",null,{"src":"/images/street-dusk.jpg","alt":"","fill":true,"priority":true,"sizes":"(min-width: 960px) 52vw, 100vw","className":"auth-photo object-cover object-[50%_62%]"}],["$","span",null,{"className":"absolute inset-0 bg-[linear-gradient(to_top,rgb(59_9_9/0.9),rgb(59_9_9/0.1)_55%,rgb(59_9_9/0.65))]"}],["$","div",null,{"className":"relative self-start","children":["$","$Lb",null,{"href":"/","aria-label":"Siddhi Vinayak Power Solutions, home","className":"flex flex-none items-center gap-2.5 rounded-control","children":[["$","$Lc",null,{"src":"/images/siddhi-vinayak.webp","alt":"","width":48,"height":48,"unoptimized":true,"className":"shrink-0 rounded-full"}],["$","span",null,{"className":"leading-tight max-[360px]:hidden","children":[["$","b",null,{"className":"block text-[17px] font-extrabold tracking-[-0.02em]","children":"Siddhi Vinayak"}],["$","span",null,{"className":"block text-xs text-ink-2","children":"Power Solutions"}]]}]]}]}],["$","p",null,{"className":"relative max-w-[11ch] text-[clamp(1.75rem,1rem+4vw,4.75rem)] leading-none font-bold tracking-[-0.045em] max-[959px]:max-w-none","children":"Powering industries efficiently"}]]}],["$","div",null,{"className":"flex flex-col px-3 pb-8 min-[960px]:pt-1 min-[960px]:pl-2","children":[["$","$Lb",null,{"href":"/","className":"inline-flex min-h-11 items-center gap-2 self-start rounded-full px-4 text-[15px] text-ink-2 transition-colors hover:bg-raised hover:text-ink","children":[["$","$L10",null,{"icon":{"name":"arrow-left","size":24,"node":[["path",{"d":"m12 19-7-7 7-7","key":"1l729n"}],["path",{"d":"M19 12H5","key":"x3x0zl"}]]},"size":18,"strokeWidth":1.75}],"Back to site"]}],"$L11"]}]]}]]}],"p":"$@12","v":null,"s":"$e"},"c":"$Q13"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1g6zm97-h9v7i.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/3kd0gwfm-w7nu.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/0ug-qtfzu1i9t.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/2mftzr_2dbjj_.js","async":true}]],["$","html",null,{"lang":"en-IN","className":"_4VqPoG_variable","children":["$","body",null,{"className":"font-sans antialiased","children":[["$","a",null,{"href":"#main","className":"btn btn-red fixed top-3 left-3 z-[60] -translate-y-24 focus:translate-y-0","children":"Skip to content"}],["$","$L5",null,{"children":["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}],"notFound":[["$","main",null,{"id":"main","className":"wrap flex min-h-svh flex-col py-8","children":[["$","div",null,{"className":"self-start","children":["$","$Lb",null,{"href":"/","aria-label":"Siddhi Vinayak Power Solutions, home","className":"flex flex-none items-center gap-2.5 rounded-control","children":[["$","$Lc",null,{"src":"/images/siddhi-vinayak.webp","alt":"","width":48,"height":48,"unoptimized":true,"className":"shrink-0 rounded-full"}],["$","span",null,{"className":"leading-tight max-[360px]:hidden","children":[["$","b",null,{"className":"block text-[17px] font-extrabold tracking-[-0.02em]","children":"Siddhi Vinayak"}],["$","span",null,{"className":"block text-xs text-ink-2","children":"Power Solutions"}]]}]]}]}],["$","div",null,{"className":"my-auto grid justify-items-start gap-5 py-16","children":[["$","h1",null,{"className":"text-[clamp(2.5rem,1.4rem+5vw,6rem)] leading-[0.98] font-bold tracking-[-0.05em]","children":"This page isn't here"}],["$","p",null,{"className":"max-w-md text-lg text-ink-2","children":"The link may be old or mistyped."}],["$","$Lb",null,{"href":"/","className":"btn btn-red","children":"Back to home"}]]}]]}],[]]}]}]]}]}]]}],"p":"$@d","v":null,"s":"$e"},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#ffffff"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1e",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Log in | Siddhi Vinayak Power Solutions"}],["$","meta","1",{"name":"description","content":"Cables, lighting, fans, coolers and panels for factories and contractors, plus switchyard, transformer and earthing work. Palsana, Surat."}],["$","meta","2",{"name":"robots","content":"noindex"}],["$","link","3",{"rel":"icon","href":"/favicon.ico?favicon.31dufb20p09id.ico","sizes":"64x64","type":"image/x-icon"}],["$","$L1f","4",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@20","v":null,"s":"$e"}},"u":"$@21","b":"YdTdyGn_s1eCvfsm5hzxf"}
+22:I[89128,["$2","$3","$4","$8","$9","$a"],"LeaveIfLoggedIn"]
+23:I[89128,["$2","$3","$4","$8","$9","$a"],"AuthTabs"]
+24:I[89128,["$2","$3","$4","$8","$9","$a"],"LoginForm"]
+25:I[97367,["$2","$3","$4"],"OutletBoundary"]
+11:["$","div",null,{"className":"mx-auto w-full max-w-[500px] pt-4 min-[960px]:pt-[clamp(16px,9svh,110px)]","children":[["$","$L22",null,{}],["$","$1e",null,{"children":[["$","$L23",null,{}],["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}],"notFound":[["$","main",null,{"id":"main","className":"wrap flex min-h-svh flex-col py-8","children":[["$","div",null,{"className":"self-start","children":["$","$Lb",null,{"href":"/","aria-label":"Siddhi Vinayak Power Solutions, home","className":"flex flex-none items-center gap-2.5 rounded-control","children":[["$","$Lc",null,{"src":"/images/siddhi-vinayak.webp","alt":"","width":48,"height":48,"unoptimized":true,"className":"shrink-0 rounded-full"}],["$","span",null,{"className":"leading-tight max-[360px]:hidden","children":[["$","b",null,{"className":"block text-[17px] font-extrabold tracking-[-0.02em]","children":"Siddhi Vinayak"}],["$","span",null,{"className":"block text-xs text-ink-2","children":"Power Solutions"}]]}]]}]}],["$","div",null,{"className":"my-auto grid justify-items-start gap-5 py-16","children":[["$","h1",null,{"className":"text-[clamp(2.5rem,1.4rem+5vw,6rem)] leading-[0.98] font-bold tracking-[-0.05em]","children":"This page isn't here"}],["$","p",null,{"className":"max-w-md text-lg text-ink-2","children":"The link may be old or mistyped."}],["$","$Lb",null,{"href":"/","className":"btn btn-red","children":"Back to home"}]]}]]}],[]]}]]}]]}]
+14:["$","$1","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}]
+18:["$","$1","c",{"children":[["$","$L24",null,{}],null,["$","$L25",null,{"children":["$","$1e",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]]}]
+e:300
+26:null
+21:true
+e:C
+15:"$undefined"
+12:"$undefined"
+d:"$undefined"
+20:"$undefined"
+19:"$undefined"

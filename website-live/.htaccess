@@ -1,8 +1,14 @@
-# The rules of website-live/ (docs/backend.md §16): PHP answers /api, the web server sends the photos in /media,
-# and the website's own program (app.js, Node.js) answers everything else.
+# The rules of website-live/, for the built website and its own API (docs/backend.md §16). It needs no Node.js.
 
 Options -Indexes
-DirectoryIndex disabled
+DirectoryIndex index.html
+# /account is a page and also a folder
+<IfModule mod_dir.c>
+  DirectorySlash Off
+</IfModule>
+ErrorDocument 404 /404.html
+AddType image/webp .webp
+AddType font/woff2 .woff2
 
 # Settings never open, not even without mod_rewrite
 <FilesMatch "^\.(?!well-known$)">
@@ -12,33 +18,59 @@ DirectoryIndex disabled
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # One address: https, and without www. .well-known stays reachable over http, because the certificate renewal needs it.
+  # .well-known stays reachable over http, because the certificate renewal needs it
   RewriteRule ^\.well-known/ - [L]
-  RewriteCond %{HTTP_HOST} ^www\.siddhivinayak\.cloud$ [NC]
-  RewriteRule ^ https://siddhivinayak.cloud%{REQUEST_URI} [R=301,L]
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP_HOST} (^|\.)siddhivinayak\.cloud$ [NC]
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
-  # Files that start with a dot, the code and the customers' data are nobody's business
+  # Files that start with a dot, and the code, are nobody's business. The last three are from older versions.
   RewriteRule (^|/)\. - [R=404,L]
   RewriteRule ^(backend|server|data|app\.js)(/|$) - [R=404,L]
 
-  # api/ has its own rules, and photos are plain files
+  # One address: https, and without www. Only on our own domains, so this file also works on a PC.
+  RewriteCond %{HTTP_HOST} ^www\.siddhivinayak\.cloud$ [NC]
+  RewriteRule ^ https://siddhivinayak.cloud%{REQUEST_URI} [R=301,L]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} (^|\.)(siddhivinayak\.cloud|node2begin\.com)$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # The product photos belong to the CRM, which has an address of its own
+  RewriteCond %{DOCUMENT_ROOT}/media/$1 !-f
+  RewriteRule ^media/(.+)$ https://crm-siddhi-vinayak.node2begin.com/media/$1 [R=302,L]
+
+  # api/ has its own rules
   RewriteRule ^(api|media)(/|$) - [L]
 
-  # The program runs on this port: PORT in .env. In cPanel, "Setup Node.js App" (Passenger) connects it instead.
-  <IfModule !mod_passenger.c>
-    RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]
-  </IfModule>
+  # An order had its number in the address before
+  RewriteRule ^account/orders/(SV-[0-9]+)/?$ /account/orders/view?number=$1 [R=301,L]
+
+  # PHP puts the product's name into its page
+  RewriteRule ^product/[^/]+/?$ page.php [L]
+
+  # /products is the file products.html
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^(.+?)/?$ $1.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-  RequestHeader set X-Forwarded-Proto "expr=%{REQUEST_SCHEME}"
+  # PHP sets it too; one of them is enough
   Header onsuccess unset X-Content-Type-Options
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
   Header always set X-Frame-Options "DENY"
   Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+  # Pages only. The frame is the map on the contact page.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://crm-siddhi-vinayak.node2begin.com; connect-src 'self'; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" "expr=%{CONTENT_TYPE} =~ m#^text/html#"
+
+  # Pages are always checked again. The names of the built files change with every build, so they are kept for a year.
+  <FilesMatch "\.(html|txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <If "%{REQUEST_URI} =~ m#^/_next/static/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml
 </IfModule>

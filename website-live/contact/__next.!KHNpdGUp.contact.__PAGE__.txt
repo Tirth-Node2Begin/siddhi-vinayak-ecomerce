@@ -1,0 +1,48 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/3kd0gwfm-w7nu.js"
+3:"/_next/static/chunks/0ug-qtfzu1i9t.js"
+4:"/_next/static/chunks/2mftzr_2dbjj_.js"
+5:I[1661,["$2","$3","$4"],"Providers"]
+6:I[39756,["$2","$3","$4"],"default"]
+7:I[37457,["$2","$3","$4"],"default"]
+8:"/_next/static/chunks/351nbkqf_mi03.js"
+9:I[22016,["$2","$3","$4","$8"],""]
+a:I[5500,["$2","$3","$4","$8"],"Image"]
+e:"/_next/static/chunks/19eqy94_pe5es.js"
+f:"/_next/static/chunks/396pg7pwdtv8d.js"
+10:"/_next/static/chunks/1_w51-3tbnp3l.js"
+11:"/_next/static/chunks/40xemkzn4ktrl.js"
+12:I[35821,["$2","$3","$4","$e","$f","$10","$11"],"SiteFrame"]
+18:"$Sreact.suspense"
+19:"/_next/static/chunks/0f7s6kji9ujlu.js"
+1a:I[91117,["$2","$3","$4","$e","$f","$10","$11","$19"],"ContactCard"]
+1b:"ContactCardByLink"
+1c:I[91117,["$2","$3","$4","$e","$f","$10","$11","$19"],"$1b"]
+22:"ViewportBoundary"
+23:I[97367,["$2","$3","$4"],"$22"]
+24:"MetadataBoundary"
+25:I[97367,["$2","$3","$4"],"$24"]
+26:I[27201,["$2","$3","$4"],"IconMark"]
+:HL["/_next/static/chunks/1g6zm97-h9v7i.css","style"]
+:HL["/api/v1/store/catalogue","fetch",{"crossOrigin":"anonymous"}]
+c:X
+16:X
+16:C
+17:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","div",null,{"className":"p-2 pt-28 min-[960px]:p-3 min-[960px]:pt-32","children":[["$","div",null,{"className":"grid gap-2 min-[960px]:grid-cols-2 min-[960px]:gap-3","children":[["$","$18",null,{"fallback":["$","$L1a",null,{"site":false}],"children":["$","$L1c",null,{}]}],["$","div",null,{"className":"relative isolate min-h-[420px] overflow-clip rounded-band bg-white","children":[["$","iframe",null,{"title":"Map of our shop in Palsana, Surat","src":"https://www.google.com/maps?q=Siddhi+Vinayak+Power+Solutions,+Palsana&z=15&output=embed","loading":"lazy","referrerPolicy":"no-referrer-when-downgrade","className":"absolute inset-0 size-full border-0 contrast-125 grayscale"}],"$L1d"]}]]}],"$L1e"]}],["$L1f"],"$L20"]}],"p":"$@21","v":null,"s":"$c"}}]]
+14:[["children",{"s":"contact","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@15","v":"$16","s":"$c"},"c":"$Q17"}]]
+d:[["children",{"s":"(site)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/19eqy94_pe5es.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/396pg7pwdtv8d.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/1_w51-3tbnp3l.js","async":true}],["$","script","script-3",{"src":"/_next/static/chunks/40xemkzn4ktrl.js","async":true}]],[["$","link",null,{"rel":"preload","as":"fetch","href":"/api/v1/store/catalogue","crossOrigin":"anonymous"}],["$","$L12",null,{"children":["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}],"notFound":[["$","main",null,{"id":"main","className":"wrap flex min-h-svh flex-col py-8","children":[["$","div",null,{"className":"self-start","children":["$","$L9",null,{"href":"/","aria-label":"Siddhi Vinayak Power Solutions, home","className":"flex flex-none items-center gap-2.5 rounded-control","children":[["$","$La",null,{"src":"/images/siddhi-vinayak.webp","alt":"","width":48,"height":48,"unoptimized":true,"className":"shrink-0 rounded-full"}],["$","span",null,{"className":"leading-tight max-[360px]:hidden","children":[["$","b",null,{"className":"block text-[17px] font-extrabold tracking-[-0.02em]","children":"Siddhi Vinayak"}],["$","span",null,{"className":"block text-xs text-ink-2","children":"Power Solutions"}]]}]]}]}],["$","div",null,{"className":"my-auto grid justify-items-start gap-5 py-16","children":[["$","h1",null,{"className":"text-[clamp(2.5rem,1.4rem+5vw,6rem)] leading-[0.98] font-bold tracking-[-0.05em]","children":"This page isn't here"}],["$","p",null,{"className":"max-w-md text-lg text-ink-2","children":"The link may be old or mistyped."}],["$","$L9",null,{"href":"/","className":"btn btn-red","children":"Back to home"}]]}]]}],[]]}]}]]]}],"p":"$@13","v":null,"s":"$c"},"c":"$Q14"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1g6zm97-h9v7i.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/3kd0gwfm-w7nu.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/0ug-qtfzu1i9t.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/2mftzr_2dbjj_.js","async":true}]],["$","html",null,{"lang":"en-IN","className":"_4VqPoG_variable","children":["$","body",null,{"className":"font-sans antialiased","children":[["$","a",null,{"href":"#main","className":"btn btn-red fixed top-3 left-3 z-[60] -translate-y-24 focus:translate-y-0","children":"Skip to content"}],["$","$L5",null,{"children":["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}],"notFound":[["$","main",null,{"id":"main","className":"wrap flex min-h-svh flex-col py-8","children":[["$","div",null,{"className":"self-start","children":["$","$L9",null,{"href":"/","aria-label":"Siddhi Vinayak Power Solutions, home","className":"flex flex-none items-center gap-2.5 rounded-control","children":[["$","$La",null,{"src":"/images/siddhi-vinayak.webp","alt":"","width":48,"height":48,"unoptimized":true,"className":"shrink-0 rounded-full"}],["$","span",null,{"className":"leading-tight max-[360px]:hidden","children":[["$","b",null,{"className":"block text-[17px] font-extrabold tracking-[-0.02em]","children":"Siddhi Vinayak"}],["$","span",null,{"className":"block text-xs text-ink-2","children":"Power Solutions"}]]}]]}]}],["$","div",null,{"className":"my-auto grid justify-items-start gap-5 py-16","children":[["$","h1",null,{"className":"text-[clamp(2.5rem,1.4rem+5vw,6rem)] leading-[0.98] font-bold tracking-[-0.05em]","children":"This page isn't here"}],["$","p",null,{"className":"max-w-md text-lg text-ink-2","children":"The link may be old or mistyped."}],["$","$L9",null,{"href":"/","className":"btn btn-red","children":"Back to home"}]]}]]}],[]]}]}]]}]}]]}],"p":"$@b","v":null,"s":"$c"},"c":"$Qd"},"h":{"r":["$","$1","h",{"children":[null,["$","$L23",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#ffffff"}]]}],["$","$L25",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$18",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Contact | Siddhi Vinayak Power Solutions"}],["$","meta","1",{"name":"description","content":"Write to Siddhi Vinayak Power Solutions in Palsana, Surat about products or site work."}],["$","link","2",{"rel":"icon","href":"/favicon.ico?favicon.31dufb20p09id.ico","sizes":"64x64","type":"image/x-icon"}],["$","$L26","3",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@27","v":null,"s":"$c"}},"u":"$@28","b":"YdTdyGn_s1eCvfsm5hzxf"}
+29:I[97367,["$2","$3","$4"],"OutletBoundary"]
+1d:["$","span",null,{"className":"pointer-events-none absolute inset-0 bg-red-900 mix-blend-screen"}]
+1e:["$","section",null,{"aria-labelledby":"prepare-title","className":"wrap py-16 min-[960px]:py-28","children":[["$","h2",null,{"id":"prepare-title","className":"h-section","children":"Have this ready and we can answer faster"}],["$","div",null,{"className":"mt-10 grid gap-12 md:grid-cols-2 min-[960px]:gap-20","children":[["$","div","Buying products?",{"children":[["$","h3",null,{"className":"text-xl font-bold tracking-tight","children":"Buying products?"}],["$","ul",null,{"className":"mt-4","children":[["$","li","Product names or model numbers",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"Product names or model numbers"}],["$","li","Sizes and quantities",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"Sizes and quantities"}],["$","li","Where to deliver",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"Where to deliver"}]]}]]}],["$","div","Need site work?",{"children":[["$","h3",null,{"className":"text-xl font-bold tracking-tight","children":"Need site work?"}],["$","ul",null,{"className":"mt-4","children":[["$","li","What has to be done",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"What has to be done"}],["$","li","Transformer or panel rating, if you know it",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"Transformer or panel rating, if you know it"}],["$","li","Site location and a few photos",{"className":"border-t border-line py-4 text-[17px] text-ink-2","children":"Site location and a few photos"}]]}]]}]]}]]}]
+1f:["$","script","script-0",{"src":"/_next/static/chunks/0f7s6kji9ujlu.js","async":true}]
+20:["$","$L29",null,{"children":["$","$18",null,{"name":"Next.MetadataOutlet","children":"$@2a"}]}]
+c:300
+2a:null
+28:true
+c:C
+15:"$undefined"
+13:"$undefined"
+b:"$undefined"
+27:"$undefined"
+21:"$undefined"

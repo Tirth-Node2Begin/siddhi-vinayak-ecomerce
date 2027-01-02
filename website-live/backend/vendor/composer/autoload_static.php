@@ -65,6 +65,7 @@ class ComposerStaticInit4ec6288873d3f78561fd84846d052e1a
         'App\\Services\\StaffService' => __DIR__ . '/../..' . '/src/Services/StaffService.php',
         'App\\Services\\StockService' => __DIR__ . '/../..' . '/src/Services/StockService.php',
         'App\\Services\\StoreCatalogue' => __DIR__ . '/../..' . '/src/Services/StoreCatalogue.php',
+        'App\\Services\\StorePageService' => __DIR__ . '/../..' . '/src/Services/StorePageService.php',
         'App\\Services\\UploadService' => __DIR__ . '/../..' . '/src/Services/UploadService.php',
         'App\\Services\\VendorQueryService' => __DIR__ . '/../..' . '/src/Services/VendorQueryService.php',
         'App\\Services\\VendorService' => __DIR__ . '/../..' . '/src/Services/VendorService.php',

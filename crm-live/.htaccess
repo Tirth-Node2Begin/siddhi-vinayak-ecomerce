@@ -21,7 +21,8 @@ AddType font/woff2 .woff2
   RewriteRule ^ https://siddhivinayak.cloud%{REQUEST_URI} [R=301,L]
   RewriteCond %{REQUEST_URI} !^/\.well-known/
   RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP_HOST} (^|\.)siddhivinayak\.cloud$ [NC]
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} (^|\.)(siddhivinayak\.cloud|node2begin\.com)$ [NC]
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
   # Files that start with a dot are nobody's business

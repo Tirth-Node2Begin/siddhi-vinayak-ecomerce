@@ -50,6 +50,7 @@ return array(
     'App\\Services\\StaffService' => $baseDir . '/src/Services/StaffService.php',
     'App\\Services\\StockService' => $baseDir . '/src/Services/StockService.php',
     'App\\Services\\StoreCatalogue' => $baseDir . '/src/Services/StoreCatalogue.php',
+    'App\\Services\\StorePageService' => $baseDir . '/src/Services/StorePageService.php',
     'App\\Services\\UploadService' => $baseDir . '/src/Services/UploadService.php',
     'App\\Services\\VendorQueryService' => $baseDir . '/src/Services/VendorQueryService.php',
     'App\\Services\\VendorService' => $baseDir . '/src/Services/VendorService.php',
