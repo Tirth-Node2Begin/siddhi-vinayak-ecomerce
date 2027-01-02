@@ -88,6 +88,70 @@ final class StockService
         }
     }
 
+    /**
+     * Takes what an order needs, or nothing at all. Only a variant that the website sells can be taken. Runs as sv_store,
+     * which may not lock a variant by itself: the UPDATE does both. recordSale() follows once the order is saved.
+     *
+     * @param array<string, int> $quantities variant ID => how many
+     * @return array<string, int> variant ID => what is left
+     */
+    public function sell(array $quantities): array
+    {
+        $this->assertInTransaction();
+        ksort($quantities, SORT_STRING);
+        $left = [];
+        $short = [];
+        foreach ($quantities as $variantId => $quantity) {
+            $taken = $this->db->run(
+                "UPDATE product_variants v JOIN products p ON p.id = v.productId SET v.stockOnHand = v.stockOnHand - ?
+                 WHERE v.id = ? AND v.stockOnHand >= ? AND v.isActive = 1 AND v.customerPricePaise IS NOT NULL
+                   AND p.sellingMode = 'BUY_ONLINE' AND p.isPublished = 1 AND p.archivedAt IS NULL",
+                [$quantity, $variantId, $quantity],
+            )->rowCount();
+            if ($taken === 0) {
+                $short[] = ['variantId' => $variantId];
+            } else {
+                $left[$variantId] = $this->db->value('SELECT stockOnHand FROM product_variants WHERE id = ?', [$variantId]);
+            }
+        }
+        if ($short !== []) {
+            throw new AppError('OUT_OF_STOCK', 'Something in your cart has changed or run short. Open your cart, check it and try again.', ['items' => $short]);
+        }
+
+        return $left;
+    }
+
+    /**
+     * @param array<string, int> $quantities as given to sell()
+     * @param array<string, int> $left as sell() answered
+     */
+    public function recordSale(string $orderId, array $quantities, array $left): void
+    {
+        $this->assertInTransaction();
+        foreach ($left as $variantId => $after) {
+            $this->addMovement(null, $variantId, -$quantities[$variantId], $after, ['type' => 'ORDER_PLACED', 'orderId' => $orderId]);
+        }
+    }
+
+    /** What a cancelled order took. Call it with the order locked, once. $actor is null when the buyer cancels. */
+    public function putBack(string $orderId, ?StaffActor $actor): void
+    {
+        $this->assertInTransaction();
+        $rows = $this->db->all('SELECT variantId, CAST(SUM(quantity) AS SIGNED) AS quantity FROM order_items WHERE orderId = ? GROUP BY variantId ORDER BY variantId', [$orderId]);
+        foreach ($rows as ['variantId' => $variantId, 'quantity' => $quantity]) {
+            $this->db->run('UPDATE product_variants SET stockOnHand = stockOnHand + ? WHERE id = ?', [$quantity, $variantId]);
+            $after = $this->db->value('SELECT stockOnHand FROM product_variants WHERE id = ?', [$variantId]);
+            $this->addMovement($actor, $variantId, $quantity, $after, ['type' => 'ORDER_CANCELLED', 'orderId' => $orderId]);
+        }
+    }
+
+    private function assertInTransaction(): void
+    {
+        if (!$this->db->inTransaction()) {
+            throw new \LogicException('The stock of an order changes in the transaction of the order.');
+        }
+    }
+
     /** @return array{sku: string, stockOnHand: int} nobody else can change this stock until the transaction ends */
     private function lock(string $variantId): array
     {
@@ -99,11 +163,11 @@ final class StockService
      *
      * @param array<string, mixed> $source
      */
-    private function addMovement(StaffActor $actor, string $variantId, int $change, int $after, array $source): void
+    private function addMovement(?StaffActor $actor, string $variantId, int $change, int $after, array $source): void
     {
         $this->db->insert('stock_movements', $source + [
             'id' => Uuid::v7(), 'variantId' => $variantId, 'quantityChange' => $change, 'stockAfter' => $after,
-            'staffId' => $actor->id, 'createdAt' => Clock::now(),
+            'staffId' => $actor?->id, 'createdAt' => Clock::now(),
         ]);
     }
 }

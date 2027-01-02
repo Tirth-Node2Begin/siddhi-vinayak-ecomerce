@@ -3,7 +3,7 @@
         'name' => 'siddhi-vinayak/backend',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'bceb5403a44ab4e74ff75058f573ade02347e7eb',
+        'reference' => 'a762f79870fc25cf80e98a0065b4b73089a5304d',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'siddhi-vinayak/backend' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'bceb5403a44ab4e74ff75058f573ade02347e7eb',
+            'reference' => 'a762f79870fc25cf80e98a0065b4b73089a5304d',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

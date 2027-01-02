@@ -209,7 +209,10 @@ return array_map(fn (array $product): array => $product + $usual, [
         'hsn' => '841459', 'featured' => true, 'buys' => [1, 1, 2, 5],
         'short' => 'Heavy-duty pedestal fan for workshops, halls and factories.',
         'text' => 'High-speed air circulator on a stable pedestal, with aluminium blades and double ball bearings.',
-        'specs' => ['Oscillation' => '90°', 'Blades' => 'Aluminium', 'Bearings' => 'Double ball', 'Speed' => '1440 rpm'],
+        'specs' => [
+            'Oscillation' => '90°', 'Blades' => 'Aluminium', 'Bearings' => 'Double ball', 'Speed' => '1440 rpm',
+            'Air delivery' => '150 m³/min (450 mm), 270 m³/min (600 mm), 400 m³/min (750 mm)',
+        ],
         'options' => ['Sweep', 'Wattage'],
         'variants' => [
             'ALM-PAC-450' => [['450 mm', '100 W'], 9990_00, 7950_00, 6050_00, 5440_00, 8, 3],

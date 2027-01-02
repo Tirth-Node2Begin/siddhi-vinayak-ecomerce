@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\Clock;
 use App\Support\Db;
 use App\Support\Gstin;
+use App\Support\Log;
 
 /** What everyone may see of the catalogue (backend.md §8.4). Every column is named here. Never reuse a staff response. */
 final class StoreCatalogue
 {
-    public function __construct(private readonly Db $db)
+    /** What the product at the top of the home page can be: settings.website.heroProduct. */
+    public const HERO_PRODUCTS = ['NEWEST', ...self::BEST_SELLERS];
+    /** From the shortest time to all time: without sales in one, the next one counts. */
+    private const BEST_SELLERS = ['BEST_SELLER_DAY', 'BEST_SELLER_WEEK', 'BEST_SELLER_MONTH', 'BEST_SELLER'];
+
+    public function __construct(private readonly Db $db, private readonly Log $log)
     {
     }
 
@@ -84,13 +91,15 @@ final class StoreCatalogue
                 $byId[$id]['specs'][] = ['name' => $spec['name'], 'value' => $spec['value']];
             }
         }
+        $shown = array_filter($byId, fn (array $p) => $p['variants'] && $p['gallery']);
         $company = SettingsService::read($this->db, 'company');
         $address = $company['address'];
 
         return [
             'categories' => $categories,
             'brands' => $brands,
-            'products' => array_values(array_filter($byId, fn (array $p) => $p['variants'] && $p['gallery'])),
+            'products' => array_values($shown),
+            'hero' => $this->hero($shown),
             'customerDisplay' => SettingsService::read($this->db, 'pricing')['customerDisplay'],
             // named one by one: the bank details are in there too
             'company' => [
@@ -101,5 +110,58 @@ final class StoreCatalogue
                     . ', ' . (Gstin::STATES[$company['stateCode']] ?? '') . " {$address['pincode']}",
             ],
         ];
+    }
+
+    /**
+     * The product at the top of the home page, as staff chose under Settings, Website. One that is sold out is passed over.
+     *
+     * @param array<string, array<string, mixed>> $shown the public products by ID, newest first
+     * @return array{slug: string, reason: value-of<self::HERO_PRODUCTS>}|null the reason is the one that really applied
+     */
+    private function hero(array $shown): ?array
+    {
+        $ready = array_filter($shown, fn (array $p) => $p['sellingMode'] === 'REQUEST_QUOTE' || max(array_column($p['variants'], 'stockOnHand')) > 0);
+        $start = array_search(SettingsService::read($this->db, 'website')['heroProduct'], self::BEST_SELLERS, true);
+        if ($start !== false && $ready !== []) {
+            try {
+                foreach (array_slice(self::BEST_SELLERS, $start) as $reason) {
+                    foreach ($this->bestSellers($reason) as $id) {
+                        if (isset($ready[$id])) {
+                            return ['slug' => $ready[$id]['slug'], 'reason' => $reason];
+                        }
+                    }
+                }
+            } catch (\PDOException $error) {
+                // a server where sv_store may not read the orders yet (database.md §7.1) must not lose the whole shop
+                $this->log->error($error, 'hero');
+            }
+        }
+        $newest = reset($ready) ?: reset($shown);
+
+        return $newest ? ['slug' => $newest['slug'], 'reason' => 'NEWEST'] : null;
+    }
+
+    /**
+     * By the number of orders a product is in: 90 m of cable is not more of a sale than one panel.
+     * shortcut: counts on every page view, move it to a table that a cron job fills when there are tens of thousands of orders.
+     *
+     * @return list<string> product IDs, the most sold first
+     */
+    private function bestSellers(string $reason): array
+    {
+        $since = match ($reason) {
+            'BEST_SELLER_DAY' => '-1 day',
+            'BEST_SELLER_WEEK' => '-7 days',
+            'BEST_SELLER_MONTH' => '-30 days',
+            'BEST_SELLER' => null,
+        };
+
+        return array_column($this->db->all(
+            "SELECT v.productId FROM orders o JOIN order_items i ON i.orderId = o.id
+             JOIN product_variants v ON v.id = i.variantId JOIN products p ON p.id = v.productId
+             WHERE o.status NOT IN ('AWAITING_PAYMENT', 'CANCELLED') AND i.returnedQuantity < i.quantity" . ($since === null ? '' : ' AND o.placedAt >= ?') . '
+             GROUP BY v.productId, p.publishedAt ORDER BY COUNT(DISTINCT o.id) DESC, p.publishedAt DESC, v.productId',
+            $since === null ? [] : [Clock::now()->modify($since)],
+        ), 'productId');
     }
 }

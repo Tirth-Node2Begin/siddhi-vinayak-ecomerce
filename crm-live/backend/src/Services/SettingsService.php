@@ -54,6 +54,7 @@ final class SettingsService
             ],
         ],
         'notifications' => ['smsEnabled' => true, 'whatsappEnabled' => false, 'staffAlertEmails' => []],
+        'website' => ['heroProduct' => 'NEWEST'],
     ];
 
     /** company.bank once it is filled in */

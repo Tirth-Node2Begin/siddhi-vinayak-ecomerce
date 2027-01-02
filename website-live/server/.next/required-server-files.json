@@ -107,7 +107,7 @@
         "transform": "lodash/{{member}}"
       }
     },
-    "outputFileTracingRoot": "D:\\N2B\\siddhi-vinayak-ecomerce\\storefront",
+    "outputFileTracingRoot": "E:\\EB projects\\siddhi vinayak E-comers\\storefront",
     "enablePrerenderSourceMaps": true,
     "cacheComponents": false,
     "cacheLife": {
@@ -183,7 +183,7 @@
       "proxyPrefetch": "flexible",
       "optimisticClientCache": true,
       "manualClientBasePath": false,
-      "cpus": 15,
+      "cpus": 11,
       "memoryBasedWorkersCount": false,
       "imgOptConcurrency": null,
       "imgOptOperationCache": null,
@@ -344,7 +344,7 @@
     "bundlePagesRouterDependencies": false,
     "configFileName": "next.config.ts",
     "turbopack": {
-      "root": "D:\\N2B\\siddhi-vinayak-ecomerce\\storefront",
+      "root": "E:\\EB projects\\siddhi vinayak E-comers\\storefront",
       "rules": {
         "*.css": {
           "loaders": [
@@ -354,10 +354,10 @@
         }
       }
     },
-    "repoRoot": "D:\\N2B\\siddhi-vinayak-ecomerce\\storefront",
+    "repoRoot": "E:\\EB projects\\siddhi vinayak E-comers\\storefront",
     "distDirRoot": ".next"
   },
-  "appDir": "D:\\N2B\\siddhi-vinayak-ecomerce\\storefront",
+  "appDir": "E:\\EB projects\\siddhi vinayak E-comers\\storefront",
   "relativeAppDir": "",
   "files": [
     ".next\\package.json",
