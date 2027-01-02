@@ -1378,7 +1378,7 @@ flowchart LR
 | `.htaccess` | `backend/public/.htaccess` | `scripts/live/website.htaccess` |
 | Pages | `crm/`, `_next/`: plain files. The start page opens `/crm/` | Plain files: `/products` is `products.html`. `page.php` answers `/product/<slug>` with one built page and puts in the product's title, description and facts for search engines |
 | `api/`, `backend/` | The staff API | The website API. Without `database/`: migrations run from the CRM's folder |
-| `media/` | Uploaded photos and datasheets | None. `.htaccess` sends `/media/…` on to the CRM's address |
+| `media/` | Uploaded photos and datasheets. The first product photos are in git | The same first photos. `.htaccess` sends every other `/media/…` on to the CRM's address |
 | `.env.example` | The same lines as `.env`, without values. In git | The same |
 | Made on the server | `media/*`, `backend/storage/*` | `backend/storage/*` |
 

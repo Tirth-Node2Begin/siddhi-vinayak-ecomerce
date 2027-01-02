@@ -25,6 +25,8 @@ coverage/
 /crm-live.new/
 /crm-live/media/*
 !/crm-live/media/.htaccess
+# the first product photos travel with the folders; later ones are uploaded in the CRM
+!/crm-live/media/product-image/
 /crm-live/backend/storage/*
 !/crm-live/backend/storage/.gitkeep
 # website-live/ is committed too, except what belongs to the server
@@ -32,6 +34,7 @@ coverage/
 /website-live/data/*
 !/website-live/data/.htaccess
 /website-live/media/*
+!/website-live/media/product-image/
 /website-live/backend/storage/*
 !/website-live/backend/storage/.gitkeep
 

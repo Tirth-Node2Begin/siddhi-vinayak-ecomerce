@@ -82,6 +82,12 @@ Checked on 2 January 2027: the 24 newest posts and 7 reels, which is all that In
 
 The product was cut out of each post and put on white. Headlines, logos and pointer lines are gone; the product itself wasn't changed. The files are in `backend/database/demo/photos/`, named after the product's slug, and `seed-demo.php` uses them. To add one, save a square WebP there under the slug. A shop that already has data, the live one included, gets its photos in the CRM's product editor.
 
+**On the live site** (2 January 2027): `crm-live/media/product-image/` and `website-live/media/product-image/` hold the photos under the names that the live database expects, so no row was changed. They are the 7 above and 19 **sample photos**. A sample shows the kind of product, not the article itself, and says "Sample photo" in the picture. Replace each one in the CRM's product editor as soon as there is a real photo.
+
+- 17 samples come from the website's own photos in `storefront/public/images/`.
+- The [meters](https://commons.wikimedia.org/w/index.php?curid=19892367) (CC0, the maker's name blurred) and the [tape](https://www.flickr.com/photos/140612216@N06/33979915805) (public domain) come from elsewhere.
+- Without a photo: the Bharat Bijlee Induction Motor, the Philips CFL Flood Light, and "RDX", which was added in the live CRM and whose two uploads are missing.
+
 **To confirm with the client:**
 
 - **Brand.** The label in the flood light post reads "Crescent", and the one on the DESIRE street light looks like "Cranus". The catalogue has Crompton for the flood light and both street lights.
